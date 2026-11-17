@@ -34,6 +34,7 @@ ALL_CITIES = [
     'stlouis',
     'omaha',
     'neworleans',
+    'flint',
     'tallinn','copenhagen',
 ]
 DEV = "https://dev.civicmapper.org"
