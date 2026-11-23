@@ -14,6 +14,7 @@ viz/dist/
 !.env.example
 data/.venv/*
 *checkpoint.ipynb
+.venv-gpu/*
 
 # Analytics outputs
 analytics/exports/
