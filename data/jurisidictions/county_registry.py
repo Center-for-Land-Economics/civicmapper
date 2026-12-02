@@ -53,6 +53,19 @@ class County:
     sources: tuple[Source, ...]
     view: str                    # frontend view key for this county (viz/src/cities/<view>.json)
     public_names: tuple[str, ...] = ()   # extra public-owner keywords (tx_common has the generic ones)
+    country: str = "us"          # ISO 3166-1 alpha-2, lower-case
+
+    @property
+    def region_code(self) -> str:
+        """ISO 3166-2 subdivision code, lower-case ("us-tx"). Top-level key for anything stored
+        per county outside the repo, so non-US units slot in the same way ("ee-37", "dk-84")."""
+        return f"{self.country}-{self.state}"
+
+    @property
+    def raw_prefix(self) -> str:
+        """Where this county's raw source files live in the private `civicmapper-raw-sources`
+        Azure container: <iso3166-2>/<local unit id>-<name>/, then one folder per tax year."""
+        return f"{self.region_code}/{self.fips}-{self.name.lower().replace(' ', '')}/"
 
     @property
     def slug(self) -> str:

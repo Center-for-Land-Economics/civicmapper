@@ -155,6 +155,26 @@ Known pilot gaps:
    - Remove the `parquet_registry` entry.
    - This is the only destructive step, and it never shares a PR with a flip.
 
+## Raw source files (Azure)
+
+Manually downloaded inputs (certified exports, geodatabases) live in the **private** Azure container
+`civicmapper-raw-sources`, never in `parquets-dev`, which is publicly readable and served by
+filename. Layout, keyed like the county registry (`County.raw_prefix`):
+
+```
+civicmapper-raw-sources/
+  <iso3166-2>/<local unit id>-<name>/<tax year>/<file as downloaded>
+  us-tx/48121-denton/2026/denton-2026-certified.zip
+  us-tx/48121-denton/2026/nightly_geodatabase.gdb.zip
+```
+
+- The first segment is the **ISO 3166-2** subdivision code, lower-cased (`us-tx`, `ee-37` Harju,
+  `dk-84` Capital Region), so non-US units slot in without a special case.
+- The local unit id is the country's own code for the unit: US county FIPS, Estonian EHAK,
+  Danish kommune code.
+- The year folder means a new roll never overwrites the last one.
+- Sources fetched live (Collin CAD's ArcGIS layer) have no files here.
+
 ## Running the pilot locally
 
 From `data/jurisidictions/` (same venv as the other TX runs; Denton CAD's manual downloads must
