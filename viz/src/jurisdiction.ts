@@ -147,6 +147,10 @@ export function createJurisdiction() {
   let onChange: () => void = () => {};          // visibility changed → re-filter the map
   let onOverlaysChange: () => void = () => {};  // overlay set / labels changed → re-draw overlays
   let labelsOn = false;                         // "Overlay labels" checkbox (global to the panel)
+  let panelCard: HTMLElement | null = null;     // the built panel, so setState() can re-render it
+  const listeners: Array<() => void> = [];      // subscribe(): told after every state change
+  /** Visibility or the active group changed (user or setState): re-filter, then tell listeners. */
+  const changed = () => { onChange(); for (const fn of listeners) fn(); };
 
   /** The active group (safe when inactive). */
   function ag(): GroupState { return S.groups[S.activeIdx] || EMPTY_GROUP; }
@@ -305,12 +309,13 @@ export function createJurisdiction() {
     else stack.appendChild(card);
 
     renderGroupBody(card);
+    panelCard = card;
 
     // Switching the group switches the whole region context (visibility + overlays).
     card.querySelector<HTMLSelectElement>(`#${cardId}-group`)?.addEventListener('change', (e) => {
       S.activeIdx = Number((e.target as HTMLSelectElement).value) || 0;
       renderGroupBody(card);
-      onChange();
+      changed();
       onOverlaysChange();
     });
   }
@@ -371,7 +376,7 @@ export function createJurisdiction() {
     rowEyes().forEach(btn => btn.addEventListener('click', () => {
       const r = btn.dataset.region as string;
       if (g.visible.has(r)) g.visible.delete(r); else g.visible.add(r);
-      updateEye(btn, g.visible.has(r)); syncGlobals(); onChange();
+      updateEye(btn, g.visible.has(r)); syncGlobals(); changed();
     }));
     // Per-row square: toggle the boundary overlay for that region.
     body.querySelectorAll<HTMLButtonElement>('.jur-sq').forEach(btn => btn.addEventListener('click', () => {
@@ -384,7 +389,7 @@ export function createJurisdiction() {
       const turnOn = !allVisible();
       g.visible = turnOn ? new Set(g.regions) : new Set();
       rowEyes().forEach(b => updateEye(b, turnOn));
-      syncGlobals(); onChange();
+      syncGlobals(); changed();
     });
     // Global square: outline all, or (when already all on) clear all.
     sqAll?.addEventListener('click', () => {
@@ -408,10 +413,37 @@ export function createJurisdiction() {
     });
   }
 
+  /** The active group's regions, in panel order (primary first, by count, "(None)" last). */
+  function getActiveRegions(): string[] { return [...ag().regions]; }
+  /** Every group's field, in panel order. */
+  function getGroupFields(): string[] { return S.groups.map(g => g.field); }
+
+  /** Set the active group and which of its regions are lit, as if the user had done it in the
+   *  panel (views.ts navigates this way). Unknown regions are ignored; `'all'` lights them all.
+   *  Returns false when `field` is not a group. Re-renders the panel when it is built. */
+  function setState(field: string, regions: string[] | 'all'): boolean {
+    const idx = S.groups.findIndex(g => g.field === field);
+    if (!S.active || idx < 0) return false;
+    S.activeIdx = idx;
+    const g = ag();
+    g.visible = regions === 'all' ? new Set(g.regions) : new Set(regions.filter(r => g.regions.includes(r)));
+    if (panelCard) {
+      const sel = panelCard.querySelector<HTMLSelectElement>(`#${panelCard.id}-group`);
+      if (sel) sel.value = String(idx);
+      renderGroupBody(panelCard);
+    }
+    changed();
+    onOverlaysChange();
+    return true;
+  }
+
+  /** Be told after every visibility / group change. */
+  function subscribe(fn: () => void) { listeners.push(fn); }
+
   return {
     configure, buildPanel, selectedClause, getSelected, getOverlayRegions, getActiveOverlayUrl,
     getActiveField, getActiveLabel, getRegionCount, labelsEnabled, isActive, makeVisibleTest,
-    regionColor, regionColorIndex, nameForId,
+    regionColor, regionColorIndex, nameForId, getActiveRegions, getGroupFields, setState, subscribe,
   };
 }
 
@@ -434,3 +466,7 @@ export const makeVisibleTest = _default.makeVisibleTest;
 export const regionColor = _default.regionColor;
 export const regionColorIndex = _default.regionColorIndex;
 export const nameForId = _default.nameForId;
+export const getActiveRegions = _default.getActiveRegions;
+export const getGroupFields = _default.getGroupFields;
+export const setState = _default.setState;
+export const subscribe = _default.subscribe;

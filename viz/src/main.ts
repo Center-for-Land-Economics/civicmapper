@@ -4474,6 +4474,8 @@ async function loadPmtilesDataset() {
       onOverlaysChange: refreshOverlays,
     })) {
       jurisdiction.buildPanel(map);
+      // County-bake views: restore a shared ?g=&r= place and derive the title from it.
+      views.applyUrlState();
     }
     updateLandBlurb();   // initial fill (now that the region widget is configured)
 
