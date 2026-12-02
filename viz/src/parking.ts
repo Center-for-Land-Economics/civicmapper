@@ -617,7 +617,7 @@ function tileAt(lng: number, lat: number, z: number): [number, number, number] {
  *  Cities with aerialImagery only. */
 function addBasemapToggle(map: maplibregl.Map, box: [number, number, number, number]) {
   const cfg = (CITIES[SELECTED_CITY] as any)?.aerialImagery as { year: number; label?: string } | undefined;
-  if (!cfg) return;
+  if (!cfg || PARKING_DATA_SOURCE !== 'satellite') return;  // only with the satellite layer
   let mode: 'street' | 'aerial' = new URLSearchParams(window.location.search).get('pbase') === 'aerial' ? 'aerial' : 'street';
   let aerialTiles: string | null = null;
 
@@ -676,8 +676,11 @@ function setupSourceSwitch() {
   const row = document.getElementById('parking-source-row');
   const sel = document.getElementById('parking-source-select') as HTMLSelectElement | null;
   if (!row || !sel) return;
-  row.style.display = PARKING_MODEL_AVAILABLE ? '' : 'none';
-  if (!PARKING_MODEL_AVAILABLE) return;
+  // Not shipped yet: the switch appears only when the URL opts in (?psrc=satellite or ?psrc=osm),
+  // so the default parking page looks exactly as before.
+  const optedIn = new URLSearchParams(window.location.search).has('psrc');
+  row.style.display = PARKING_MODEL_AVAILABLE && optedIn ? '' : 'none';
+  if (!PARKING_MODEL_AVAILABLE || !optedIn) return;
   sel.value = PARKING_DATA_SOURCE;
   if (new URLSearchParams(window.location.search).get('psrc_missing')) {
     const opt = sel.querySelector('option[value="satellite"]') as HTMLOptionElement | null;
