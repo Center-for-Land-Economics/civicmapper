@@ -176,7 +176,7 @@ def main() -> None:
         cmd = [sys.executable, str(ROOT / "data" / "scripts" / "parquet_to_pmtiles.py"),
                "--file", str(path), "--drop-remnants", *passthrough]
         log("Running: " + " ".join(cmd))
-        subprocess.run(cmd, check=True)
+        subprocess.run(cmd, check=True, cwd=ROOT)  # repo root: a local data/ folder would shadow the `data` package
 
 
 if __name__ == "__main__":
