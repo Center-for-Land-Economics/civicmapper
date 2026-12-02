@@ -603,38 +603,72 @@ async function setBasemap(map: maplibregl.Map, mode: 'street' | 'aerial', box: [
   window.history.replaceState(null, '', url.toString());
 }
 
-/** Small "Map | Aerial" toggle in the map's top-left corner (cities with aerialImagery only). */
+/** Web-mercator tile (z, x, y) under a point. */
+function tileAt(lng: number, lat: number, z: number): [number, number, number] {
+  const n = 2 ** z;
+  const x = Math.floor(((lng + 180) / 360) * n);
+  const r = (lat * Math.PI) / 180;
+  const y = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n);
+  return [z, x, y];
+}
+
+/** Basemap switch: a square thumbnail beside the zoom buttons (top-aligned with them) showing a
+ *  live preview of the OTHER view at the map centre, labelled "Aerial" or "Map"; one click swaps.
+ *  Cities with aerialImagery only. */
 function addBasemapToggle(map: maplibregl.Map, box: [number, number, number, number]) {
   const cfg = (CITIES[SELECTED_CITY] as any)?.aerialImagery as { year: number; label?: string } | undefined;
   if (!cfg) return;
-  const wrap = document.createElement('div');
-  wrap.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-  wrap.style.display = 'flex';
-  const mk = (label: string, mode: 'street' | 'aerial') => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = label;
-    b.style.width = 'auto';
-    b.style.padding = '0 10px';
-    b.style.fontSize = '12px';
-    b.style.fontWeight = '600';
-    b.dataset.mode = mode;
-    b.onclick = async () => {
-      wrap.querySelectorAll('button').forEach(x => { (x as HTMLButtonElement).style.background = ''; (x as HTMLButtonElement).style.color = ''; });
-      b.style.background = '#1a1a2e'; b.style.color = '#fff';
-      try { await setBasemap(map, mode, box); } catch (err) {
-        console.warn('[parking] aerial imagery unavailable', err);
-        b.textContent = 'Aerial unavailable';
-      }
-    };
-    return b;
+  let mode: 'street' | 'aerial' = new URLSearchParams(window.location.search).get('pbase') === 'aerial' ? 'aerial' : 'street';
+  let aerialTiles: string | null = null;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'maplibregl-ctrl parking-basemap-thumb';
+  // Sit to the right of the zoom group instead of under it (MapLibre stacks top-left controls).
+  Object.assign(btn.style, {
+    clear: 'none', float: 'left', width: '58px', height: '58px', padding: '0', marginLeft: '8px',
+    border: '2px solid #fff', borderRadius: '6px', boxShadow: '0 0 0 1px rgba(0,0,0,.15), 0 1px 4px rgba(0,0,0,.25)',
+    backgroundColor: '#e9e7e2', backgroundSize: 'cover', backgroundPosition: 'center', cursor: 'pointer',
+    position: 'relative', overflow: 'hidden',
+  } as CSSStyleDeclaration);
+  const label = document.createElement('span');
+  Object.assign(label.style, {
+    position: 'absolute', left: '0', right: '0', bottom: '0', padding: '1px 0',
+    background: 'rgba(0,0,0,.55)', color: '#fff', font: '600 10px/1.4 system-ui, sans-serif', textAlign: 'center',
+  } as CSSStyleDeclaration);
+  btn.appendChild(label);
+
+  const refresh = () => {
+    const other = mode === 'aerial' ? 'street' : 'aerial';
+    label.textContent = other === 'aerial' ? 'Aerial' : 'Map';
+    btn.title = other === 'aerial' ? `Show ${cfg.label || `aerial imagery (${cfg.year})`}` : 'Show street map';
+    btn.setAttribute('aria-label', btn.title);
+    const c = map.getCenter();
+    const [z, x, y] = tileAt(c.lng, c.lat, Math.max(12, Math.min(16, Math.round(map.getZoom()))));
+    if (other === 'aerial') {
+      btn.style.backgroundImage = aerialTiles
+        ? `url("${aerialTiles.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))}")` : '';
+    } else {
+      btn.style.backgroundImage = `url("https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png")`;
+    }
   };
-  const street = mk('Map', 'street');
-  const aerial = mk(cfg.label || `Aerial (${cfg.year})`, 'aerial');
-  wrap.append(street, aerial);
-  map.addControl({ onAdd: () => wrap, onRemove: () => wrap.remove() } as any, 'top-left');
-  const start = new URLSearchParams(window.location.search).get('pbase') === 'aerial' ? aerial : street;
-  start.click();
+  const apply = async (m: 'street' | 'aerial') => {
+    try {
+      await setBasemap(map, m, box);
+      mode = m;
+    } catch (err) {
+      console.warn('[parking] aerial imagery unavailable', err);
+      btn.style.display = 'none';
+      return;
+    }
+    refresh();
+  };
+  btn.onclick = () => { void apply(mode === 'aerial' ? 'street' : 'aerial'); };
+  map.addControl({ onAdd: () => btn, onRemove: () => btn.remove() } as any, 'top-left');
+  map.on('moveend', refresh);
+  // Register the imagery up front so the thumbnail can preview it.
+  naipTileTemplate(cfg.year, box).then(t => { aerialTiles = t; refresh(); }).catch(() => { btn.style.display = 'none'; });
+  void apply(mode);
 }
 
 // ── Source switch (OSM-mapped vs satellite-detected) ───────────────────────
