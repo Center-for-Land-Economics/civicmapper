@@ -765,6 +765,86 @@ def _h3_pieces_binning(p, resolution, attr_cols, h3):
     return pd.concat(frames, ignore_index=True)
 
 
+
+def _hex_props(row: pd.Series) -> dict:
+    """One hex's properties, rounded as write_geojson rounds (2 dp unless FLOAT_DECIMALS says
+    otherwise); the hex layer is written by hand so it needs the same treatment or hexes show
+    false mega-spikes."""
+    return {k: (None if (isinstance(v, float) and pd.isna(v))
+                else round(v, FLOAT_DECIMALS.get(k, 2)) if isinstance(v, float)
+                else v)
+            for k, v in row.items() if k != "geometry"}
+
+
+def write_h3_layer(gdf: gpd.GeoDataFrame, h3_plan: dict, hex_path: Path) -> bool:
+    """Write every H3 band into ONE 'parcels_low' GeoJSON, each feature gated to its zoom band
+    by a per-feature `tippecanoe` member. Returns False when every band is empty.
+
+    Streams: features are written one at a time instead of building one list of ~N dicts with
+    their geometry (that list, ~1.7M hexes for Collin + Denton, ran a 15 GB box out of memory).
+    The pool-collision guard needs every value of every band first, so it runs on compact
+    per-column arrays in a first pass; the second pass re-derives each feature (deterministic),
+    applies the guard's nudges and writes it. Output is byte-identical to the old list build.
+    """
+    import gc
+    from shapely.geometry import mapping
+    # Ladder + handoff decided by plan_h3_ladder() (count caps for county-scale perf,
+    # median-parcel prune for fidelity — see its docstring). The last surviving res
+    # stretches its band to the top of the hex zoom range, so coverage stays full up to the
+    # parcel handoff.
+    res_list = h3_plan["res_list"]
+    overall_max_z = h3_plan["hex_maxzoom"]
+    bands: list[tuple[int, int, int, gpd.GeoDataFrame]] = []
+    for res in res_list:
+        mn, mx = H3_ZOOM_BANDS[res]
+        if res == res_list[-1]:
+            mx = overall_max_z
+        hex_gdf = build_h3_aggregate(gdf, resolution=res)
+        if hex_gdf.empty:
+            print(f"⚠️ H3 r{res} empty; skipping")
+            continue
+        bands.append((res, mn, mx, hex_gdf))
+        print(f"  parcels_low r{res}: {len(hex_gdf):,} hexes (z{mn}-{mx})")
+    if not bands:
+        return False
+
+    # Pass 1: every rounded property value, column-wise (row order = write order; a column a
+    # band lacks is None there, as the old DataFrame-of-dicts made it NaN). A collision-free set
+    # stays collision-free in every per-band subset (the Linux per-band runs) and in the single
+    # all-band run (WSL/Windows).
+    cols: dict[str, list] = {}
+    n = 0
+    for _, _, _, hex_gdf in bands:
+        for _, row in hex_gdf.iterrows():
+            props = _hex_props(row)
+            for k in props:  # first-seen order, as the old DataFrame had: the guard's choice
+                if k not in cols:  # of which colliding value to nudge depends on column order
+                    cols[k] = [None] * n
+            for k, col in cols.items():
+                col.append(props.get(k))
+            n += 1
+    fixes = tippecanoe_pool_fixes({c: pd.Series(v) for c, v in cols.items()})
+    del cols
+    gc.collect()
+
+    # Pass 2: stream the FeatureCollection, same separators as json.dump of the whole thing.
+    with open(hex_path, "w") as f:
+        f.write('{"type": "FeatureCollection", "features": [')
+        first = True
+        for _, mn, mx, hex_gdf in bands:
+            for _, row in hex_gdf.iterrows():
+                pr = _hex_props(row)
+                for c, m in fixes.items():
+                    v = pr.get(c)
+                    if isinstance(v, float) and v in m:
+                        pr[c] = m[v]
+                feat = {"type": "Feature", "tippecanoe": {"minzoom": mn, "maxzoom": mx},
+                        "properties": pr, "geometry": mapping(row.geometry)}
+                f.write(("" if first else ", ") + json.dumps(feat))
+                first = False
+        f.write("]}")
+    return True
+
 def build_h3_aggregate(gdf: gpd.GeoDataFrame, resolution: int) -> gpd.GeoDataFrame:
     """Aggregate parcels into H3 hexagons at the given resolution.
 
@@ -1380,52 +1460,8 @@ def main() -> None:
             # gated to its zoom band via a per-feature `tippecanoe` member, so only
             # the right resolution renders at each zoom. The viz keeps a single
             # low-zoom layer and hands off to real parcels at parcelMinZoom.
-            from shapely.geometry import mapping
             hex_path = tmp / "parcels_low.geojson"
-            feats: list[dict] = []
-            # Ladder + handoff decided by plan_h3_ladder() (count caps for county-scale perf,
-            # median-parcel prune for fidelity — see its docstring). The last surviving res
-            # stretches its band to the top of the hex zoom range (the `res == res_list[-1]`
-            # block below), so coverage stays full up to the parcel handoff.
-            res_list = h3_plan["res_list"]
-            overall_max_z = h3_plan["hex_maxzoom"]
-            for res in res_list:
-                mn, mx = H3_ZOOM_BANDS[res]
-                if res == res_list[-1]:
-                    mx = overall_max_z
-                hex_gdf = build_h3_aggregate(gdf, resolution=res)
-                if hex_gdf.empty:
-                    print(f"⚠️ H3 r{res} empty; skipping")
-                    continue
-                for _, row in hex_gdf.iterrows():
-                    # Round floats as write_geojson does (2 dp unless FLOAT_DECIMALS says
-                    # otherwise); the hex layer is written by hand here so it needs the
-                    # same treatment or hexes show false mega-spikes.
-                    props = {k: (None if (isinstance(v, float) and pd.isna(v))
-                                 else round(v, FLOAT_DECIMALS.get(k, 2)) if isinstance(v, float)
-                                 else v)
-                             for k, v in row.items() if k != "geometry"}
-                    feats.append({
-                        "type": "Feature",
-                        "tippecanoe": {"minzoom": mn, "maxzoom": mx},
-                        "properties": props,
-                        "geometry": mapping(row.geometry),
-                    })
-                print(f"  parcels_low r{res}: {len(hex_gdf):,} hexes (z{mn}-{mx})")
-            if feats:
-                # Pool-collision guard over ALL hex features at once: a collision-free set
-                # stays collision-free in every per-band subset (the Linux per-band runs) and
-                # in the single all-band run (WSL/Windows).
-                _props = pd.DataFrame([ft["properties"] for ft in feats])
-                _fixes = tippecanoe_pool_fixes({c: _props[c] for c in _props.columns})
-                for ft in feats:
-                    pr = ft["properties"]
-                    for c, m in _fixes.items():
-                        v = pr.get(c)
-                        if isinstance(v, float) and v in m:
-                            pr[c] = m[v]
-                with open(hex_path, "w") as f:
-                    json.dump({"type": "FeatureCollection", "features": feats}, f)
+            if write_h3_layer(gdf, h3_plan, hex_path):
                 layer_specs.append(("parcels_low", hex_path))
                 aggregate_count = 1
         else:
@@ -1442,6 +1478,12 @@ def main() -> None:
             print(f"✅ Created {aggregate_count} aggregate layer(s)")
         else:
             print("⚠️ Aggregate layers empty; continuing with parcels only")
+
+        # Everything below runs tippecanoe on the files just written; the parcel frames would
+        # otherwise sit in this process's memory the whole time (a county bake's ~1M parcels).
+        del gdf, under_gdf
+        import gc
+        gc.collect()
 
         if args.h3 and aggregate_count:
             # H3: hexes (z0..hex_maxzoom, incl. underutilized_pct) + full parcels
