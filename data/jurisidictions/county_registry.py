@@ -64,8 +64,9 @@ class County:
     @property
     def raw_prefix(self) -> str:
         """Where this county's raw source files live in the private `civicmapper-raw-sources`
-        Azure container: <iso3166-2>/<local unit id>-<name>/, then one folder per tax year."""
-        return f"{self.region_code}/{self.fips}-{self.name.lower().replace(' ', '')}/"
+        Azure container: <iso3166-1>/<iso3166-2>/<local unit id>-<name>/, then one folder per tax
+        year. The country level keeps the top of the container short and browsable."""
+        return f"{self.country}/{self.region_code}/{self.fips}-{self.name.lower().replace(' ', '')}/"
 
     @property
     def slug(self) -> str:

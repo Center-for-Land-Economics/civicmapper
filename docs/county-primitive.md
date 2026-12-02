@@ -163,13 +163,14 @@ filename. Layout, keyed like the county registry (`County.raw_prefix`):
 
 ```
 civicmapper-raw-sources/
-  <iso3166-2>/<local unit id>-<name>/<tax year>/<file as downloaded>
-  us-tx/48121-denton/2026/denton-2026-certified.zip
-  us-tx/48121-denton/2026/nightly_geodatabase.gdb.zip
+  <iso3166-1>/<iso3166-2>/<local unit id>-<name>/<tax year>/<file as downloaded>
+  us/us-tx/48121-denton/2026/denton-2026-certified.zip
+  us/us-tx/48121-denton/2026/nightly_geodatabase.gdb.zip
 ```
 
-- The first segment is the **ISO 3166-2** subdivision code, lower-cased (`us-tx`, `ee-37` Harju,
-  `dk-84` Capital Region), so non-US units slot in without a special case.
+- The first segment is the ISO 3166-1 country (`us`), so the top level stays short. The second is
+  the full **ISO 3166-2** subdivision code, lower-cased (`us-tx`, `ee/ee-37` Harju,
+  `dk/dk-84` Capital Region), so a folder name is self-describing on its own.
 - The local unit id is the country's own code for the unit: US county FIPS, Estonian EHAK,
   Danish kommune code.
 - The year folder means a new roll never overwrites the last one.
