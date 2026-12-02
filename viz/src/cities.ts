@@ -47,6 +47,10 @@ export interface CityDef {
   /** Dev-only city: never listed in the city picker, and on a deployed host it won't load even
    *  via ?city=<key> (falls back to the default). Reachable only on localhost via ?city=<key>. */
   devOnly?: boolean;
+  /** Rollout stage. 'dev': loads on localhost AND the dev deployment (VITE_DEPLOY_ENV=dev), listed
+   *  there in the picker's "Preview" group without a map dot; never loads on prod (falls back to
+   *  the default). Omit once the city is live everywhere. See cityAvailable(). */
+  stage?: 'dev';
   /** Parking lot parquet filename inside the parking/ subfolder, or undefined if not available. */
   parkingFilename?: string;
   /** Optional cache-busting token appended to parking dataset requests. */
@@ -190,6 +194,26 @@ for (const [path, mod] of Object.entries(cityModules)) {
   }
   CITIES[key] = normalizeView(key, def as CityDef);
   CITY_COORDS[key] = coords;
+}
+
+/** Where this build runs: the local dev server, the dev deployment, or prod. A deployed build
+ *  without VITE_DEPLOY_ENV=dev counts as prod, so an unknown host fails closed. */
+export type Audience = 'local' | 'dev' | 'prod';
+export function currentAudience(): Audience {
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  if (host === '' || host.includes('localhost') || host.includes('127.0.0.1')) return 'local';
+  const env = String(((import.meta as any).env ?? {}).VITE_DEPLOY_ENV ?? '').trim().toLowerCase();
+  return env === 'dev' ? 'dev' : 'prod';
+}
+
+/** Whether a city may load (and be listed) for this audience: devOnly = localhost only;
+ *  stage 'dev' = localhost + dev deployment; otherwise everywhere. */
+export function cityAvailable(key: CityKey, audience: Audience = currentAudience()): boolean {
+  const def = CITIES[key];
+  if (!def) return false;
+  if (def.devOnly) return audience === 'local';
+  if (def.stage === 'dev') return audience !== 'prod';
+  return true;
 }
 
 /** Every view key sharing `bake`, in file order. */

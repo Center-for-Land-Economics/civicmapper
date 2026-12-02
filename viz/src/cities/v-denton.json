@@ -1,6 +1,6 @@
 {
   "notes": [
-    "PILOT view over the dfwnorth county bake (Collin + Denton, see docs/county-primitive.md). Data fields come from src/bakes/dfwnorth.json via cities.ts normalizeView(). devOnly while the pilot runs; the legacy 'denton' city is untouched."
+    "PILOT view over the dfwnorth county bake (Collin + Denton, see docs/county-primitive.md). Data fields come from src/bakes/dfwnorth.json via cities.ts normalizeView(). stage 'dev' while the pilot runs (localhost + dev site, never prod); the legacy 'denton' city is untouched."
   ],
   "displayName": "Denton",
   "state": "tx",
@@ -10,7 +10,7 @@
     "field": "jurisdiction",
     "value": "Denton"
   },
-  "devOnly": true,
+  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

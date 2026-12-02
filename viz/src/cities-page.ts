@@ -10,11 +10,15 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import './maplibre-worker';
-import { CITIES, CITY_KEYS, CITY_COORDS, STATE_NAMES, type CityKey } from './cities';
+import { CITIES, CITY_KEYS, CITY_COORDS, STATE_NAMES, cityAvailable, type CityKey } from './cities';
 
 // The IBX dataset is an alternate NYC layer that overlaps the nyc dot — keep it out of the picker.
 // devOnly cities (e.g. 'harris') are never listed; they're reachable only via ?city= on localhost.
-const PICKER_KEYS = CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly);
+// Stage-'dev' views (county-bake previews) are listed on localhost + the dev deployment only, in
+// their own "Preview" group and WITHOUT a map dot: they sit on top of the legacy city they will
+// replace (two "Plano" dots would be confusing), and the group makes clear what they are.
+const PICKER_KEYS = CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly && !CITIES[k].stage);
+const PREVIEW_KEYS = CITY_KEYS.filter((k) => CITIES[k].stage === 'dev' && cityAvailable(k));
 
 interface PickerCity {
   key: CityKey;
@@ -24,10 +28,13 @@ interface PickerCity {
   lat: number;
 }
 
-const PICKER_CITIES: PickerCity[] = PICKER_KEYS.map((key) => {
+const toPicker = (key: CityKey): PickerCity => {
   const [lng, lat] = CITY_COORDS[key];
   return { key, name: CITIES[key].displayName, state: CITIES[key].state, lng, lat };
-});
+};
+const PICKER_CITIES: PickerCity[] = PICKER_KEYS.map(toPicker);
+const PREVIEW_CITIES: PickerCity[] = PREVIEW_KEYS.map(toPicker);
+const PREVIEW_GROUP = '__preview';
 
 const initials = (name: string): string =>
   name
@@ -248,12 +255,16 @@ function buildList(): void {
   const count = document.getElementById('cityCount');
   if (!list || !noResults || !search) return;
 
-  for (const { st, cities } of byStateGroups()) {
+  const groups = byStateGroups();
+  if (PREVIEW_CITIES.length) {
+    groups.unshift({ st: PREVIEW_GROUP, cities: [...PREVIEW_CITIES].sort((a, b) => a.name.localeCompare(b.name)) });
+  }
+  for (const { st, cities } of groups) {
     const wrap = document.createElement('div');
     wrap.className = 'state-group';
     const head = document.createElement('div');
     head.className = 'state-head';
-    head.textContent = STATE_NAMES[st] ?? st.toUpperCase();
+    head.textContent = st === PREVIEW_GROUP ? 'Preview: county bakes (not on prod)' : (STATE_NAMES[st] ?? st.toUpperCase());
     wrap.appendChild(head);
     for (const c of cities) {
       const row = document.createElement('button');
@@ -262,7 +273,7 @@ function buildList(): void {
       row.dataset.search = normalize(c.name + c.key + c.state + (STATE_NAMES[c.state] ?? ''));
       row.innerHTML = `<span class="chip">${initials(c.name)}</span><span class="label">${c.name}</span>`;
       row.addEventListener('click', () => goTo(c.key));
-      row.addEventListener('mouseenter', () => highlight(c.key));
+      if (st !== PREVIEW_GROUP) row.addEventListener('mouseenter', () => highlight(c.key));  // no dot to hop
       row.addEventListener('mouseleave', () => highlight(null));
       wrap.appendChild(row);
     }

@@ -1,5 +1,5 @@
 import { API_BASE as ENV_API_BASE } from './env';
-import { CITIES, resolveCityKey } from './cities';
+import { CITIES, resolveCityKey, cityAvailable } from './cities';
 
 // Repo migrated to Center-for-Land-Economics/civicmapper (2026-07-07).
 
@@ -174,11 +174,9 @@ function getCityFromUrl() {
   try {
     const u = new URL(window.location.href);
     const key = resolveCityKey(u.searchParams.get('city'));
-    // Dev-only cities (e.g. 'harris') must not load on a deployed host even via ?city= — fall back
-    // to the default. (Computed locally; the exported `isDeployed` const isn't defined yet here.)
-    const host = u.hostname;
-    const deployed = host !== '' && !host.includes('localhost') && !host.includes('127.0.0.1');
-    if (deployed && (CITIES[key] as any)?.devOnly) return 'southbend' as const;
+    // Dev-only cities (e.g. 'harris') load on localhost only; stage-'dev' views (county-bake
+    // previews) also on the dev deployment. Anywhere else even ?city= falls back to the default.
+    if (!cityAvailable(key)) return 'southbend' as const;
     return key;
   } catch {
     return 'southbend' as const;

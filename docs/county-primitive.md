@@ -1,7 +1,8 @@
 # Counties as the data primitive (pilot: Collin + Denton, TX)
 
 Status: **pilot on branch `claude/loving-turing-thpaz3`**. Nothing existing is changed or removed:
-every legacy city loads exactly as before, and the new views are `devOnly` (localhost only).
+every legacy city loads exactly as before, and the new views are `stage: "dev"` (localhost and the
+dev site, never prod).
 
 ## Why
 
@@ -135,17 +136,52 @@ Known pilot gaps:
   We mark and count the loaded part only. A real fix is B1 (multi-archive), or a dedicated bake for
   that district's counties.
 - **Picker modality switcher** (Cities / Counties / Districts). Mockups to settle the design; the
-  picker currently ignores `devOnly` views.
+  picker lists `stage: "dev"` views in a separate Preview group (localhost + dev site only).
+
+## Where a city loads: `devOnly` and `stage`
+
+`cities.ts cityAvailable()` is the one rule, used by the URL resolver and the picker:
+
+| Flag | localhost | dev site (`VITE_DEPLOY_ENV=dev`) | prod |
+|---|---|---|---|
+| `devOnly: true` | loads | falls back to default | falls back to default |
+| `stage: "dev"` | loads, in the picker's Preview group | loads, in the picker's Preview group | falls back to default; not listed |
+| neither | loads | loads | loads |
+
+A deployed build without `VITE_DEPLOY_ENV=dev` counts as prod, so an unknown host fails closed.
+Preview views get no picker map dot: they sit on the legacy city they will replace.
+
+## Rollout plan (agreed 2026-12-02)
+
+Every stage is additive until the last; legacy cities keep loading exactly as they do now.
+Changes reach `develop` (dev site) and `main` (prod) through pull requests only, never pushes.
+
+0. **Dev-visible tier.** `stage: "dev"` (above). Done.
+1. **Collin + Denton on dev.**
+   - Upload `dfwnorth-tx-parcels.pmtiles` and its metadata to `parquets-dev`: new files, nothing overwritten.
+   - A pull request into `develop` with the eight `v-*` views.
+   - Check the views on the dev site, and run `scripts/smoke_dev_cities.py` to confirm legacy cities are unchanged.
+2. **Close the gaps before any flip.**
+   - Parking per county: parking extraction plus `apply_parking_category.py` on each county parquet, then enable the Parking and Underused tabs on views.
+   - Re-run parity.
+   - Profile load size behind the real proxy.
+3. **Flip on dev, one city per pull request.** See the deprecation plan below. Prod gets a flip only when
+   `develop` merges to `main` and the bake's files are promoted to the prod container.
+4. **One DFW bake.** Dallas, Tarrant, Collin, Denton (+ Ellis, Rockwall and Kaufman slivers as needed), about 2.3M parcels.
+   - Chosen so no DFW city is split across bakes: Dallas spans Dallas, Collin and Denton counties, and Fort Worth spans Tarrant and Denton.
+   - Doubles as the performance stress test: bake memory, archive size, first-load bytes.
+   - It replaces `dfwnorth`. Then Harris, profiled the same way.
+5. **Retire.** After the prod soak, see the deprecation plan's last step.
 
 ## Deprecation plan (non-destructive until the very last step)
 
-1. **Coexist (now).** Views are `v-*` and `devOnly`. Legacy cities, parquets, PMTiles and blob
+1. **Coexist (now).** Views are `v-*` and `stage: "dev"`. Legacy cities, parquets, PMTiles and blob
    objects are untouched.
 2. **Parity.** For each legacy city covered by a bake:
    `python compare_view_to_legacy.py dfwnorth jurisdiction=Plano <legacy parquet>`. Rule of thumb:
    counts and value totals within 1%, no category off by more than 3%. Investigate anything bigger.
 3. **Flip (one PR per city, trivially revertible).**
-   - Rename `v-plano.json` to `plano.json`, so the URL key and share links keep working. Carry over `aliases`, parking fields and anything else the legacy file had, and drop `devOnly`.
+   - Rename `v-plano.json` to `plano.json`, so the URL key and share links keep working. Carry over `aliases`, parking fields and anything else the legacy file had, and drop `stage`.
    - Move the old `plano.json` to `data/legacy/cities/` for reference.
    - The old run script stays.
    - No blob deletes.
