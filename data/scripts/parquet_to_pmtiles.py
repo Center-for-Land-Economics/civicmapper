@@ -578,6 +578,14 @@ H3_RESOLUTIONS = [7, 8, 10, 11, 12]
 # instead of stretching a coarser band — hexes that subdivide single lots aren't aggregation,
 # just false hex texture, and they cost MORE features than the parcels they proxy.
 H3_ZOOM_BANDS = {7: (0, 6), 8: (7, 8), 10: (9, 9), 11: (10, 11), 12: (12, 12)}
+# County bakes (parquet has `county_fips`; docs/county-primitive.md) use a SCREEN-SIZED ladder
+# instead: one resolution per zoom, each hex ~1-3 px. The city ladder above deliberately goes
+# finer than a pixel (r11 ~25 m edge at z10, where a pixel is ~130 m) so a city reads almost
+# parcel-level; across whole counties that put ~1/5-px hexes in every z9-z12 tile (Collin +
+# Denton, 2026-12: z10 tiles 3.6 MB median, 6.4 MB max, 30 MB for the z10 view). Edge length at
+# ~33°N vs metres per pixel: r6 3.2 km (z<=6), r7 1.2 km (z7-8, ~1 km / 510 m px), r8 460 m
+# (z9, 255 m px), r9 175 m (z10, 128 m), r10 66 m (z11, 64 m), r11 25 m (z12, 32 m).
+COUNTY_H3_ZOOM_BANDS = {6: (0, 6), 7: (7, 8), 8: (9, 9), 9: (10, 10), 10: (11, 11), 11: (12, 12)}
 
 # Rate fields (per-sqft, ratios) -> area-weighted mean across a hex's parcels.
 # NOTE: the per-sqft rates (land/improvement/full_market _per_sqft) are NO LONGER baked — they're
@@ -650,17 +658,21 @@ def plan_h3_ladder(gdf: gpd.GeoDataFrame) -> dict:
 
     rep = src.geometry.representative_point()
     cy, cx = float(np.nanmedian(rep.y.to_numpy())), float(np.nanmedian(rep.x.to_numpy()))
-    return plan_h3_ladder_core(len(gdf), median_m2, cy, cx)
+    bands = COUNTY_H3_ZOOM_BANDS if "county_fips" in gdf.columns else H3_ZOOM_BANDS
+    return plan_h3_ladder_core(len(gdf), median_m2, cy, cx, bands=bands)
 
 
-def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float) -> dict:
+def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float,
+                        bands: dict[int, tuple[int, int]] = H3_ZOOM_BANDS) -> dict:
     """Decision core of plan_h3_ladder, on scalar inputs so audit tooling
-    (audit_hex_parcel_handoff.py) can apply the same rule without a full gdf."""
+    (audit_hex_parcel_handoff.py) can apply the same rule without a full gdf. `bands` is the
+    resolution -> (minzoom, maxzoom) table: H3_ZOOM_BANDS for cities, COUNTY_H3_ZOOM_BANDS for
+    county bakes."""
     import h3
 
     fine_cap = int(os.environ.get("H3_FINE_CAP_PARCELS", "1000000"))  # >1M: r10 max (NYC, full counties)
     r12_cap = int(os.environ.get("H3_R12_CAP_PARCELS", "600000"))     # >600k: drop r12, r11 max
-    by_count = [r for r in H3_RESOLUTIONS
+    by_count = [r for r in sorted(bands)
                 if not (n_rows > fine_cap and r > 10)
                 and not (n_rows > r12_cap and r > 11)]
     cy, cx = lat, lng
@@ -671,8 +683,8 @@ def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float) -
     res_list = [r for r in by_count if hex_m2[r] >= median_m2] or by_count[:1]
     median_pruned = [r for r in by_count if r not in res_list]
 
-    default_minzoom = max(mx for _, mx in H3_ZOOM_BANDS.values()) + 1  # 13
-    parcel_minzoom = (min(H3_ZOOM_BANDS[r][0] for r in median_pruned)
+    default_minzoom = max(mx for _, mx in bands.values()) + 1  # 13
+    parcel_minzoom = (min(bands[r][0] for r in median_pruned)
                       if median_pruned else default_minzoom)
 
     return {
@@ -682,6 +694,7 @@ def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float) -
         "median_parcel_m2": median_m2,
         "hex_m2": hex_m2,
         "median_pruned": median_pruned,
+        "bands": bands,
     }
 
 
@@ -796,7 +809,7 @@ def write_h3_layer(gdf: gpd.GeoDataFrame, h3_plan: dict, hex_path: Path) -> bool
     overall_max_z = h3_plan["hex_maxzoom"]
     bands: list[tuple[int, int, int, gpd.GeoDataFrame]] = []
     for res in res_list:
-        mn, mx = H3_ZOOM_BANDS[res]
+        mn, mx = h3_plan.get("bands", H3_ZOOM_BANDS)[res]
         if res == res_list[-1]:
             mx = overall_max_z
         hex_gdf = build_h3_aggregate(gdf, resolution=res)
