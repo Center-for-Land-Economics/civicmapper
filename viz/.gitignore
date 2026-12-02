@@ -14,3 +14,6 @@ data/jurisidictions/data
 # local dev datasets (served by resolveLocalFirst; never deploy)
 public/*.parquet
 public/parking/
+
+# county-bake metadata copied into public/ for local serving (uploaded to blob, never committed)
+public/dfwnorth-*-metadata.json
