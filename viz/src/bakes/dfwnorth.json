@@ -6,7 +6,7 @@
  "state": "tx",
  "filename": "dfwnorth-tx-parcels.parquet",
  "pmtilesFilename": "dfwnorth-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-02-initial",
+ "pmtilesVersion": "2026-12-02-screenhex",
  "counties": [
   {
    "fips": "48085",
