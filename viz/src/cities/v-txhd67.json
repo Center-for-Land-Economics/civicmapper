@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "PILOT view over the dfwnorth county bake (Collin + Denton, see docs/county-primitive.md). Data fields come from src/bakes/dfwnorth.json via cities.ts normalizeView(). devOnly while the pilot runs."
+  ],
+  "displayName": "Texas House District 67",
+  "state": "tx",
+  "kind": "district",
+  "bake": "dfwnorth",
+  "focus": {
+    "field": "state_house",
+    "value": "State House District 67"
+  },
+  "devOnly": true,
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.5242,
+    33.2205
+  ]
+}

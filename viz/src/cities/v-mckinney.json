@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "PILOT view over the dfwnorth county bake (Collin + Denton, see docs/county-primitive.md). Data fields come from src/bakes/dfwnorth.json via cities.ts normalizeView(). devOnly while the pilot runs; the legacy 'mckinney' city is untouched."
+  ],
+  "displayName": "McKinney",
+  "state": "tx",
+  "kind": "city",
+  "bake": "dfwnorth",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "McKinney"
+  },
+  "devOnly": true,
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.6533,
+    33.2157
+  ]
+}

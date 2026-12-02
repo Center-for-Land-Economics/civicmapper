@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "PILOT view over the dfwnorth county bake (Collin + Denton, see docs/county-primitive.md). Data fields come from src/bakes/dfwnorth.json via cities.ts normalizeView(). devOnly while the pilot runs; the legacy 'plano' city is untouched."
+  ],
+  "displayName": "Plano",
+  "state": "tx",
+  "kind": "city",
+  "bake": "dfwnorth",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Plano"
+  },
+  "devOnly": true,
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.7365,
+    33.0614
+  ]
+}

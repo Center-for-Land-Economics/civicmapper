@@ -288,9 +288,7 @@ def encode_categoricals(gdf: gpd.GeoDataFrame, metadata: dict) -> None:
     (so parcels AND the per-hex dominant value are encoded with the same mapping).
     """
     groups: dict = {}
-    for field in H3_CATEGORICAL_FIELDS:
-        if field not in gdf.columns:
-            continue
+    for field in categorical_fields(gdf.columns):
         vc = gdf[field].dropna().value_counts()  # descending count
         if vc.empty:
             continue
@@ -612,6 +610,21 @@ H3_CATEGORICAL_FIELDS = ["jurisdiction", "council_district", "super_neighborhood
                          "neighborhood_district", "neighborhood", "borough",
                          # St. Louis (City + County): 88 county municipalities + the City.
                          "municipality"]
+# County bakes (data/jurisidictions/region_tagging.py): the standard Census TIGER regions every
+# county parquet carries. Applied ONLY to county bakes (marked by a `county_fips` column) so a
+# legacy city parquet that happens to have e.g. a `county` column re-bakes exactly as before.
+# Keep this list short: each field adds a dominant-value id to every hex.
+COUNTY_BAKE_FIELDS = ["county", "congressional_district", "state_senate", "state_house",
+                      "school_district"]
+
+
+def categorical_fields(columns) -> list[str]:
+    """The region fields to int-encode and carry onto hexes for this parquet."""
+    cols = set(columns)
+    fields = list(H3_CATEGORICAL_FIELDS)
+    if "county_fips" in cols:
+        fields += COUNTY_BAKE_FIELDS
+    return [f for f in fields if f in cols]
 
 
 def plan_h3_ladder(gdf: gpd.GeoDataFrame) -> dict:
@@ -773,7 +786,7 @@ def build_h3_aggregate(gdf: gpd.GeoDataFrame, resolution: int) -> gpd.GeoDataFra
 
     rate_fields = [c for c in H3_RATE_FIELDS if c in g.columns]
     total_fields = [c for c in H3_TOTAL_FIELDS if c in g.columns]
-    cat_fields = [c for c in H3_CATEGORICAL_FIELDS if c in g.columns]
+    cat_fields = categorical_fields(g.columns)
     uu_field = H3_CATEGORY_FIELD if H3_CATEGORY_FIELD in g.columns else None
     uu_lv_field = "current_full_land_value" if "current_full_land_value" in g.columns else None
     attr_cols = list(dict.fromkeys(
