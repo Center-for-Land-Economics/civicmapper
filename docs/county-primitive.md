@@ -1,0 +1,249 @@
+# Counties as the data primitive (pilot: Collin + Denton, TX)
+
+Status: **pilot on branch `claude/loving-turing-thpaz3`**. Nothing existing is changed or removed:
+every legacy city loads exactly as before, and the new views are `stage: "dev"` (localhost and the
+dev site, never prod).
+
+## Why
+
+Requests increasingly overlap what we already have: a county, a congressional or legislative
+district, a city that spans counties. DFW is the clearest case. Dallas, Plano, Frisco, McKinney,
+Denton, Garland, Irving, Grand Prairie, Arlington and Fort Worth are ten separate ETLs and ten
+separate bakes, all reading the same five county appraisal-district sources and each clipped to
+city limits. Every new overlapping request would add another copy.
+
+## The model: three layers
+
+| Layer | Unit | Built by | Count grows with |
+|---|---|---|---|
+| **County** (geography) | one parquet per county or county-equivalent, keyed by 5-digit FIPS, covering exactly the Census county polygon, every parcel tagged with every region it falls in | `build_county.py <fips>` | counties we cover |
+| **Bake** (serving) | a set of counties concatenated into ONE PMTiles archive | `bake_cluster.py <bake>` | metros we cover |
+| **View** (what people open) | `viz/src/cities/<key>.json` with `bake` + `focus` (+ `kind`) | hand-written, ~15 lines | requests (free) |
+
+`data/jurisidictions/county_registry.py` holds counties, their sources and bakes.
+`viz/src/bakes/<bake>.json` is generated: tiles filename and version, groups, value sources,
+region bounds, and which regions are only partly inside the bake. `cities.ts normalizeView()` fills
+each view's data fields from it, so bumping a bake's `pmtilesVersion` is one edit for every view.
+
+### County, not "assessment unit"
+
+The county is the **geography** (fixed boundary, FIPS key). Assessment units are **sources** that
+fill it. A county lists one or more source datasets:
+
+- normally one, the county assessor / appraisal district (`covers=None`);
+- when a city assesses itself, a second source with `covers=<place GEOID>`. `build_county.py`
+  gives that source exactly the city polygon and the county source the rest, keeps each row only
+  inside its own source's area (by representative point), and logs coverage per source.
+
+So the answer to "do we patch together a county from several assessment datasets?" is yes. It's
+first-class, and every county still comes out the same shape.
+
+### Edge cases to plan for
+
+| Case | Examples | How the model handles it |
+|---|---|---|
+| City assesses itself inside a county | NY towns and cities, Michigan cities and townships, WI / NJ municipalities | second `Source` with `covers`; build checks gaps and overlap |
+| Consolidated city-county | Denver, SF, Philadelphia, Nashville | one county, one source; city view = county view |
+| Independent city (county-equivalent) | Virginia cities, Baltimore, St. Louis City | its own FIPS county; works as-is |
+| One source covering several counties | NYC (5 boroughs = 5 counties, one DOF roll); CT statewide CAMA layer | the source's `rows` clips to whichever county is being built; the download is cached and shared |
+| No counties / changed county-equivalents | CT (planning regions replaced counties as Census county-equivalents in 2022), New England towns | use Census county-equivalent FIPS as-is; towns are sources |
+| Different valuation level or year within a county | NY equalization rates per town; staggered CT revaluations | carry `valuation_year` and, where needed, an equalization factor per source; show it in the popup (Hartford precedent) |
+| Values withheld | Alexandria, Falls Church, Loudoun (DMV) | the source exists but has no values; the county still builds, and those parcels render as "no value" with a source note |
+| Parcel straddles a county line | TX split accounts (Fort Worth Denton / Parker parts) | each county keeps its own clipped part; the `home_county` proration in `tx_pipeline` already handles this |
+| Very large counties | Harris (~1.4M), LA, Cook, Maricopa | profile first (below). If needed, split into sub-county bakes along city lines; views don't care |
+| Region partly outside the bake | a congressional district reaching into an unbaked county | marked ◐ in the list and a notice under the name; **pinned** (see below) |
+| Boundary churn | annexations, redistricting | TIGER vintage is pinned (`TIGER2025`); bump it deliberately and re-bake |
+| Non-US | Tallinn, Copenhagen, Vancouver | stay legacy for now; the analogue (maakond, kommune, regional district) slots into the same model later |
+
+## The B2 trade-off, stated plainly
+
+**B2 (what we chose):** a bake is a set of counties, and the browser loads ONE archive per view.
+
+- **Costs:**
+  - more storage and bake time per archive, because a bake holds whole counties rather than one clipped city;
+  - a re-bake whenever any county in it changes;
+  - the first load of a view in a big bake fetches tiles for the surrounding context too.
+- **Gains:**
+  - `main.ts` stays single-source. Filters, color breaks, metadata totals, popups and the 3D export keep working unchanged.
+  - The hex layer is computed once across county lines, so it is seamless with no double-drawn hexes.
+  - Views are free.
+  - Every view in a bake shares one set of cached tiles.
+
+Storage stays roughly flat **if each county belongs to exactly one bake**: `bake_for_county()`
+enforces that. Storage then grows with counties, not with views. Today's DFW layout (10 city
+bakes, overlapping) is the worst case; one or two bakes would replace it.
+
+**B1 (deferred):** loading several county archives at once. It's elegant, but it means refactoring
+every `SOURCE_ID` use in `main.ts`, merging metadata and color breaks across archives, and fixing
+hexes double-drawn along county lines. Revisit when the pinned partial-region case (or a district
+spanning bakes) actually needs it.
+
+**Performance to profile before going bigger:** bake Collin + Denton for real (about 900k
+parcels) and measure bake time, archive size, first-load bytes for `v-plano` vs legacy `plano`,
+and frame time when panning across the county. Then re-bake Harris whole and compare with the
+2026-06 numbers that led us to drop unincorporated Harris.
+
+## Dividing up a selection (regions)
+
+`region_tagging.py` tags every county parcel from TIGER 2025, using each parcel's
+representative point:
+
+| field | example | notes |
+|---|---|---|
+| `county` | Collin County | |
+| `jurisdiction` | Plano / Unincorporated Collin County | incorporated places only (`FUNCSTAT='A'`); CDPs count as unincorporated |
+| `congressional_district` | TX-3 | 119th Congress |
+| `state_senate` / `state_house` | State Senate District 8 | |
+| `school_district` | Plano Independent School District | unified districts |
+
+- These names are statewide-unique, so nothing collides across counties.
+- Local layers (council districts, neighborhoods) get added per city, prefixed with the city name (`Plano · District 1`).
+- `parquet_to_pmtiles.py` int-encodes these fields **only for county bakes** (parquet has `county_fips`), so legacy re-bakes are byte-for-byte unaffected.
+- Each field adds a dominant-value id to every hex, so watch the list and keep it short.
+
+**Where we say totals are approximate:** one muted line under the region list in the panel
+("Each parcel counts toward the one region its center falls in, so totals along boundaries are
+approximate."). That's where someone reading a region total is already looking. The breadcrumb
+menu carries the value-source credit and the "compare across county lines with care" note.
+
+## Frontend (views)
+
+`viz/src/views.ts`, a no-op for legacy cities:
+
+- **Focus:** the view's region group is active first with only the focus region lit, so the
+  existing Houston `primaryOnly` mechanism keeps stats and blurb scoped to the focus. The map
+  opens on the focus bounds and the focus outline is drawn.
+- **Ghost context:** regions switched off render as flat grey parcels/hexes instead of vanishing,
+  so "Plano within Collin + Denton" reads at a glance. This is visual only; stats never include it.
+- **Jump to neighbours:** dashed outlines with a clickable name pill for every *other view* (cities
+  in the bake from z9 to z13; counties of other bakes below z11, from `county-index.geojson`).
+  Only places that have a view are drawn, so the map never offers something you can't open.
+  Districts stay in the switcher only, because they overlap everything.
+- **Breadcrumb:** "in Collin + Denton Counties ▾" under the name. It opens a switcher of every
+  view in the bake (counties / cities / districts), plus value sources, plus a notice when the focus
+  is only partly loaded.
+
+Known pilot gaps:
+- Switching views reloads the page. Tiles come from the browser cache, but in-place refocus
+  without a reload is the next step.
+- Switching the region group (e.g. to School District) shows all of that group, as Houston does;
+  it could instead default to the regions touching the focus.
+- No Parking or Underused tab on views yet.
+
+## Pinned
+
+- **Regions partly outside any bake** (congressional districts, school districts across metros).
+  We mark and count the loaded part only. A real fix is B1 (multi-archive), or a dedicated bake for
+  that district's counties.
+- **Picker modality switcher** (Cities / Counties / Districts). Mockups to settle the design; the
+  picker lists `stage: "dev"` views in a separate Preview group (localhost + dev site only).
+
+## Where a city loads: `devOnly` and `stage`
+
+`cities.ts cityAvailable()` is the one rule, used by the URL resolver and the picker:
+
+| Flag | localhost | dev site (`VITE_DEPLOY_ENV=dev`) | prod |
+|---|---|---|---|
+| `devOnly: true` | loads | falls back to default | falls back to default |
+| `stage: "dev"` | loads, in the picker's Preview group | loads, in the picker's Preview group | falls back to default; not listed |
+| neither | loads | loads | loads |
+
+A deployed build without `VITE_DEPLOY_ENV=dev` counts as prod, so an unknown host fails closed.
+Preview views get no picker map dot: they sit on the legacy city they will replace.
+
+## Rollout plan (agreed 2026-12-02)
+
+Every stage is additive until the last; legacy cities keep loading exactly as they do now.
+Changes reach `develop` (dev site) and `main` (prod) through pull requests only, never pushes.
+
+0. **Dev-visible tier.** `stage: "dev"` (above). Done.
+1. **Collin + Denton on dev.**
+   - Upload `dfwnorth-tx-parcels.pmtiles` and its metadata to `parquets-dev`: new files, nothing overwritten.
+   - A pull request into `develop` with the eight `v-*` views.
+   - Check the views on the dev site, and run `scripts/smoke_dev_cities.py` to confirm legacy cities are unchanged.
+2. **Close the gaps before any flip.**
+   - Parking per county: parking extraction plus `apply_parking_category.py` on each county parquet, then enable the Parking and Underused tabs on views.
+   - Re-run parity.
+   - Profile load size behind the real proxy.
+3. **Flip on dev, one city per pull request.** See the deprecation plan below. Prod gets a flip only when
+   `develop` merges to `main` and the bake's files are promoted to the prod container.
+4. **One DFW bake.** Dallas, Tarrant, Collin, Denton (+ Ellis, Rockwall and Kaufman slivers as needed), about 2.3M parcels.
+   - Chosen so no DFW city is split across bakes: Dallas spans Dallas, Collin and Denton counties, and Fort Worth spans Tarrant and Denton.
+   - Doubles as the performance stress test: bake memory, archive size, first-load bytes.
+   - It replaces `dfwnorth`. Then Harris, profiled the same way.
+5. **Retire.** After the prod soak, see the deprecation plan's last step.
+
+## Deprecation plan (non-destructive until the very last step)
+
+1. **Coexist (now).** Views are `v-*` and `stage: "dev"`. Legacy cities, parquets, PMTiles and blob
+   objects are untouched.
+2. **Parity.** For each legacy city covered by a bake:
+   `python compare_view_to_legacy.py dfwnorth jurisdiction=Plano <legacy parquet>`. Rule of thumb:
+   counts and value totals within 1%, no category off by more than 3%. Investigate anything bigger.
+3. **Flip (one PR per city, trivially revertible).**
+   - Rename `v-plano.json` to `plano.json`, so the URL key and share links keep working. Carry over `aliases`, parking fields and anything else the legacy file had, and drop `stage`.
+   - Move the old `plano.json` to `data/legacy/cities/` for reference.
+   - The old run script stays.
+   - No blob deletes.
+4. **Soak.** Leave it for N weeks on prod. Rolling back is a git revert.
+5. **Retire (separate, explicit PR, only after soak).**
+   - Delete the legacy run script and the legacy PMTiles and parquet blobs, listed by name in the PR.
+   - Remove the `parquet_registry` entry.
+   - This is the only destructive step, and it never shares a PR with a flip.
+
+## Raw source files (Azure)
+
+Manually downloaded inputs (certified exports, geodatabases) live in the **private** Azure container
+`civicmapper-raw-sources`, never in `parquets-dev`, which is publicly readable and served by
+filename. Layout, keyed like the county registry (`County.raw_prefix`):
+
+```
+civicmapper-raw-sources/
+  <iso3166-1>/<iso3166-2>/<local unit id>-<name>/<tax year>/<file as downloaded>
+  us/us-tx/48121-denton/2026/denton-2026-certified.zip
+  us/us-tx/48121-denton/2026/nightly_geodatabase.gdb.zip
+```
+
+- The first segment is the ISO 3166-1 country (`us`), so the top level stays short. The second is
+  the full **ISO 3166-2** subdivision code, lower-cased (`us-tx`, `ee/ee-37` Harju,
+  `dk/dk-84` Capital Region), so a folder name is self-describing on its own.
+- The local unit id is the country's own code for the unit: US county FIPS, Estonian EHAK,
+  Danish kommune code.
+- The year folder means a new roll never overwrites the last one.
+- Sources fetched live (Collin CAD's ArcGIS layer) have no files here.
+
+## Running the pilot locally
+
+From `data/jurisidictions/` (same venv as the other TX runs; Denton CAD's manual downloads must
+already be where `denton_county.py` expects them, as for `run_denton.py`):
+
+```bash
+python build_county.py 48085 48121
+```
+
+The first run fetches the whole Collin County CCAD layer from ArcGIS and Overture roads for each
+county's bbox. Both are cached under `data/jurisidictions/data/counties/<slug>/`. Expect this to
+be slower than a city build; how much slower is one of the numbers we want.
+
+```bash
+python bake_cluster.py dfwnorth --tiles --wsl
+```
+
+This writes `data/jurisidictions/data/bakes/dfwnorth-tx-parcels.pmtiles` + `-metadata.json` and
+refreshes the overlays and `viz/src/bakes/dfwnorth.json` (those are committed; a re-run with the
+same TIGER vintage reproduces them).
+
+Serve the archive locally. Copy the `.pmtiles` and `-metadata.json` into `viz/public/` (both are
+local-only; don't commit the metadata) and create `viz/env/.env.local`:
+
+```
+VITE_PMTILES_BASE_URL=http://localhost:5173
+VITE_PMTILES_LOCAL_PREFIX=dfwnorth
+```
+
+Then `start-local` and open:
+- `app.html?city=v-plano`, `v-frisco`, `v-mckinney`, `v-denton`
+- `app.html?city=v-collincounty`, `v-dentoncounty`
+- `app.html?city=v-tx03` (partial district), `v-txhd67`
+
+Compare against `app.html?city=plano` (legacy) and run the parity script.

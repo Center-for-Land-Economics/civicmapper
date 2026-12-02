@@ -1,0 +1,151 @@
+"""County registry: the county is CivicMapper's data primitive.
+
+Three layers, each with one job:
+
+  COUNTY  (geography)  one parquet per county or county-equivalent, keyed by 5-digit FIPS,
+                       covering exactly the Census county polygon. Every parcel is tagged with
+                       every region it falls in (region_tagging.py). Built by build_county.py.
+  SOURCE  (assessment) the assessment dataset(s) that fill a county. Usually one (the county
+                       appraisal district / assessor). When a city assesses itself, the county
+                       lists a second source with `covers` = that city's place GEOID; build_county
+                       gives each source only its own assessment area and checks for gaps/overlap.
+  BAKE    (serving)    a set of counties concatenated into ONE PMTiles archive (bake_cluster.py).
+                       Rule of thumb: each county belongs to exactly one bake, so nothing is
+                       stored twice; a bake is roughly a metro. Views pick a bake + a focus.
+
+Views (cities, counties, districts) are NOT here: they are frontend configs in
+viz/src/cities/*.json with `bake` + `focus` and cost nothing to add. See docs/county-primitive.md.
+
+Keep this module import-light (no geopandas, no source modules at import time) so tooling that
+only needs the registry (bake_cluster, compare_view_to_legacy) stays fast.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+STATE_FIPS = {"tx": "48"}  # extend as counties in new states are added
+STATE_ABBR = {v: k for k, v in STATE_FIPS.items()}
+
+
+@dataclass(frozen=True)
+class Source:
+    """One assessment dataset feeding a county.
+
+    `rows(boundary, data_dir)` returns tx_pipeline's (raw, off_roll, coded, exempt_fn) for the
+    parcels around `boundary`; every row must carry a COUNTYNAME that is unique to this source
+    (tx_pipeline dispatches exemptions + links on it). `link(acct)` builds the assessor URL.
+    """
+    key: str                     # COUNTYNAME the rows carry, e.g. "Collin"
+    label: str                   # human credit, e.g. "Collin CAD"
+    year: int                    # valuation year shown in the UI ("values from ...")
+    rows: Callable
+    link: Callable[[str], str]
+    covers: str | None = None    # None = the whole county (minus other sources' `covers`);
+                                 # else a TIGER place GEOID this source alone assesses
+    # Manually downloaded inputs, fetched from the private raw-sources container when missing
+    # (raw_sources.py): {local filename the row module reads: blob name as published}, stored
+    # locally under data/jurisidictions/data/<raw_dir>/.
+    raw_dir: str = ""
+    raw_files: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class County:
+    fips: str                    # 5-digit state+county FIPS, e.g. "48085"
+    name: str                    # "Collin"
+    state: str                   # two-letter, lower-case
+    sources: tuple[Source, ...]
+    view: str                    # frontend view key for this county (viz/src/cities/<view>.json)
+    public_names: tuple[str, ...] = ()   # extra public-owner keywords (tx_common has the generic ones)
+    country: str = "us"          # ISO 3166-1 alpha-2, lower-case
+
+    @property
+    def region_code(self) -> str:
+        """ISO 3166-2 subdivision code, lower-case ("us-tx"). Top-level key for anything stored
+        per county outside the repo, so non-US units slot in the same way ("ee-37", "dk-84")."""
+        return f"{self.country}-{self.state}"
+
+    @property
+    def raw_prefix(self) -> str:
+        """Where this county's raw source files live in the private `civicmapper-raw-sources`
+        Azure container: <iso3166-1>/<iso3166-2>/<local unit id>-<name>/, then one folder per tax
+        year. The country level keeps the top of the container short and browsable."""
+        return f"{self.country}/{self.region_code}/{self.fips}-{self.name.lower().replace(' ', '')}/"
+
+    @property
+    def slug(self) -> str:
+        return f"{self.name.lower().replace(' ', '')}county-{self.state}"
+
+    @property
+    def label(self) -> str:
+        return f"{self.name} County"
+
+
+@dataclass(frozen=True)
+class Bake:
+    key: str                     # PMTiles stem: <key>-<state>-parcels.pmtiles
+    state: str
+    counties: tuple[str, ...]    # FIPS codes
+    label: str
+    region_fields: tuple[str, ...] = field(default=(
+        "county", "jurisdiction", "congressional_district", "state_senate", "state_house",
+        "school_district"))
+
+
+# ── Texas sources (lazy: the CAD modules pull in geopandas + network helpers) ────────────────
+
+def _collin_rows(boundary, data_dir):
+    from collin_county import ccad_rows
+    # city_code only feeds a cross-check log line in city builds; a county build has none.
+    return ccad_rows(boundary, data_dir, city_code="")
+
+
+def _collin_link(acct: str) -> str:
+    from collin_county import ccad_link
+    return ccad_link(acct)
+
+
+def _denton_rows(boundary, data_dir):
+    from denton_county import denton_rows
+    return denton_rows(boundary, data_dir, city="dentoncounty", state="tx", city_entity="")
+
+
+def _denton_link(acct: str) -> str:
+    from denton_county import denton_link
+    return denton_link(acct)
+
+
+# Owner keywords for public land that appear county-wide (cities, ISDs, the county itself).
+# tx_common.PUBLIC_OWNER_KEYWORDS already carries the generic federal/state ones.
+_TX_PUBLIC = ("CITY OF", "TOWN OF", "INDEPENDENT SCHOOL", "ISD", "TEXAS DEPARTMENT OF TRANSPORTATION",
+              "STATE OF TEXAS", "UNITED STATES OF AMERICA", "NORTH TEXAS TOLLWAY AUTHORITY",
+              "NORTH TEXAS MUNICIPAL WATER", "DALLAS AREA RAPID TRANSIT", "HOUSING AUTHORITY")
+
+COUNTIES: dict[str, County] = {c.fips: c for c in [
+    County("48085", "Collin", "tx",
+           (Source("Collin", "Collin CAD", 2026, _collin_rows, _collin_link),),
+           view="v-collincounty",
+           public_names=_TX_PUBLIC + ("COLLIN COUNTY OF", "COUNTY OF COLLIN", "COLLIN COLLEGE",
+                                      "COLLIN COUNTY COMMUNITY COLLEGE")),
+    County("48121", "Denton", "tx",
+           (Source("Denton", "Denton CAD", 2026, _denton_rows, _denton_link,
+                   raw_dir="dentoncad",   # DENTON_DIR in denton_county.py
+                   raw_files={"denton-2026-certified.zip": "2026 CERTIFIED DATA - ALL PROPERTIES.zip",
+                              "nightly_geodatabase.gdb.zip": "nightly_geodatabase.gdb.zip"}),),
+           view="v-dentoncounty",
+           public_names=_TX_PUBLIC + ("DENTON COUNTY", "COUNTY OF DENTON", "UNIVERSITY OF NORTH TEXAS",
+                                      "TEXAS WOMAN'S UNIVERSITY", "NORTH CENTRAL TEXAS COLLEGE")),
+]}
+
+BAKES: dict[str, Bake] = {b.key: b for b in [
+    Bake("dfwnorth", "tx", ("48085", "48121"), "Collin + Denton Counties"),
+]}
+
+
+def bake_for_county(fips: str) -> Bake | None:
+    """The bake a county belongs to (each county should be in exactly one)."""
+    hits = [b for b in BAKES.values() if fips in b.counties]
+    if len(hits) > 1:
+        raise ValueError(f"county {fips} is in several bakes: {[b.key for b in hits]}")
+    return hits[0] if hits else None

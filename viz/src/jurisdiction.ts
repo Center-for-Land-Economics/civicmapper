@@ -59,6 +59,8 @@ export interface GroupConfig {
   ids?: string[];                      // id-ordered names: tiles store integer id i, ids[i]=name.
                                        // Present only for int-encoded tiles → filter maps name->id.
   overlayUrl?: string;                 // GeoJSON of region boundaries for the overlay layer
+  note?: string;                       // one muted line under the region list
+  partial?: string[];                  // regions only partly inside the loaded data (marked ◐)
 }
 
 interface GroupState {
@@ -72,6 +74,8 @@ interface GroupState {
   overlays: Set<string>;               // square on — boundary outline drawn
   overlayUrl?: string;
   nameToId: Map<string, number> | null; // non-null when tiles store integer ids for this field
+  note?: string;
+  partial: Set<string>;
 }
 
 interface State {
@@ -80,7 +84,7 @@ interface State {
   activeIdx: number;
 }
 
-const EMPTY_GROUP: GroupState = { field: '', label: '', primary: '', defaultMode: 'all', regions: [], counts: {}, visible: new Set(), overlays: new Set(), nameToId: null };
+const EMPTY_GROUP: GroupState = { field: '', label: '', primary: '', defaultMode: 'all', regions: [], counts: {}, visible: new Set(), overlays: new Set(), nameToId: null, partial: new Set() };
 
 /** Where buildPanel inserts its card. Defaults match the land-value tab (main.ts). */
 export interface PanelPlacement {
@@ -116,7 +120,9 @@ function ensureStyle() {
                color:var(--text-muted, #90a4ae); border-radius:5px; transition:color .12s, background .12s; }
     .jur-ico:hover { background:rgba(127,127,127,.16); }
     .jur-ico.is-on { color:var(--accent-primary, #5b8def); }
-    .jur-eye-img { width:18px; height:18px; display:block; pointer-events:none; }`;
+    .jur-eye-img { width:18px; height:18px; display:block; pointer-events:none; }
+    .jur-partial { font-size:var(--text-xs); color:var(--text-muted, #90a4ae); margin-right:4px; cursor:help; }
+    .jur-note { font-size:var(--text-xs); color:var(--text-muted, #90a4ae); margin-top:6px; line-height:1.35; }`;
   document.head.appendChild(st);
 }
 
@@ -236,7 +242,8 @@ export function createJurisdiction() {
       const nameToId = def.ids && def.ids.length
         ? new Map(def.ids.map((n, i) => [n, i] as [string, number]))
         : null;
-      built.push({ field: def.field, label: def.label, primary, defaultMode, regions, counts, visible, overlays: new Set(), overlayUrl: def.overlayUrl, nameToId });
+      built.push({ field: def.field, label: def.label, primary, defaultMode, regions, counts, visible, overlays: new Set(), overlayUrl: def.overlayUrl, nameToId,
+                   note: def.note, partial: new Set(def.partial || []) });
     }
 
     if (!built.length) { S.active = false; return false; }
@@ -335,6 +342,7 @@ export function createJurisdiction() {
         <button class="jur-ico jur-sq" data-region="${escapeHtml(r)}" type="button"
                 title="Show/hide this overlay" aria-label="Show/hide this overlay: ${escapeHtml(r)}" aria-pressed="${g.overlays.has(r)}">${squareSvg(regionColor(r), g.overlays.has(r))}</button>
         <span class="jur-name">${escapeHtml(r)}</span>
+        ${g.partial.has(r) ? '<span class="jur-partial" title="Only partly inside the loaded counties: the count and totals cover the loaded part only">◐</span>' : ''}
         <span class="muted jur-count">${(g.counts[r] || 0).toLocaleString()}</span>
       </div>`).join('');
 
@@ -350,7 +358,8 @@ export function createJurisdiction() {
       <label class="checkbox-item" style="display:flex;gap:6px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid var(--border, #d8dee9);">
         <input type="checkbox" class="jur-labels-cb checkbox" ${labelsOn ? 'checked' : ''}/>
         <span>Overlay labels</span>
-      </label>`;
+      </label>
+      ${g.note || g.partial.size ? `<div class="jur-note">${g.partial.size ? '◐ = only partly inside the loaded counties. ' : ''}${escapeHtml(g.note || '')}</div>` : ''}`;
 
     const eyeAll = body.querySelector<HTMLButtonElement>('.jur-eye-all');
     const sqAll = body.querySelector<HTMLButtonElement>('.jur-sq-all');

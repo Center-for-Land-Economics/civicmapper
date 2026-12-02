@@ -39,7 +39,10 @@ def _geometry(boundary, cache: Path) -> None:
     g["geometry"] = g.geometry.make_valid()
     # Condo units Denton CAD does not draw: its Condos_w_LinkedPID.csv links each unit to the
     # parcel it sits on, so the unit takes that polygon (stacked and summed downstream).
-    cl = pd.read_csv(zipfile.ZipFile(DENTON_GDB).open("Condos_w_LinkedPID.csv"), dtype=str,
+    # Denton CAD renamed the file between nightlies (Condos_w_LinkedPID -> Condos_w_Linked_PID).
+    zf = zipfile.ZipFile(DENTON_GDB)
+    condo_csv = next(n for n in ("Condos_w_Linked_PID.csv", "Condos_w_LinkedPID.csv") if n in zf.namelist())
+    cl = pd.read_csv(zf.open(condo_csv), dtype=str,
                      usecols=["pid", "linked_pid"])
     cl["pid"] = pd.to_numeric(cl["pid"], errors="coerce")
     cl["linked_pid"] = pd.to_numeric(cl["linked_pid"], errors="coerce")

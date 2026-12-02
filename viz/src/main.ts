@@ -21,6 +21,7 @@ import { FIELD_LABELS, FIELD_TOOLTIPS, ALL_FIELDS, DROPDOWN_FIELDS, loadDataDict
 import { CITIES } from './cities';
 import { initPerf } from './perf';
 import * as jurisdiction from './jurisdiction';
+import * as views from './views';
 import { init3DPrint, type Print3DContext } from './print3d';
 import { sanitizeFeaturesInPlace, urlToFullAsyncBuffer } from './utils.sanitize';
 import { roundGeometryInPlace, trimPropertiesInPlace, bbox, normalizeWindingInPlace } from './utils.geo';
@@ -554,6 +555,8 @@ let smoothLandEnabled = false;
 let previousFieldBeforeSmooth: string | null = null;
 
 cityNameEl && (cityNameEl.textContent = formatCityLabel(SELECTED_CITY));
+// County-bake views: "Collin + Denton Counties ▾" switcher under the name (no-op for legacy cities).
+views.buildBreadcrumb();
 
 function normalizeRampKey(key: string | null | undefined): string {
   if (!key) return DEFAULT_RAMP_KEY;
@@ -1877,6 +1880,7 @@ function applyExtrusion() {
     if (cityUsesPmtiles() && map.getLayer(LAYER_ID_LOW)) {
       map.setFilter(LAYER_ID_LOW, sel as any);
     }
+    views.updateGhost(map, sel);
   }
 
   // refresh which features are flagged as erroneous for current mode
@@ -3984,7 +3988,7 @@ function buildRegionGroupConfigs(cityDef: any, groupsMeta?: Record<string, any>,
     if (gm && Array.isArray(gm.ids)) { ids = gm.ids; counts = gm.counts; }              // int-encoded
     else if (gm) { counts = gm as Record<string, number>; }                             // legacy flat
     else if (g.field === cityDef.jurisdictionField && jurisdictionsFallback) counts = jurisdictionsFallback;
-    return { field: g.field, label: g.label, primary: g.primary, defaultMode: g.defaultMode, overlayUrl: g.overlayUrl, counts, ids };
+    return { field: g.field, label: g.label, primary: g.primary, defaultMode: g.defaultMode, overlayUrl: g.overlayUrl, counts, ids, note: g.note, partial: g.partial };
   });
 }
 
@@ -4161,13 +4165,18 @@ async function loadPmtilesDataset() {
       return [[minLon, minLat], [maxLon, maxLat]];
     };
 
+    // 0) County-bake view: open on the focus region (a bake holds whole counties, so its own
+    //    extent is far wider than the place the view is about).
+    bounds = views.focusBounds();
     // 1) Authoritative: the PMTiles header carries the dataset's geographic extent.
-    try {
-      const header = await getSharedPmtiles(pmtilesFileUrl).getHeader();
-      bounds = boundsFromExtent([header.minLon, header.minLat, header.maxLon, header.maxLat]);
-      if (bounds) console.log('[PMTiles] Bounds from header:', bounds);
-    } catch (e) {
-      console.warn('[PMTiles] Could not read header bounds:', e);
+    if (!bounds) {
+      try {
+        const header = await getSharedPmtiles(pmtilesFileUrl).getHeader();
+        bounds = boundsFromExtent([header.minLon, header.minLat, header.maxLon, header.maxLat]);
+        if (bounds) console.log('[PMTiles] Bounds from header:', bounds);
+      } catch (e) {
+        console.warn('[PMTiles] Could not read header bounds:', e);
+      }
     }
     // 2) Fallback: bounds baked into the metadata JSON.
     if (!bounds) bounds = boundsFromExtent(metadata.bounds);
@@ -4200,6 +4209,8 @@ async function loadPmtilesDataset() {
         addPmtilesSource(m);
         if (m === mapUnder) addPmtilesUnderLayer(m, withClick);
         else addPmtilesExtrusionLayer(m, withClick);
+        // County-bake views: grey context for hidden regions, focus outline, jump-to outlines.
+        if (isMainMap) views.initMap(m, { sourceId: SOURCE_ID, hexLayerId: LAYER_ID_LOW, parcelLayerId: LAYER_ID });
 
         if (!isMainMap) {
           if (!(m === mapUnder && restoredCameras.umap)) syncMapView(map, m);

@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "PILOT view over the dfwnorth county bake (Collin + Denton, see docs/county-primitive.md). Data fields come from src/bakes/dfwnorth.json via cities.ts normalizeView(). stage 'dev' while the pilot runs (localhost + dev site, never prod); the legacy 'frisco' city is untouched."
+  ],
+  "displayName": "Frisco",
+  "state": "tx",
+  "kind": "city",
+  "bake": "dfwnorth",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Frisco"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.8278,
+    33.1502
+  ]
+}
