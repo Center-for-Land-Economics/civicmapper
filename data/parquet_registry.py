@@ -89,6 +89,25 @@ CITY_PARQUETS: dict[str, CityParquet] = {
     "dallas": CityParquet(city="dallas", state="tx", legacy_filename="dallas-tx-parcels.parquet"),
     "sanantonio": CityParquet(city="sanantonio", state="tx", legacy_filename="sanantonio-tx-parcels.parquet"),
     "bcs": CityParquet(city="bcs", state="tx", legacy_filename="bcs-tx-parcels.parquet"),
+    # City of Arlington, TX (Tarrant County) — not Arlington VA/WA/MA.
+    "arlington": CityParquet(city="arlington", state="tx", legacy_filename="arlington-tx-parcels.parquet"),
+    # City of Fort Worth, TX (Tarrant + Denton + Parker County parts, whole city).
+    "fortworth": CityParquet(city="fortworth", state="tx", legacy_filename="fortworth-tx-parcels.parquet"),
+    # City of Brownsville, TX (Cameron County).
+    "brownsville": CityParquet(city="brownsville", state="tx", legacy_filename="brownsville-tx-parcels.parquet"),
+    # City of El Paso, TX (El Paso County).
+    "elpaso": CityParquet(city="elpaso", state="tx", legacy_filename="elpaso-tx-parcels.parquet"),
+    "corpuschristi": CityParquet(city="corpuschristi", state="tx", legacy_filename="corpuschristi-tx-parcels.parquet"),
+    "grandprairie": CityParquet(city="grandprairie", state="tx", legacy_filename="grandprairie-tx-parcels.parquet"),
+    "irving": CityParquet(city="irving", state="tx", legacy_filename="irving-tx-parcels.parquet"),
+    "garland": CityParquet(city="garland", state="tx", legacy_filename="garland-tx-parcels.parquet"),
+    "plano": CityParquet(city="plano", state="tx", legacy_filename="plano-tx-parcels.parquet"),
+    "frisco": CityParquet(city="frisco", state="tx", legacy_filename="frisco-tx-parcels.parquet"),
+    "mckinney": CityParquet(city="mckinney", state="tx", legacy_filename="mckinney-tx-parcels.parquet"),
+    "denton": CityParquet(city="denton", state="tx", legacy_filename="denton-tx-parcels.parquet"),
+    "amarillo": CityParquet(city="amarillo", state="tx", legacy_filename="amarillo-tx-parcels.parquet"),
+    "laredo": CityParquet(city="laredo", state="tx", legacy_filename="laredo-tx-parcels.parquet"),
+    "lubbock": CityParquet(city="lubbock", state="tx", legacy_filename="lubbock-tx-parcels.parquet"),
     "rockville": CityParquet(
         city="rockville", state="md", legacy_filename="rockville-md-parcels.parquet"
     ),

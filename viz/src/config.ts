@@ -253,8 +253,36 @@ export const DEFAULT_DATASET_URL = DATASET_OVERRIDE_APPLIES
 // ---------------------------------------------------------------------------
 
 /** Raw parking filename for the current city, or null if not yet available. */
-export const PARKING_FILENAME: string | null = _city.parkingFilename ?? null;
-export const PARKING_VERSION: string | undefined = _city.parkingVersion;
+// Satellite-detected parking ships on dev only until it is reviewed. One switch decides:
+//   VITE_SATELLITE_PARKING=true   on (set it in deploy-frontend-prod.yml to ship to prod)
+//   VITE_SATELLITE_PARKING=false  off everywhere
+//   unset                         on for the dev deploy (VITE_DEPLOY_ENV=dev) and the local dev
+//                                 server; off for every other build, prod included
+const _viteEnv = (import.meta as any).env ?? {};
+const _satFlag = String(_viteEnv.VITE_SATELLITE_PARKING ?? '').trim().toLowerCase();
+const _deployEnv = String(_viteEnv.VITE_DEPLOY_ENV ?? '').trim().toLowerCase();
+export const SATELLITE_PARKING_ENABLED: boolean =
+  _satFlag === 'true' ? true
+    : _satFlag === 'false' ? false
+    : _deployEnv === 'dev' || (!!_viteEnv.DEV && (_deployEnv === '' || _deployEnv === 'local'));
+export const PARKING_MODEL_AVAILABLE: boolean =
+  !!(_city as any).parkingModelFilename && SATELLITE_PARKING_ENABLED;
+/** Which parking layer the page shows: 'osm' (OpenStreetMap-derived, default) or 'satellite'
+ *  (model-detected), chosen with ?psrc=satellite. Only cities with parkingModelFilename offer it. */
+export const PARKING_SOURCE: 'osm' | 'satellite' = (() => {
+  try {
+    const v = new URLSearchParams(window.location.search).get('psrc');
+    if (v === 'satellite' && PARKING_MODEL_AVAILABLE) return 'satellite';
+    if (v !== 'osm' && PARKING_MODEL_AVAILABLE && !_city.parkingFilename) return 'satellite';
+  } catch { /* non-browser */ }
+  return 'osm';
+})();
+export const PARKING_FILENAME: string | null = PARKING_SOURCE === 'satellite'
+  ? ((_city as any).parkingModelFilename as string)
+  : (_city.parkingFilename ?? null);
+export const PARKING_VERSION: string | undefined = PARKING_SOURCE === 'satellite'
+  ? ((_city as any).parkingModelVersion as string | undefined)
+  : _city.parkingVersion;
 
 /** Full URL to the parking GeoParquet for the current city. */
 export const PARKING_DATASET_URL: string | null = PARKING_FILENAME
