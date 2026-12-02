@@ -43,6 +43,11 @@ class Source:
     link: Callable[[str], str]
     covers: str | None = None    # None = the whole county (minus other sources' `covers`);
                                  # else a TIGER place GEOID this source alone assesses
+    # Manually downloaded inputs, fetched from the private raw-sources container when missing
+    # (raw_sources.py): {local filename the row module reads: blob name as published}, stored
+    # locally under data/jurisidictions/data/<raw_dir>/.
+    raw_dir: str = ""
+    raw_files: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -124,7 +129,10 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            public_names=_TX_PUBLIC + ("COLLIN COUNTY OF", "COUNTY OF COLLIN", "COLLIN COLLEGE",
                                       "COLLIN COUNTY COMMUNITY COLLEGE")),
     County("48121", "Denton", "tx",
-           (Source("Denton", "Denton CAD", 2026, _denton_rows, _denton_link),),
+           (Source("Denton", "Denton CAD", 2026, _denton_rows, _denton_link,
+                   raw_dir="dentoncad",   # DENTON_DIR in denton_county.py
+                   raw_files={"denton-2026-certified.zip": "2026 CERTIFIED DATA - ALL PROPERTIES.zip",
+                              "nightly_geodatabase.gdb.zip": "nightly_geodatabase.gdb.zip"}),),
            view="v-dentoncounty",
            public_names=_TX_PUBLIC + ("DENTON COUNTY", "COUNTY OF DENTON", "UNIVERSITY OF NORTH TEXAS",
                                       "TEXAS WOMAN'S UNIVERSITY", "NORTH CENTRAL TEXAS COLLEGE")),

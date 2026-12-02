@@ -67,8 +67,10 @@ def build(c: County) -> Path:
     areas = source_areas(c, boundary)
 
     raws, offs, codeds, exempt, links = [], [], [], {}, {}
+    from raw_sources import ensure_raw
     for s in c.sources:
         log(f"=== {s.label} ({s.year}) -> {c.label} ===")
+        ensure_raw(c, s)  # manual downloads: pulled from the private container when missing
         raw, off, coded, ex = s.rows(areas[s.key], data_dir)
         raw = raw.reset_index(drop=True)
         coded = coded.reset_index(drop=True)
