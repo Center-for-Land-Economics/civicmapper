@@ -47,12 +47,15 @@ def stem(b: Bake) -> str:
     return f"{b.key}-{b.state}-parcels"
 
 
-def concat_counties(b: Bake) -> Path:
+def concat_counties(b: Bake, allow_missing: bool = False) -> Path:
     from build_county import parquet_path
     frames = []
     for fips in b.counties:
         p = parquet_path(COUNTIES[fips])
         if not p.exists():
+            if allow_missing:
+                log(f"  WARNING {COUNTIES[fips].label} not built yet ({p.name}); baking without it")
+                continue
             raise SystemExit(f"Missing {p} — run: python build_county.py {fips}")
         g = gpd.read_parquet(p)
         missing = [f for f in b.region_fields if f not in g.columns]
@@ -161,10 +164,12 @@ def main() -> None:
     ap.add_argument("--meta-only", action="store_true", help="skip the parquet concat (frontend files only)")
     ap.add_argument("--tiles", action="store_true", help="run parquet_to_pmtiles.py on the bake parquet")
     ap.add_argument("--version", help="pmtilesVersion to record (bump on every re-bake you upload)")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="bake whichever counties are built so far (dev/testing: a partial bake)")
     args, passthrough = ap.parse_known_args()
     b = BAKES[args.bake]
     log(f"=== Bake {b.key}: {b.label} ===")
-    path = None if args.meta_only else concat_counties(b)
+    path = None if args.meta_only else concat_counties(b, args.allow_missing)
     write_frontend(b, args.version)
     write_county_index()
     if args.tiles and path is not None:
