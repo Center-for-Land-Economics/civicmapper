@@ -289,6 +289,22 @@
     .mk.hl { z-index: 9999 !important; } /* beats the painter-order ranks while highlighted */
     .mk.hl .shape { fill: #ef4444 !important; }
     .mk.hl .mk-fx { animation: mk-hop 0.45s ease; }
+
+    /* Cluster bubble: a bigger dot with the city count; size is set inline from the count. */
+    .mk-cluster .mk-fx { width: auto; height: auto; display: grid; place-items: center; }
+    .mk-cl {
+      display: grid; place-items: center; border-radius: 50%;
+      background: linear-gradient(135deg, #2563eb, #0f766e); border: 2.5px solid #fff;
+      color: #fff; font-size: 0.8rem; font-weight: 800; line-height: 1;
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22);
+      transition: background 0.12s ease, transform 0.15s ease;
+    }
+    .mk-cluster:hover .mk-cl { transform: scale(1.08); }
+    .mk-cluster.hl .mk-cl { background: #ef4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.25); }
+    .mk-cluster .mk-pill { border-radius: 10px; text-align: center; }
+    .mk-pill small { display: block; font-weight: 500; color: #64748b; font-size: 0.72rem; }
+    @media (prefers-reduced-motion: reduce) { .mk.hl .mk-fx { animation: none; } }
     @keyframes mk-hop {
       0%   { transform: translateY(0); }
       40%  { transform: translateY(-12px); }
