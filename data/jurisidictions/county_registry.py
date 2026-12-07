@@ -130,9 +130,7 @@ def _dallas_link(acct: str) -> str:
 def _tarrant_rows(boundary, data_dir):
     import tad_city as tc
     cfg = tc.TadCity(city="tarrantcounty", state="tx", load_boundary=lambda d: boundary,
-                     city_codes={}, counties=("Tarrant",),
-                     # unincorporated parcels have no city taxable value; see TadCity.taxable_field
-                     taxable_field="COUNTY_TAXABLE_VALUE")
+                     city_codes={}, counties=("Tarrant",))
     return tc.tad_rows(cfg, boundary, data_dir)
 
 
