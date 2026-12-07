@@ -27,6 +27,7 @@ from __future__ import annotations
 import io
 import re
 import sys
+import shutil
 import urllib.request
 import zipfile
 from dataclasses import dataclass, field
@@ -102,7 +103,13 @@ def load_tad_export(year: str = "2026") -> pd.DataFrame:
     zpath = TAD_EXPORT_DIR / f"PropertyData_Delimited_{year}.zip"
     if not zpath.exists():
         log(f"Downloading TAD PropertyData export -> {zpath.name}")
-        urllib.request.urlretrieve(TAD_EXPORT_URL, zpath)
+        # tad.org refuses Python's default "Python-urllib" user agent (HTTP 403, 2026-12);
+        # any plain client name is accepted.
+        req = urllib.request.Request(TAD_EXPORT_URL, headers={"User-Agent": "civicmapper-etl/1.0"})
+        tmp = zpath.with_name(zpath.name + ".part")
+        with urllib.request.urlopen(req) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+        tmp.replace(zpath)
     keep = ["RP", "Appraisal_Year", "Account_Num", "Owner_Name", "State_Use_Code",
             "LegalDescription", "City", "Land_Value", "Improvement_Value", "Total_Value",
             "Land_Acres", "Land_SqFt", "Appraised_Value"]
