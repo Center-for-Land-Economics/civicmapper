@@ -123,11 +123,26 @@ menu carries the value-source credit and the "compare across county lines with c
   view in the bake (counties / cities / districts), plus value sources, plus a notice when the focus
   is only partly loaded.
 
+**One "where you are": the region panel's state.** That state is the active group plus the lit
+regions, and everything else is derived from it.
+- **Title:**
+  - one region lit → "Denton County, TX";
+  - two or three → "Plano + Frisco";
+  - more → "Plano + 4 more";
+  - all lit → the bake's name, with the crumb reading "Switch place".
+- **Other things derived from it:** the switcher's current entry, the focus outline (every lit
+  region), the hidden jump labels (places already lit), the stats blurb and the URL.
+- **Every way of moving changes that one state:** panel eyes, the switcher, map labels, and
+  back/forward.
+- **Moving between views of the same bake happens in place:** it lights the region, fits the map
+  and adds a history entry, with no reload.
+- **URL:** `?city=<view>` when the state is exactly a view's focus. Otherwise
+  `?city=<view>&g=<field>&r=<region>&r=…`, where `g` alone means every region of that group.
+  Shared links restore the state.
+
 Known pilot gaps:
-- Switching views reloads the page. Tiles come from the browser cache, but in-place refocus
-  without a reload is the next step.
 - Switching the region group (e.g. to School District) shows all of that group, as Houston does;
-  it could instead default to the regions touching the focus.
+  it could instead default to the regions touching the current place.
 - No Parking or Underused tab on views yet.
 
 ## Pinned
