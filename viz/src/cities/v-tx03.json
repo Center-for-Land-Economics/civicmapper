@@ -1,11 +1,11 @@
 {
   "notes": [
-    "PILOT view over the dfwnorth county bake (Collin + Denton, see docs/county-primitive.md). Data fields come from src/bakes/dfwnorth.json via cities.ts normalizeView(). stage 'dev' while the pilot runs (localhost + dev site, never prod)."
+    "View over the dfw county bake (Dallas, Tarrant, Collin, Denton; docs/county-primitive.md). Data fields come from src/bakes/dfw.json via cities.ts normalizeView(). stage 'dev' while the pilot runs (localhost + dev site, never prod)."
   ],
   "displayName": "Texas's 3rd Congressional District",
   "state": "tx",
   "kind": "district",
-  "bake": "dfwnorth",
+  "bake": "dfw",
   "focus": {
     "field": "congressional_district",
     "value": "TX-3"

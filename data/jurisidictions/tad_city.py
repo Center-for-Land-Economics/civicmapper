@@ -87,6 +87,10 @@ class TadCity:
     public_names: list[str] = field(default_factory=list)
     counties: tuple[str, ...] = ("Tarrant",)
     expected_tax_year: str = "2026"
+    # Field whose $0 marks a totally exempt parcel. A city build reads the city's taxable value;
+    # a county build (county_registry) must read COUNTY_TAXABLE_VALUE, since unincorporated
+    # parcels have no city value at all and would all look exempt.
+    taxable_field: str = "CITY_TAXABLE_VALUE"
 
 
 def load_tad_export(year: str = "2026") -> pd.DataFrame:
@@ -201,11 +205,12 @@ def tad_rows(cfg: TadCity, boundary, DATA_DIR: Path):
 
     def tad_exempt(parcel: gpd.GeoDataFrame) -> pd.Series:
         """TAD rarely codes totally exempt property as class X; it keeps the use code and zeroes
-        the taxable value, so $0 city taxable value on an appraised parcel is the signal. Homes
+        the taxable value, so $0 taxable value (cfg.taxable_field: the city's for a city build,
+        the county's for a county build) on an appraised parcel is the signal. Homes
         with $0 taxable are mostly 100% disabled-veteran homesteads (personal exemptions on
         private homes), so residential classes also need an institutional owner. Rows without a
         real APPRAISED_VALUE (Parker County's load) fall back to class X + public owner names."""
-        taxable0 = pd.to_numeric(parcel["CITY_TAXABLE_VALUE"], errors="coerce").eq(0) \
+        taxable0 = pd.to_numeric(parcel[cfg.taxable_field], errors="coerce").eq(0) \
             & pd.to_numeric(parcel["APPRAISED_VALUE"], errors="coerce").gt(0)
         state_class = parcel["STATE_USE_CODE"].fillna("").astype(str).str.strip().str.upper()
         residential = state_class.str.match(r"^[AB]")

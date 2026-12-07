@@ -116,6 +116,31 @@ def _denton_link(acct: str) -> str:
     return denton_link(acct)
 
 
+def _dallas_rows(boundary, data_dir):
+    from dcad_county import dcad_rows
+    # city_juris only feeds a cross-check log line in city builds; a county build has none.
+    return dcad_rows(boundary, data_dir, city_juris="")
+
+
+def _dallas_link(acct: str) -> str:
+    from dcad_county import dcad_link
+    return dcad_link(acct)
+
+
+def _tarrant_rows(boundary, data_dir):
+    import tad_city as tc
+    cfg = tc.TadCity(city="tarrantcounty", state="tx", load_boundary=lambda d: boundary,
+                     city_codes={}, counties=("Tarrant",),
+                     # unincorporated parcels have no city taxable value; see TadCity.taxable_field
+                     taxable_field="COUNTY_TAXABLE_VALUE")
+    return tc.tad_rows(cfg, boundary, data_dir)
+
+
+def _tarrant_link(acct: str) -> str:
+    from tad_city import tad_link
+    return tad_link(acct)
+
+
 # Owner keywords for public land that appear county-wide (cities, ISDs, the county itself).
 # tx_common.PUBLIC_OWNER_KEYWORDS already carries the generic federal/state ones.
 _TX_PUBLIC = ("CITY OF", "TOWN OF", "INDEPENDENT SCHOOL", "ISD", "TEXAS DEPARTMENT OF TRANSPORTATION",
@@ -136,10 +161,36 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            view="v-dentoncounty",
            public_names=_TX_PUBLIC + ("DENTON COUNTY", "COUNTY OF DENTON", "UNIVERSITY OF NORTH TEXAS",
                                       "TEXAS WOMAN'S UNIVERSITY", "NORTH CENTRAL TEXAS COLLEGE")),
+    County("48113", "Dallas", "tx",
+           (Source("Dallas", "Dallas CAD", 2026, _dallas_rows, _dallas_link,
+                   raw_dir="dcad",        # DCAD_DIR in dcad_county.py (dallascad.org: manual download)
+                   raw_files={"DCAD2026_CURRENT.zip": "DCAD2026_CURRENT.zip",
+                              "PARCEL_GEOM.zip": "PARCEL_GEOM.zip"}),),
+           view="v-dallascounty",
+           public_names=_TX_PUBLIC + ("DALLAS COUNTY OF", "COUNTY OF DALLAS", "DALLAS COLLEGE",
+                                      "DALLAS CO COMMUNITY COLLEGE", "DALLAS COUNTY COMMUNITY COLLEGE",
+                                      "PARKLAND HEALTH", "PARKLAND MEMORIAL", "PARKLAND HOSPITAL",
+                                      "DALLAS COUNTY HOSPITAL", "UNIVERSITY OF TEXAS", "UNIV OF TEXAS",
+                                      "UNIVERSITY OF NORTH TEXAS", "DALLAS FORT WORTH INTERNATIONAL AIRPORT",
+                                      "DFW INTERNATIONAL AIRPORT", "TRINITY RIVER AUTHORITY",
+                                      "CARROLLTON FARMERS BRANCH", "WILMER HUTCHINS")),
+    County("48439", "Tarrant", "tx",
+           # Automated: the Fort Worth-hosted TAD layer + TAD's PropertyData export (tad_city.py).
+           (Source("Tarrant", "Tarrant Appraisal District", 2026, _tarrant_rows, _tarrant_link),),
+           view="v-tarrantcounty",
+           public_names=_TX_PUBLIC + ("TARRANT COUNTY OF", "COUNTY OF TARRANT", "TARRANT COUNTY COLLEGE",
+                                      "TARRANT REGIONAL WATER", "TRINITY METRO", "FORT WORTH TRANSPORTATION",
+                                      "HOUSING AUTHORITY OF FTW", "DALLAS FORT WORTH INTERNATIONAL AIRPORT",
+                                      "DFW INTERNATIONAL AIRPORT", "TRINITY RIVER AUTHORITY",
+                                      "UNIVERSITY OF TEXAS", "UNIV OF TEXAS")),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
-    Bake("dfwnorth", "tx", ("48085", "48121"), "Collin + Denton Counties"),
+    # One bake for the metro, so no DFW city is split across bakes (Dallas spans Dallas, Collin and
+    # Denton; Fort Worth spans Tarrant and Denton). Replaced the Collin + Denton pilot `dfwnorth`.
+    # Not yet included: Ellis (Grand Prairie's south end), Rockwall/Kaufman (Dallas lake slivers),
+    # Parker/Wise/Johnson (Fort Worth edges): those regions show as partly loaded.
+    Bake("dfw", "tx", ("48113", "48439", "48085", "48121"), "Dallas–Fort Worth"),
 ]}
 
 
