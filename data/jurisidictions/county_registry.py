@@ -164,7 +164,7 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("48113", "Dallas", "tx",
            (Source("Dallas", "Dallas CAD", 2026, _dallas_rows, _dallas_link,
                    raw_dir="dcad",        # DCAD_DIR in dcad_county.py (dallascad.org: manual download)
-                   raw_files={"DCAD2026_CURRENT.zip": "DCAD2026_CURRENT.zip",
+                   raw_files={"DCAD2026_CURRENT.zip": "DCAD2026_CURRENT.ZIP",  # as uploaded (blob names are case-sensitive)
                               "PARCEL_GEOM.zip": "PARCEL_GEOM.zip"}),),
            view="v-dallascounty",
            public_names=_TX_PUBLIC + ("DALLAS COUNTY OF", "COUNTY OF DALLAS", "DALLAS COLLEGE",
