@@ -91,6 +91,7 @@ CITY_OSM_QUERIES: dict[str, str] = {
     # use the parcel-footprint bbox/geometry, so this string is only the gate value.
     "stlouis": "St. Louis, Missouri, USA",
     "omaha": "Omaha, Nebraska, USA",
+    "neworleans": "New Orleans, Louisiana, USA",
     "chicago": "Chicago, Illinois, USA",
     "tulsa": "Tulsa, Oklahoma, USA",
     "newportnews": "Newport News, Virginia, USA",

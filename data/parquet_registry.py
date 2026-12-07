@@ -151,6 +151,11 @@ CITY_PARQUETS: dict[str, CityParquet] = {
     "duluth": CityParquet(city="duluth", state="ga", legacy_filename="duluth-ga-parcels.parquet"),
     "provo": CityParquet(city="provo", state="ut", legacy_filename="provo-ut-parcels.parquet"),
     "omaha": CityParquet(city="omaha", state="ne", legacy_filename="omaha-ne-parcels.parquet"),
+    # City of New Orleans, LA = Orleans Parish (coterminous). City GIS parcels + the City's
+    # 2026 tax-roll books; see run_neworleans.py.
+    "neworleans": CityParquet(
+        city="neworleans", state="la", legacy_filename="neworleans-la-parcels.parquet"
+    ),
     "lincoln": CityParquet(city="lincoln", state="ne", legacy_filename="lincoln-ne-parcels.parquet"),
     # City of Providence, RI (RI has no county government; the city is the assessing unit).
     "providence": CityParquet(
