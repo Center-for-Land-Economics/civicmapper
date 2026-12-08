@@ -59,6 +59,10 @@ class County:
     view: str                    # frontend view key for this county (viz/src/cities/<view>.json)
     public_names: tuple[str, ...] = ()   # extra public-owner keywords (tx_common has the generic ones)
     country: str = "us"          # ISO 3166-1 alpha-2, lower-case
+    # Local region layers beyond the Census ones (council districts, neighborhoods...):
+    # (field, group label, repo-relative GeoJSON with a `name` property). Tagged by build_county;
+    # a bake carries a field only if it lists it in Bake.local_fields.
+    local_layers: tuple[tuple[str, str, str], ...] = ()
 
     @property
     def region_code(self) -> str:
@@ -91,6 +95,7 @@ class Bake:
     region_fields: tuple[str, ...] = field(default=(
         "county", "jurisdiction", "congressional_district", "state_senate", "state_house",
         "school_district"))
+    local_fields: tuple[str, ...] = ()   # County.local_layers fields this bake carries
 
 
 # ── Texas sources (lazy: the CAD modules pull in geopandas + network helpers) ────────────────
@@ -139,6 +144,16 @@ def _tarrant_link(acct: str) -> str:
     return tad_link(acct)
 
 
+def _harris_rows(boundary, data_dir):
+    from harris_county import hcad_rows
+    return hcad_rows(boundary, data_dir)
+
+
+def _harris_link(acct: str) -> str:
+    from harris_county import hcad_link
+    return hcad_link(acct)
+
+
 # Owner keywords for public land that appear county-wide (cities, ISDs, the county itself).
 # tx_common.PUBLIC_OWNER_KEYWORDS already carries the generic federal/state ones.
 _TX_PUBLIC = ("CITY OF", "TOWN OF", "INDEPENDENT SCHOOL", "ISD", "TEXAS DEPARTMENT OF TRANSPORTATION",
@@ -172,6 +187,24 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                                       "UNIVERSITY OF NORTH TEXAS", "DALLAS FORT WORTH INTERNATIONAL AIRPORT",
                                       "DFW INTERNATIONAL AIRPORT", "TRINITY RIVER AUTHORITY",
                                       "CARROLLTON FARMERS BRANCH", "WILMER HUTCHINS")),
+    County("48201", "Harris", "tx",
+           # HCAD bulk downloads (download.hcad.org is blocked from cloud builds: uploaded to the
+           # private raw-sources container). See harris_county.py.
+           (Source("Harris", "Harris Central Appraisal District", 2026, _harris_rows, _harris_link,
+                   raw_dir="hcad",
+                   raw_files={"Parcels.zip": "Parcels.zip", "Real_acct_owner.zip": "Real_acct_owner.zip"}),),
+           view="v-harriscounty",
+           # Houston's own groupings. The original GeoJSONs were supplied by hand for the legacy
+           # build and are not in the repo; these are the overlays derived from them
+           # (build_houston_overlays.py: ~5 m simplification, final region names), which is
+           # plenty for tagging parcels by representative point.
+           local_layers=(("council_district", "City Council District", "viz/public/houston-council_district-overlay.geojson"),
+                         ("super_neighborhood", "Super Neighborhood", "viz/public/houston-super_neighborhood-overlay.geojson"),
+                         ("civic_club", "Civic Club", "viz/public/houston-civic_club-overlay.geojson")),
+           public_names=_TX_PUBLIC + ("CITY OF HOUSTON", "HARRIS COUNTY", "HARRIS CO ", "HOUSTON ISD",
+                                      "HOUSTON IND SCH", "US GOVT", "METROPOLITAN TRANSIT",
+                                      "UNIVERSITY OF HOUSTON", "TEXAS DEPT", "PORT OF HOUSTON",
+                                      "HARRIS HEALTH", "HOUSTON COMMUNITY COLLEGE", "LONE STAR COLLEGE")),
     County("48439", "Tarrant", "tx",
            # Automated: the Fort Worth-hosted TAD layer + TAD's PropertyData export (tad_city.py).
            (Source("Tarrant", "Tarrant Appraisal District", 2026, _tarrant_rows, _tarrant_link),),
@@ -189,6 +222,10 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # Not yet included: Ellis (Grand Prairie's south end), Rockwall/Kaufman (Dallas lake slivers),
     # Parker/Wise/Johnson (Fort Worth edges): those regions show as partly loaded.
     Bake("dfw", "tx", ("48113", "48439", "48085", "48121"), "Dallas–Fort Worth"),
+    # Harris alone for now; Fort Bend / Montgomery / Galveston etc. join when requested.
+    # Not "houston": that stem is the legacy city's blob (houston-tx-parcels.pmtiles).
+    Bake("greaterhouston", "tx", ("48201",), "Harris County",
+         local_fields=("council_district", "super_neighborhood", "civic_club")),
 ]}
 
 

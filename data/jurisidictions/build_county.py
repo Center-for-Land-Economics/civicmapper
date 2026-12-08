@@ -24,7 +24,7 @@ import geopandas as gpd
 import pandas as pd
 
 from county_registry import COUNTIES, County
-from region_tagging import county_boundary, tag_regions, tiger
+from region_tagging import county_boundary, tag_local, tag_regions, tiger
 from tx_common import log
 
 HERE = Path(__file__).resolve().parent
@@ -105,6 +105,7 @@ def build(c: County) -> Path:
     parcels = gpd.read_parquet(out)
     log(f"=== Region tagging ({len(parcels):,} parcels) ===")
     tag_regions(parcels, c.fips)
+    tag_local(parcels, c.local_layers)
     parcels["county_fips"] = c.fips
     parcels.to_parquet(out, index=False)
     (data_dir / f"{c.slug}-sources.json").write_text(json.dumps(

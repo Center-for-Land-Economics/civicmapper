@@ -141,6 +141,38 @@ def tag_regions(parcels: gpd.GeoDataFrame, county_fips: str,
     return parcels
 
 
+def tag_local(parcels: gpd.GeoDataFrame, layers) -> gpd.GeoDataFrame:
+    """Tag parcels with a county's local region layers (County.local_layers): one column per
+    field, by representative point; parcels outside the layer get "(None)"."""
+    if not layers:
+        return parcels
+    root = HERE.parents[1]
+    pts = gpd.GeoDataFrame(geometry=parcels.geometry.to_crs(4326).representative_point(),
+                           crs=4326, index=parcels.index)
+    for field, _label, path in layers:
+        layer = gpd.read_file(root / path).to_crs(4326)[["name", "geometry"]]
+        hit = gpd.sjoin(pts, layer, how="left", predicate="within")
+        hit = hit[~hit.index.duplicated(keep="first")]["name"]
+        parcels[field] = hit.reindex(parcels.index).fillna(NONE).astype(str)
+        vc = parcels[field].value_counts()
+        log(f"  {field} (local): {len(vc)} regions; top {vc.head(3).to_dict()}")
+    return parcels
+
+
+def local_polygons(path: str, county_fips: list[str]) -> gpd.GeoDataFrame:
+    """A local layer's outlines clipped to the bake's counties (no partial flag: local layers
+    belong to one county's city)."""
+    root = HERE.parents[1]
+    g = gpd.read_file(root / path).to_crs(4326)[["name", "geometry"]]
+    counties = tiger("county", county_fips[0][:2])
+    extent = counties[counties["GEOID"].isin(county_fips)].union_all()
+    g["geometry"] = g.geometry.intersection(extent)
+    g = g[~g.is_empty].dissolve(by="name").reset_index()
+    g["partial"] = False
+    g["geometry"] = g.geometry.apply(_areal)
+    return gpd.GeoDataFrame(g[~g.is_empty], geometry="geometry", crs=4326).reset_index(drop=True)
+
+
 def region_polygons(field: str, county_fips: list[str], simplify_m: float = 15.0) -> gpd.GeoDataFrame:
     """Boundary polygons for one region field across a set of counties, CLIPPED to their union
     (a region reaching past the loaded counties is drawn only where we have parcels) and tagged
