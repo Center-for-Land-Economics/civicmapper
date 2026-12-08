@@ -304,6 +304,11 @@ def development_key(legal: pd.Series) -> pd.Series:
     BLOCK / LOT / UNIT / ... as before. Phase numbers stay (separate regimes, separate common areas).
     """
     s = legal.fillna("").astype(str).str.upper()
+    # Harris (HCAD) puts the name LAST: "UNIT 303 BLDG C .0050 INT COMMON LAND & ELE THE VALENCIA
+    # CONDO". Keep what follows the common-element share clause, else the key is the fraction.
+    hcad_re = r"^.*?\bINT\.?\s+(?:IN\s+)?COMMON\s*(?:LAND\s*&\s*)?ELE(?:MENTS?|S)?\b\s*"
+    hcad = s.str.contains(hcad_re, regex=True)
+    s = s.str.replace(hcad_re, "", regex=True)
     s = s.str.replace(r"\([^)]*\)", " ", regex=True)
     s = s.str.split(r"\s&\s|\s&$|\sPLUS\s", n=1, regex=True).str[0]
     # Leading unit / building tokens only (El Paso "UNT D32 BLD D PIAZZA ..."); trailing ones
@@ -318,6 +323,9 @@ def development_key(legal: pd.Series) -> pd.Series:
     # Trailing unit codes with letters ("... CONDOMINIUMS F-1", "G9", "C-6"); bare numbers stay
     # because they are phases ("PLACITAS DE ZARAGOSA OFFICE CONDOS 1" vs "... 2").
     s = s.str.replace(r"\s+[A-Z]{1,2}-?\d+[A-Z]?$", "", regex=True)
+    # HCAD condo plat amendments / supplements ("... CONDO 6TH AMEND", "... 27TH SUPP") are the
+    # same complex. Only on the HCAD-format rows, so other counties' keys are unchanged.
+    s = s.where(~hcad, s.str.replace(r"(?:\s+\d+(?:ST|ND|RD|TH))?\s+(?:AMEND(?:MENT|ED)?|SUPP(?:LEMENT)?)$", "", regex=True))
     return s.str.replace(r"\s+", " ", regex=True).str.strip()
 
 
