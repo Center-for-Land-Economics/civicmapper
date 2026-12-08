@@ -127,6 +127,9 @@ export interface BakeDef {
   filename: string;
   pmtilesFilename: string;
   pmtilesVersion: string;
+  /** Merged parking lots of the bake's counties (bake_cluster.py --parking), when baked. */
+  parkingFilename?: string;
+  parkingVersion?: string;
   counties: Array<{ fips: string; name: string; view: string }>;
   sources: Array<{ label: string; year: number; county: string }>;
   groups: Array<{ field: string; label: string; overlayUrl: string }>;
@@ -164,6 +167,8 @@ function normalizeView(key: string, def: CityDef): CityDef {
     filename: def.filename ?? bake.filename,
     pmtilesFilename: def.pmtilesFilename ?? bake.pmtilesFilename,
     pmtilesVersion: def.pmtilesVersion ?? bake.pmtilesVersion,
+    parkingFilename: def.parkingFilename ?? bake.parkingFilename,
+    parkingVersion: def.parkingVersion ?? bake.parkingVersion,
     dictionaryKey: def.dictionaryKey ?? def.bake,
     devCategoryField: def.devCategoryField ?? 'property_land_use_refined',
     origCategoryField: def.origCategoryField ?? 'property_land_use_category',

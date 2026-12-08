@@ -4,6 +4,15 @@
     python bake_cluster.py dfwnorth                 # concat county parquets, write frontend files
     python bake_cluster.py dfwnorth --tiles [--wsl]  # ...and run parquet_to_pmtiles on the result
     python bake_cluster.py dfwnorth --meta-only      # frontend files only (no parcel data needed)
+    python bake_cluster.py dfw --mark-parking-lots --parking --tiles --version V --parking-version V
+
+Parking (needs data/counties/<slug>/parking/*-parking-lots.parquet per county, from
+data/scripts/parking_lot_extraction.py --overture-only --file <county parquet> --output-dir ...):
+  --mark-parking-lots  tag parking-dominant parcels "Parking Lot" IN the county parquets
+                       (apply_parking_category.py), so every later concat keeps them
+  --parking            merge the counties' lots (each clipped to its own county, region-tagged
+                       like the parcels) into data/bakes/<key>-<state>-parking-lots.parquet +
+                       its metadata; the registry and dictionary then switch the Parking tab on
 
 Inputs: data/counties/<slug>/<slug>-parcels.parquet for each county (build_county.py).
 
@@ -78,7 +87,61 @@ def concat_counties(b: Bake, allow_missing: bool = False) -> Path:
     return path
 
 
-def write_frontend(b: Bake, version: str | None) -> None:
+def county_parking(fips: str) -> Path | None:
+    from build_county import county_dir
+    hits = sorted((county_dir(COUNTIES[fips]) / "parking").glob("*-parking-lots.parquet"))
+    return hits[0] if hits else None
+
+
+def mark_parking_lots(b: Bake) -> None:
+    """Run apply_parking_category on each county parquet with that county's own lots."""
+    from build_county import parquet_path
+    for fips in b.counties:
+        lots = county_parking(fips)
+        if lots is None:
+            raise SystemExit(f"No parking lots for {COUNTIES[fips].label}: run parking_lot_extraction.py first")
+        cmd = [sys.executable, str(ROOT / "data" / "scripts" / "apply_parking_category.py"),
+               "--city", COUNTIES[fips].slug, "--parcels", str(parquet_path(COUNTIES[fips])), "--parking", str(lots)]
+        log("Running: " + " ".join(cmd))
+        subprocess.run(cmd, check=True, cwd=ROOT)
+
+
+def parking_stem(b: Bake) -> str:
+    return f"{b.key}-{b.state}-parking-lots"
+
+
+def bake_parking(b: Bake) -> Path:
+    """Merge the counties' parking lots into one file for the bake (+ the page's metadata)."""
+    sys.path.insert(0, str(ROOT))
+    from data.scripts.parking_lot_extraction import _overture_release_tag, compute_parking_metadata
+    from region_tagging import county_boundary, tag_regions
+    frames = []
+    for fips in b.counties:
+        lots = county_parking(fips)
+        if lots is None:
+            raise SystemExit(f"No parking lots for {COUNTIES[fips].label}: run parking_lot_extraction.py first")
+        g = gpd.read_parquet(lots).to_crs(4326)
+        # Each extraction fetched its county's bounding box, which overlaps the neighbours: keep a
+        # lot only in the county its representative point falls in, so no lot is counted twice.
+        inside = g.geometry.representative_point().within(county_boundary(fips))
+        g = g[inside].copy()
+        tag_regions(g, fips, fields=b.region_fields)
+        g["county_fips"] = fips
+        log(f"  {COUNTIES[fips].label}: {int(inside.sum()):,} lots ({int((~inside).sum()):,} outside the county dropped)")
+        frames.append(g)
+    p = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), geometry="geometry", crs=4326)
+    p["city"], p["state"] = b.key, b.state
+    BAKE_DATA.mkdir(parents=True, exist_ok=True)
+    path = BAKE_DATA / f"{parking_stem(b)}.parquet"
+    p.to_parquet(path, index=False)
+    meta = compute_parking_metadata(p, b.key, b.state, 0.6, "2021-01-01/2023-12-31")
+    meta.setdefault("parkingTotals", {})["osm_delivery"] = _overture_release_tag()
+    (BAKE_DATA / f"{parking_stem(b)}-metadata.json").write_text(json.dumps(meta, indent=2))
+    log(f"Wrote {path} ({len(p):,} lots) + metadata")
+    return path
+
+
+def write_frontend(b: Bake, version: str | None, parking_version: str | None = None) -> None:
     PUBLIC.mkdir(parents=True, exist_ok=True)
     groups, bounds, partial = [], {}, {}
     for field in b.region_fields:
@@ -105,6 +168,9 @@ def write_frontend(b: Bake, version: str | None) -> None:
         "filename": f"{stem(b)}.parquet",
         "pmtilesFilename": f"{stem(b)}.pmtiles",
         "pmtilesVersion": version or prev.get("pmtilesVersion") or f"{date.today()}-initial",
+        **({"parkingFilename": f"{parking_stem(b)}.parquet",
+            "parkingVersion": parking_version or prev.get("parkingVersion") or f"{date.today()}-initial"}
+           if (BAKE_DATA / f"{parking_stem(b)}.parquet").exists() or prev.get("parkingFilename") else {}),
         "counties": [{"fips": f, "name": COUNTIES[f].label, "view": COUNTIES[f].view} for f in b.counties],
         "sources": sources,
         "groups": groups,
@@ -116,6 +182,12 @@ def write_frontend(b: Bake, version: str | None) -> None:
     log(f"Wrote {reg_path}")
 
     dict_path = DICTS / f"{b.key}.json"
+    if dict_path.exists() and "parkingFilename" in reg:
+        d = json.loads(dict_path.read_text())
+        if not d.get("_config", {}).get("hasParkingData"):
+            d.setdefault("_config", {})["hasParkingData"] = True
+            dict_path.write_text(json.dumps(d, indent=2) + "\n")
+            log(f"Parking on: {dict_path}")
     if not dict_path.exists():
         dict_path.write_text(json.dumps({
             "_config": {
@@ -164,13 +236,21 @@ def main() -> None:
     ap.add_argument("--meta-only", action="store_true", help="skip the parquet concat (frontend files only)")
     ap.add_argument("--tiles", action="store_true", help="run parquet_to_pmtiles.py on the bake parquet")
     ap.add_argument("--version", help="pmtilesVersion to record (bump on every re-bake you upload)")
+    ap.add_argument("--mark-parking-lots", action="store_true",
+                    help="tag parking-dominant parcels 'Parking Lot' in each county parquet first")
+    ap.add_argument("--parking", action="store_true", help="merge the counties' parking lots for the bake")
+    ap.add_argument("--parking-version", help="parkingVersion to record (bump on every parking upload)")
     ap.add_argument("--allow-missing", action="store_true",
                     help="bake whichever counties are built so far (dev/testing: a partial bake)")
     args, passthrough = ap.parse_known_args()
     b = BAKES[args.bake]
     log(f"=== Bake {b.key}: {b.label} ===")
+    if args.mark_parking_lots:
+        mark_parking_lots(b)
     path = None if args.meta_only else concat_counties(b, args.allow_missing)
-    write_frontend(b, args.version)
+    if args.parking:
+        bake_parking(b)
+    write_frontend(b, args.version, args.parking_version)
     write_county_index()
     if args.tiles and path is not None:
         cmd = [sys.executable, str(ROOT / "data" / "scripts" / "parquet_to_pmtiles.py"),

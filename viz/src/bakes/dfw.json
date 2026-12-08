@@ -6,7 +6,9 @@
  "state": "tx",
  "filename": "dfw-tx-parcels.parquet",
  "pmtilesFilename": "dfw-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-07-initial",
+ "pmtilesVersion": "2026-12-08-parking",
+ "parkingFilename": "dfw-tx-parking-lots.parquet",
+ "parkingVersion": "2026-12-08-initial",
  "counties": [
   {
    "fips": "48113",
