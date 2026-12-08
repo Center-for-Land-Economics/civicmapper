@@ -1,8 +1,11 @@
 ---
 name: add-city
 description: >-
-  Use when adding a new city/jurisdiction to CivicMapper (the geovizwiz-sb repo) —
-  parcel ETL, PMTiles bake, surface parking, and frontend registration. This captures
+  Use when adding a new city/jurisdiction to CivicMapper (the geovizwiz-sb repo), AND when
+  revisiting an existing one (new tax year, data fix, re-running its ETL, adding an
+  overlapping county/district) — parcel ETL, county bakes, PMTiles bake, surface parking,
+  and frontend registration. Section 0 decides whether the work goes through the county
+  model (docs/county-primitive.md). This captures
   the hard-won gotchas that are NOT in docs/add-city-playbook.md (the step-by-step
   procedure). Read both. Especially relevant for US county/appraisal-district parcel
   data, Texas SPTB cities, and anything involving dollar-value joins, H3 hex tiles,
@@ -14,6 +17,54 @@ description: >-
 `docs/add-city-playbook.md` is the canonical procedure. This file is the field notes:
 the non-obvious things that cost real time. Pair them. Recent worked examples to copy:
 `data/jurisidictions/run_dallas.py`, `run_sanantonio.py`, `run_bcs.py`.
+
+## 0. County first: new places, and legacy cities when you revisit them
+
+CivicMapper's data primitive is the **county** (or county-equivalent), not the city
+(`docs/county-primitive.md`). Cities, counties and districts are cheap **views** over a
+**county bake**. Most of the ~70 existing cities are still *legacy* single-city builds. They
+keep working indefinitely, and **we migrate them one at a time, only when someone touches
+them**. Never migrate cities you were not asked to work on.
+
+**Is this work a migration trigger?**
+
+| Trigger: migrate this city now | Not a trigger: leave it legacy |
+|---|---|
+| Re-running the city's ETL for new data (new tax year or roll) | Bulk re-bakes for tooling changes (`rebake_pmtiles_cities.py`, version bumps) |
+| Fixing its parcel data or changing its sources | Frontend-only edits, dictionary or label tweaks, `cities/<key>.json` config changes |
+| Adding a county, district or city that overlaps it | Non-US cities (no county analogue defined yet) |
+| It spans counties and needs any data fix | Places listed as "stay legacy" in docs/county-primitive.md's overlap register |
+
+**A new place is always county-first:** add its county or counties to
+`data/jurisidictions/county_registry.py`, not a new `run_<city>.py`.
+
+**Migrating a legacy city: the steps.** One city per PR; the legacy flip goes in a later PR.
+1. **Which counties:** the city's TIGER place polygon ∩ counties
+   (`region_tagging.region_polygons`). Note any sliver counties you'll leave out; the app shows
+   them as "partly loaded".
+2. **Which bake:**
+   - Use the metro bake the counties belong to: `county_registry.BAKES`, where
+     `bake_for_county()` enforces one bake per county.
+   - Otherwise create a metro bake. Never put a city's counties in two bakes.
+3. **Sources:** add `County(...)` entries.
+   - Reuse the city's existing row module where possible: most take any boundary, so pass the
+     county polygon. Watch for city-only assumptions, e.g. city taxable value or city codes.
+   - Manual downloads go to the private `civicmapper-raw-sources` container under
+     `<iso3166-1>/<iso3166-2>/<fips>-<name>/<year>/`, with the files named as the assessor
+     published them (`Source.raw_files`).
+4. **Build:** `python build_county.py <fips…>`, then
+   `python bake_cluster.py <bake> --mark-parking-lots --parking --tiles --version <v> --parking-version <v>`,
+   after running `parking_lot_extraction.py --overture-only --file <county parquet>` per county.
+5. **View:** `viz/src/cities/v-<key>.json` with `bake`, `focus`, `kind` and `stage: "dev"`.
+6. **Parity:** `compare_view_to_legacy.py <bake> jurisdiction=<Name> <legacy parquet>`.
+   - Targets: headline metrics within 1% and every category within 3%.
+   - A larger gap must be explained to the parcel, e.g. a left-out edge county. Investigate it,
+     don't round it away: parity caught three real regressions in the DFW bake.
+7. **Upload and PR:** upload the bake files to `parquets-dev` (new files; replacing one needs
+   a version bump), then a PR into `develop` with the parity table.
+8. **Flip (later, separate PR):** the deprecation plan in docs/county-primitive.md.
+
+Record the migration in the overlap register (docs/county-primitive.md) when a city moves.
 
 ## 1. Data sourcing
 

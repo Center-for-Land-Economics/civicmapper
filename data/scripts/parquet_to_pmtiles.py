@@ -1319,6 +1319,10 @@ def main() -> None:
     print("=" * 60)
     gdf = gpd.read_parquet(parquet_path)
     print(f"Loaded {len(gdf):,} features")
+    if "county_fips" not in gdf.columns:
+        # Print-only reminder; the bake is unchanged. Bulk tooling re-bakes are not a trigger.
+        print("NOTE: legacy single-city bake. If you are changing this city's DATA (new roll, data fix, "
+              "overlapping request), migrate it to a county bake instead: .claude/skills/add-city/SKILL.md §0.")
 
     # Drop sub-500-sqft sliver remnants before building BOTH layers + metadata, so the
     # low-zoom hex aggregate matches the frontend-filtered detail layer. A remnant's
