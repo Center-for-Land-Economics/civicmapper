@@ -17,3 +17,4 @@ public/parking/
 
 # county-bake metadata copied into public/ for local serving (uploaded to blob, never committed)
 public/dfw*-metadata.json
+public/greaterhouston*-metadata.json
