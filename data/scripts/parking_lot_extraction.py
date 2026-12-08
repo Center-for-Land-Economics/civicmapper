@@ -101,6 +101,10 @@ CITY_OSM_QUERIES: dict[str, str] = {
     "lynchburg": "Lynchburg, Virginia, USA",
     # The independent city (FIPS 51660), not the surrounding Rockingham County.
     "harrisonburg": "Harrisonburg, Virginia, USA",
+    # The whole county (21 municipalities), not the Borough of Somerville or Somerset MA.
+    "somerset": "Somerset County, New Jersey, USA",
+    # The consolidated municipality (former borough + township), in Mercer County.
+    "princeton": "Princeton, New Jersey, USA",
     "arlington": "Arlington, Texas, USA",
     "fortworth": "Fort Worth, Texas, USA",
     "brownsville": "Brownsville, Texas, USA",
