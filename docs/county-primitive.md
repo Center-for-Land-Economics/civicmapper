@@ -202,6 +202,39 @@ Changes reach `develop` (dev site) and `main` (prod) through pull requests only,
    - Not yet included: Ellis, Rockwall, Kaufman, Parker, Wise and Johnson counties. Dallas, Fort Worth and Grand Prairie show "partly loaded".
 5. **Retire.** After the prod soak, see the deprecation plan's last step.
 
+## Overlap register (scanned 2026-12-08)
+
+The scan computes each legacy city's counties: from its TIGER 2025 place polygon (counties
+holding at least 1% of its area), or from its documented parts for composite builds. It then
+groups cities that share a county. Overlapping cities are migrated now; everything else waits
+for its own trigger (`.claude/skills/add-city/SKILL.md` §0).
+
+| Cluster | Shared counties | Status / plan |
+|---|---|---|
+| Dallas, Fort Worth, Arlington, Irving, Garland, Grand Prairie, Plano, Frisco, McKinney, Denton | Dallas, Tarrant, Collin, Denton (+ Ellis, Parker, Rockwall slivers) | **Baked** (`dfw`), all ten at parity. Flips pending. |
+| Harris County (dev), Houston | Harris County | **To bake.** HCAD hosts are blocked from cloud builds, but the legacy full-county `harris` build can be adopted (below). Its parquet is not on `parquets-dev` (only its tiles are), so it must be uploaded first. Houston's local layers (council districts, super neighborhoods, civic clubs) ride along. Doubles as the 1.4M-parcel stress test. |
+| DMV (dev), Rockville, Washington | DC, Montgomery MD; the DMV also covers Prince George's, Fairfax, Arlington, Loudoun, Prince William, Alexandria, Fairfax City, Falls Church | **Blocked: the sources disagree, so adopting is NOT safe.** DC: DMV build 131,846 parcels / $160.2B land vs `washington` 125,460 / $101.7B, a 57% land gap with exempt property excluded in both (Owner Polygons vs Common Ownership Lots). Rockville: the DMV slice is −1.0% parcels, −2.6% land, −3.8% impr vs `rockville` (DMV built 2026-07). Next: decide DC's canonical source and explain the gap, then a real `build_county` run. Maryland, Fairfax and Arlington hosts are blocked from cloud builds, so that's manual downloads or a local build. |
+| NYC, NYC (IBX) | the five boroughs | **Not a real overlap.** IBX is an alternate dataset for NYC itself. Leave both legacy until NYC is revisited; then the 5 boroughs come from one source (DOF). |
+
+**Span several counties without overlapping another city** (migrate when revisited):
+Austin (Travis, Williamson, Hays), Chicago (Cook, DuPage), Columbus (Franklin, Delaware),
+Corpus Christi (Nueces + 2), Tulsa (Tulsa + 2), Amarillo (Potter, Randall), Greater Boston
+(Suffolk, Middlesex, Norfolk), St. Louis (City + County).
+
+**Single county, no overlap** (lowest priority): every other US city. Non-US cities
+(Tallinn, Copenhagen) stay legacy until a county analogue is defined.
+
+### Adopting a legacy whole-county build
+
+When a legacy build already covers whole counties (Harris, the DMV's jurisdictions), the
+migration can **adopt** it instead of rebuilding from raw sources:
+1. Split it by county (TIGER county polygon, representative point).
+2. Add the standard region tags and `county_fips`.
+3. Write it as the county parquet.
+
+Its values and categories are the legacy build's exactly, so parity is by construction. The
+next real revisit of that county (a new roll) rebuilds it properly through `build_county.py`.
+
 ## Deprecation plan (non-destructive until the very last step)
 
 1. **Coexist (now).** Views are `v-*` and `stage: "dev"`. Legacy cities, parquets, PMTiles and blob

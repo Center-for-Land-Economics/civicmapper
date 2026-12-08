@@ -12,6 +12,14 @@ This repo has three separate concerns:
 
 Use this document as the checklist.
 
+> **County first (read before step 1).** New places are built as **counties** in
+> `data/jurisidictions/county_registry.py`, and cities and districts become views over a county
+> bake (`docs/county-primitive.md`). Existing single-city ("legacy") builds keep working. Migrate
+> one only when you revisit it for a data change (new roll, data fix, an overlapping request),
+> never as a bulk sweep. The trigger table and the migration steps are in
+> `.claude/skills/add-city/SKILL.md` §0. The single-city steps below still apply to legacy
+> maintenance and to the per-county row modules.
+
 ## Outcome
 
 For a fully integrated city, you should end with:
