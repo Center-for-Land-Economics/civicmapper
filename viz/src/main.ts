@@ -3848,6 +3848,15 @@ rampSelect.addEventListener('change', () => {
 });
 
 // ── Invert colors + Reset levels — the balanced two-button row under the legend ──
+// "Advanced" fold over the styling controls (height, opacity, ramp, scaling, invert / reset):
+// closed by default; remembers whether the user opened it.
+const heroAdvanced = document.getElementById('heroAdvanced') as HTMLDetailsElement | null;
+if (heroAdvanced) {
+  try { heroAdvanced.open = localStorage.getItem('cm.heroAdvanced') === '1'; } catch { /* private mode */ }
+  heroAdvanced.addEventListener('toggle', () => {
+    try { localStorage.setItem('cm.heroAdvanced', heroAdvanced.open ? '1' : '0'); } catch { /* ignore */ }
+  });
+}
 const invertColorsBtn = document.getElementById('invertColorsBtn') as HTMLButtonElement | null;
 const resetScaleBtn = document.getElementById('resetScaleBtn') as HTMLButtonElement | null;
 
