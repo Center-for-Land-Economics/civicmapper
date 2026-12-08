@@ -1,11 +1,11 @@
 {
   "notes": [
-    "PILOT view over the dfwnorth county bake (Collin + Denton, see docs/county-primitive.md). Data fields come from src/bakes/dfwnorth.json via cities.ts normalizeView(). stage 'dev' while the pilot runs (localhost + dev site, never prod); the legacy 'frisco' city is untouched."
+    "View over the dfw county bake (Dallas, Tarrant, Collin, Denton; docs/county-primitive.md). Data fields come from src/bakes/dfw.json via cities.ts normalizeView(). stage 'dev' while the pilot runs (localhost + dev site, never prod); the legacy 'frisco' city is untouched."
   ],
   "displayName": "Frisco",
   "state": "tx",
   "kind": "city",
-  "bake": "dfwnorth",
+  "bake": "dfw",
   "focus": {
     "field": "jurisdiction",
     "value": "Frisco"

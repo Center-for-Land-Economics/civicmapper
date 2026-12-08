@@ -1,8 +1,8 @@
 {
   "_config": {
     "usePmtiles": true,
-    "pmtilesUrl": "dfwnorth-tx-parcels.pmtiles",
-    "pmtilesMetadataUrl": "dfwnorth-tx-parcels-metadata.json",
+    "pmtilesUrl": "dfw-tx-parcels.pmtiles",
+    "pmtilesMetadataUrl": "dfw-tx-parcels-metadata.json",
     "lowZoomOpacityMultiplier": 1.0,
     "parcelMinZoom": 13,
     "hasParkingData": false

@@ -16,4 +16,4 @@ public/*.parquet
 public/parking/
 
 # county-bake metadata copied into public/ for local serving (uploaded to blob, never committed)
-public/dfwnorth-*-metadata.json
+public/dfw*-metadata.json

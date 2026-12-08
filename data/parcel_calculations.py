@@ -374,6 +374,7 @@ def land_value_singularities(
     min_ratio: float = 4.0,
     min_city_quantile: float = 0.90,
     min_neighbours: int = 5,
+    chunk: int = 25_000,
 ):
     """Sweep for land-$/sqft singularities: parcels far above their own neighbourhood.
 
@@ -396,13 +397,22 @@ def land_value_singularities(
     cent = gpd.GeoDataFrame({"v": pd.to_numeric(gdf[per_sqft_col], errors="coerce")},
                             geometry=u.geometry.centroid, crs=utm, index=gdf.index)
     zones = gpd.GeoDataFrame(geometry=cent.geometry.buffer(radius_m), crs=utm, index=gdf.index)
-    j = gpd.sjoin(zones, cent, predicate="contains")
-    j = j[j.index != j["index_right"]]
-    grp = j.groupby(level=0)["v"]
+    # Neighbour medians in chunks of query parcels, each joined against ALL centroids: the
+    # all-at-once join has one row per (parcel, neighbour) pair — hundreds per parcel downtown —
+    # which ran a 15 GB machine out of memory on a whole county (Tarrant, 662k parcels). Every
+    # parcel still sees its full neighbourhood, so medians and counts are unchanged.
+    parts = []
+    for start in range(0, len(zones), chunk):
+        j = gpd.sjoin(zones.iloc[start:start + chunk], cent, predicate="contains")
+        j = j[j.index != j["index_right"]]
+        grp = j.groupby(level=0)["v"]
+        parts.append(pd.DataFrame({"nb_median": grp.median(), "nb_count": grp.size()}))
+        del j, grp
+    nb = pd.concat(parts) if parts else pd.DataFrame(columns=["nb_median", "nb_count"])
     out = pd.DataFrame(index=gdf.index)
     out["land_value_per_sqft"] = cent["v"]
-    out["nb_median"] = grp.median()
-    out["nb_count"] = grp.size()
+    out["nb_median"] = nb["nb_median"]
+    out["nb_count"] = nb["nb_count"]
     out["ratio"] = out["land_value_per_sqft"] / out["nb_median"].replace(0, np.nan)
     out["footprint_sqft"] = u.geometry.area.values * SQM_TO_SQFT
     out["land_value"] = pd.to_numeric(gdf[land_col], errors="coerce").values

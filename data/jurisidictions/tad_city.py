@@ -27,6 +27,7 @@ from __future__ import annotations
 import io
 import re
 import sys
+import shutil
 import urllib.request
 import zipfile
 from dataclasses import dataclass, field
@@ -98,7 +99,13 @@ def load_tad_export(year: str = "2026") -> pd.DataFrame:
     zpath = TAD_EXPORT_DIR / f"PropertyData_Delimited_{year}.zip"
     if not zpath.exists():
         log(f"Downloading TAD PropertyData export -> {zpath.name}")
-        urllib.request.urlretrieve(TAD_EXPORT_URL, zpath)
+        # tad.org refuses Python's default "Python-urllib" user agent (HTTP 403, 2026-12);
+        # any plain client name is accepted.
+        req = urllib.request.Request(TAD_EXPORT_URL, headers={"User-Agent": "civicmapper-etl/1.0"})
+        tmp = zpath.with_name(zpath.name + ".part")
+        with urllib.request.urlopen(req) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+        tmp.replace(zpath)
     keep = ["RP", "Appraisal_Year", "Account_Num", "Owner_Name", "State_Use_Code",
             "LegalDescription", "City", "Land_Value", "Improvement_Value", "Total_Value",
             "Land_Acres", "Land_SqFt", "Appraised_Value"]
@@ -205,6 +212,9 @@ def tad_rows(cfg: TadCity, boundary, DATA_DIR: Path):
         with $0 taxable are mostly 100% disabled-veteran homesteads (personal exemptions on
         private homes), so residential classes also need an institutional owner. Rows without a
         real APPRAISED_VALUE (Parker County's load) fall back to class X + public owner names."""
+        # Only CITY_TAXABLE_VALUE is populated in the layer (TAXABLE / COUNTY / ISD taxable are
+        # empty for every parcel, checked 2026-12). Unincorporated parcels have no city value
+        # (null, not $0), so a county build falls back to class X + public owner names for them.
         taxable0 = pd.to_numeric(parcel["CITY_TAXABLE_VALUE"], errors="coerce").eq(0) \
             & pd.to_numeric(parcel["APPRAISED_VALUE"], errors="coerce").gt(0)
         state_class = parcel["STATE_USE_CODE"].fillna("").astype(str).str.strip().str.upper()
