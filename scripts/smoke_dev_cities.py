@@ -23,6 +23,8 @@ ALL_CITIES = [
     'austin','dallas','sanantonio','bcs','detroit','chicago',
     'tulsa','newportnews','richmond','lynchburg','harrisonburg','arlington','fortworth','brownsville','elpaso','corpuschristi','grandprairie','irving','garland','plano','frisco','mckinney','denton','amarillo','laredo','lubbock','olympia','seattle','tacoma','vancouver','dmv','washington',
     'hartfordmetro',
+    'somerset',
+    'princeton',
     'duluth',
     'provo',
     'lincoln',

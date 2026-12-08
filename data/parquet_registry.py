@@ -153,6 +153,12 @@ CITY_PARQUETS: dict[str, CityParquet] = {
     "omaha": CityParquet(city="omaha", state="ne", legacy_filename="omaha-ne-parcels.parquet"),
     # City of New Orleans, LA = Orleans Parish (coterminous). City GIS parcels + the City's
     # 2026 tax-roll books; see run_neworleans.py.
+    # Somerset County, NJ (21 municipalities) from the NJOGIS Parcels + MOD-IV composite
+    # (run_somerset.py; `jurisdiction` = municipality drives the region toggle).
+    "somerset": CityParquet(city="somerset", state="nj", legacy_filename="somerset-nj-parcels.parquet"),
+    # Princeton, NJ (Mercer County, muni 1114): built in the same run_somerset.py pass, exported
+    # as its own city (it is not in Somerset County).
+    "princeton": CityParquet(city="princeton", state="nj", legacy_filename="princeton-nj-parcels.parquet"),
     "neworleans": CityParquet(
         city="neworleans", state="la", legacy_filename="neworleans-la-parcels.parquet"
     ),
