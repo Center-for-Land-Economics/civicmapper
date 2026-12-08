@@ -419,16 +419,20 @@ def merge_condo_stubs(gdf: gpd.GeoDataFrame, legal_col: str, sum_cols: list[str]
     all_lots = g[~is_common & ~is_condo].groupby("_dev").size()
     lot_stats["share"] = lot_stats["n"] / all_lots.reindex(lot_stats.index)
     fdevs = set()
-    unit_devs = {d for d in lot_stats.index
-                 if _unit_numbered(g.loc[small_lot & (g["_dev"] == d), legal_col])}
+    # Group once (a per-name `g["_dev"] == d` mask is quadratic: Harris has ~1.5M rows and
+    # tens of thousands of subdivision names).
+    small_by_dev = g[small_lot].groupby("_dev")
+    common_by_dev = {d: ix for d, ix in g[is_common].groupby("_dev").groups.items()}
+    unit_devs = {d for d, legal_d in small_by_dev[legal_col] if _unit_numbered(legal_d)}
     lot_ok = (lot_stats["med_sqft"] < footprint_lot_sqft) | lot_stats.index.isin(unit_devs)
+    small_ix = small_by_dev.groups
     for dev, st in lot_stats[(lot_stats["n"] >= min_units) & (lot_stats["share"] >= 0.5)
                              & lot_ok].iterrows():
-        lots_geom = unary_union(list(g.loc[small_lot & (g["_dev"] == dev), "geometry"]))
-        cg = g[is_common & (g["_dev"] == dev)]
+        lots_geom = unary_union(list(g.loc[small_ix[dev], "geometry"]))
+        cg = g.loc[common_by_dev.get(dev, [])]
         if len(cg) and cg.geometry.distance(lots_geom).min() <= 200:
             fdevs.add(dev)
-        elif _unit_numbered(g.loc[small_lot & (g["_dev"] == dev), legal_col]):
+        elif dev in unit_devs:
             # Unit outlines with no association parcel drawn: lots numbered as UNITs with no
             # block / lot (Collin: "PARKBLUFF ADDITION PHASE I, UNIT 112", 700-980 sqft; West Plano
             # Medical Center office units ~2,000 sqft; any size under the stub cap) are condo
@@ -458,12 +462,13 @@ def merge_condo_stubs(gdf: gpd.GeoDataFrame, legal_col: str, sum_cols: list[str]
         pts = units.geometry.representative_point()
         for i, b in enumerate(blobs):
             cluster.loc[pts[pts.within(b)].index] = f"{dev}#{i}"
+    others_common = {d: ix for d, ix in others[is_common.loc[others.index]].groupby("_dev").groups.items()}
     for dev_c, units in ug.groupby(cluster):
         dev = dev_c.rsplit("#", 1)[0]
         ugeom = unary_union(list(units.geometry))
         pts = units.geometry.representative_point()
-        commons = others[(others["_dev"] == dev) & is_common.loc[others.index]
-                         & (others.geometry.distance(ugeom) <= 200)]
+        commons = others.loc[others_common.get(dev, [])]
+        commons = commons[commons.geometry.distance(ugeom) <= 200]
         rep = units.sort_values(sum_cols[0], ascending=False).iloc[0].copy()
         vals = units[sum_cols].sum(min_count=1)
         if len(commons):
