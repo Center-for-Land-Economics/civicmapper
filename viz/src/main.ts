@@ -1601,6 +1601,7 @@ function addExtrusionLayerFor(m: maplibregl.Map, withClick = false) {
     m.on('click', LAYER_ID, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -1636,6 +1637,7 @@ function addUnderLayerFor(m: maplibregl.Map, withClick = false) {
     m.on('click', UNDER_FILL_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -4555,6 +4557,7 @@ function addPmtilesExtrusionLayer(m: maplibregl.Map, withClick = false) {
     m.on('click', LAYER_ID, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -4597,6 +4600,7 @@ function addPmtilesUnderLayer(m: maplibregl.Map, withClick = false) {
     m.on('click', UNDER_FILL_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
