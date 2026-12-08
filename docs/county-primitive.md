@@ -186,6 +186,20 @@ Changes reach `develop` (dev site) and `main` (prod) through pull requests only,
    - Chosen so no DFW city is split across bakes: Dallas spans Dallas, Collin and Denton counties, and Fort Worth spans Tarrant and Denton.
    - Doubles as the performance stress test: bake memory, archive size, first-load bytes.
    - It replaces `dfwnorth`. Then Harris, profiled the same way.
+   - **Result (2026-12-07):** Dallas, Tarrant, Collin, Denton; 2,098,786 parcels.
+     - County builds: Collin ~10 min, Denton ~4, Tarrant ~11, Dallas ~18.
+     - Tile bake: ~11 min, peak memory 9.7 GB, 364 MB archive, largest tile 1.2 MB.
+     - First load: 3.7 MB for city and county views (Dallas, Fort Worth, Dallas County, Tarrant County).
+     - Parity against the legacy builds:
+       - Dallas, Irving, McKinney: 0.00%.
+       - Plano, Frisco, Denton, Arlington, Garland: within ±0.2%.
+       - Fort Worth: −1.0%, which is exactly its Parker/Wise/Johnson parcels. Leaving those out, within 0.13%.
+       - Grand Prairie: −1.9%, which is exactly its Ellis parcels. Leaving those out, within 0.14%.
+     - Whole-county fixes it needed:
+       - the singularity sweep joins neighbours in chunks (identical output);
+       - the TAD export download sends a plain User-Agent.
+     - The Tarrant exemption signal stays the city's taxable value: the layer populates no other taxable field, and unincorporated parcels have none (null, not $0).
+   - Not yet included: Ellis, Rockwall, Kaufman, Parker, Wise and Johnson counties. Dallas, Fort Worth and Grand Prairie show "partly loaded".
 5. **Retire.** After the prod soak, see the deprecation plan's last step.
 
 ## Deprecation plan (non-destructive until the very last step)
