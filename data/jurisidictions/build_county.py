@@ -59,12 +59,15 @@ def source_areas(c: County, boundary) -> dict[str, object]:
 
 
 def build(c: County) -> Path:
-    from tx_pipeline import process  # heavy import; keep --help fast
-
     data_dir = county_dir(c)
     data_dir.mkdir(parents=True, exist_ok=True)
     boundary = county_boundary(c.fips)
     areas = source_areas(c, boundary)
+    if any(s.frame for s in c.sources):
+        if not all(s.frame for s in c.sources):
+            raise SystemExit(f"{c.label}: mixing finished-frame and Texas-row sources isn't supported")
+        return _build_frames(c, data_dir, boundary, areas)
+    from tx_pipeline import process  # heavy import; keep --help fast
 
     raws, offs, codeds, exempt, links = [], [], [], {}, {}
     from raw_sources import ensure_raw
@@ -102,7 +105,28 @@ def build(c: County) -> Path:
                       link_fn=lambda key, acct: links[key](acct), coded=coded)
 
     out = parquet_path(c)  # tx_pipeline wrote <city>-<state>-parcels.parquet == this path
-    parcels = gpd.read_parquet(out)
+    return _tag_and_write(c, gpd.read_parquet(out), data_dir)
+
+
+def _build_frames(c: County, data_dir: Path, boundary, areas) -> Path:
+    """Sources that hand back finished canonical parcels: keep each source's own assessment
+    area (by representative point, which also clips to the county), then tag."""
+    from datetime import datetime
+    parts = []
+    for s in c.sources:
+        log(f"=== {s.label} ({s.year}) -> {c.label} ===")
+        g = s.frame(data_dir).to_crs(4326).reset_index(drop=True)
+        inside = g.geometry.representative_point().within(areas[s.key])
+        log(f"  {int(inside.sum()):,} of {len(g):,} parcels inside this source's assessment area")
+        parts.append(g[inside])
+    parcels = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), geometry="geometry", crs=4326)
+    parcels = parcels.drop(columns=["jurisdiction"], errors="ignore")  # re-tagged from TIGER below
+    parcels.to_parquet(data_dir / f"{c.slug}-parcels_{datetime.now():%Y_%m_%d}.parquet", index=False)
+    return _tag_and_write(c, parcels, data_dir)
+
+
+def _tag_and_write(c: County, parcels: gpd.GeoDataFrame, data_dir: Path) -> Path:
+    out = parquet_path(c)
     log(f"=== Region tagging ({len(parcels):,} parcels) ===")
     tag_regions(parcels, c.fips)
     tag_local(parcels, c.local_layers)

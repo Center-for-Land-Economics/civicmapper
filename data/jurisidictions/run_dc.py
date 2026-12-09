@@ -124,7 +124,9 @@ def _fetch_geo_page(query_url: str, out_fields: str, off: int, count: int,
                 "orderByFields": "OBJECTID", "f": "geojson",
             }, headers=HEADERS, timeout=timeout)
             r.raise_for_status()
-            return gpd.read_file(io.BytesIO(r.content))
+            # Parse the GeoJSON ourselves: some GDAL builds reject in-memory GeoJSON ("URL rejected").
+            feats = r.json().get("features", [])
+            return gpd.GeoDataFrame.from_features(feats, crs=4326) if feats else gpd.GeoDataFrame(geometry=[], crs=4326)
         except Exception as e:  # noqa: BLE001
             log(f"      retry {attempt+1} @off {off}: {type(e).__name__}: {str(e)[:90]}")
             time.sleep(3 * (attempt + 1))
@@ -294,19 +296,17 @@ def refined_category(cat: str, land: float, impr: float) -> str | None:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--scrape", action="store_true", help="force fresh pulls (ignore raw cache)")
-    args = ap.parse_args()
-
+def build(scrape: bool = False) -> gpd.GeoDataFrame:
+    """DC's finished canonical parcels (exempt dropped, condos rolled up), EPSG:4326. Used by
+    main() for the standalone `washington` city and by county_registry for county 11001."""
     log("=== Washington, DC ===")
-    lots = cached("col_lots", lambda: fetch_geometry(COL_URL, COL_FIELDS), args.scrape, geo=True)
+    lots = cached("col_lots", lambda: fetch_geometry(COL_URL, COL_FIELDS), scrape, geo=True)
     itspe_url = resolve_itspe_url()
     log(f"  ITSPE endpoint: {itspe_url}")
     itspe = cached("itspe", lambda: fetch_table(itspe_url + "/query", ITSPE_FIELDS),
-                   args.scrape, geo=False)
+                   scrape, geo=False)
     relate = cached("condorelate", lambda: fetch_table(CONDORELATE_URL, CONDORELATE_FIELDS),
-                    args.scrape, geo=False)
+                    scrape, geo=False)
 
     for c in ["NEWLAND", "NEWIMPR", "NEWTOTAL", "LANDAREA"]:
         lots[c] = pd.to_numeric(lots.get(c), errors="coerce")
@@ -487,7 +487,14 @@ def main() -> None:
     final = gpd.GeoDataFrame(final, geometry="geometry", crs=ex.crs)
     if final.crs is None or final.crs.to_epsg() != 4326:
         final = final.to_crs("EPSG:4326")
+    return final
 
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scrape", action="store_true", help="force fresh pulls (ignore raw cache)")
+    args = ap.parse_args()
+    final = build(args.scrape)
     out = DATA_DIR / "washington-dc-parcels.parquet"
     final.to_parquet(out, index=False)
     final.to_parquet(DATA_DIR / f"washington-dc-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet",

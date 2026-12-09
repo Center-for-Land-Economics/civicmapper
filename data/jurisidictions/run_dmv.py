@@ -82,7 +82,9 @@ def _fetch_page(query_url: str, where: str, out_fields: str, order_by: str,
                 "orderByFields": order_by, "f": "geojson",
             }, headers=HEADERS, timeout=timeout)
             r.raise_for_status()
-            return gpd.read_file(io.BytesIO(r.content))
+            # Parse the GeoJSON ourselves: some GDAL builds reject in-memory GeoJSON ("URL rejected").
+            feats = r.json().get("features", [])
+            return gpd.GeoDataFrame.from_features(feats, crs=4326) if feats else gpd.GeoDataFrame(geometry=[], crs=4326)
         except Exception as e:  # noqa: BLE001
             log(f"      retry {attempt+1} @off {off} n={count}: {type(e).__name__}: {str(e)[:90]}")
             time.sleep(3 * (attempt + 1))

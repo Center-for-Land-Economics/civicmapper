@@ -21,10 +21,11 @@ only needs the registry (bake_cluster, compare_view_to_legacy) stays fast.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Callable
 
-STATE_FIPS = {"tx": "48"}  # extend as counties in new states are added
+STATE_FIPS = {"tx": "48", "dc": "11", "md": "24", "va": "51"}  # extend as counties in new states are added
 STATE_ABBR = {v: k for k, v in STATE_FIPS.items()}
 
 
@@ -32,15 +33,21 @@ STATE_ABBR = {v: k for k, v in STATE_FIPS.items()}
 class Source:
     """One assessment dataset feeding a county.
 
-    `rows(boundary, data_dir)` returns tx_pipeline's (raw, off_roll, coded, exempt_fn) for the
-    parcels around `boundary`; every row must carry a COUNTYNAME that is unique to this source
-    (tx_pipeline dispatches exemptions + links on it). `link(acct)` builds the assessor URL.
+    Two kinds:
+      * Texas-style: `rows(boundary, data_dir)` returns tx_pipeline's (raw, off_roll, coded,
+        exempt_fn) for the parcels around `boundary`; every row must carry a COUNTYNAME that is
+        unique to this source (tx_pipeline dispatches exemptions + links on it). `link(acct)`
+        builds the assessor URL.
+      * Finished: `frame(data_dir)` returns canonical parcels already valued, categorised and
+        stripped of exempt property (a city/state adapter such as run_dc.build or a run_dmv
+        adapter). build_county skips tx_pipeline for these and only clips and tags them.
     """
     key: str                     # COUNTYNAME the rows carry, e.g. "Collin"
     label: str                   # human credit, e.g. "Collin CAD"
     year: int                    # valuation year shown in the UI ("values from ...")
-    rows: Callable
-    link: Callable[[str], str]
+    rows: Callable | None = None
+    link: Callable[[str], str] | None = None
+    frame: Callable | None = None
     covers: str | None = None    # None = the whole county (minus other sources' `covers`);
                                  # else a TIGER place GEOID this source alone assesses
     # Manually downloaded inputs, fetched from the private raw-sources container when missing
@@ -63,6 +70,8 @@ class County:
     # (field, group label, repo-relative GeoJSON with a `name` property). Tagged by build_county;
     # a bake carries a field only if it lists it in Bake.local_fields.
     local_layers: tuple[tuple[str, str, str], ...] = ()
+    # Display name when "<name> County" is wrong: "District of Columbia", "Fairfax (city)".
+    full_name: str = ""
 
     @property
     def region_code(self) -> str:
@@ -79,11 +88,11 @@ class County:
 
     @property
     def slug(self) -> str:
-        return f"{self.name.lower().replace(' ', '')}county-{self.state}"
+        return f"{re.sub(r'[^a-z]', '', self.label.lower())}-{self.state}"
 
     @property
     def label(self) -> str:
-        return f"{self.name} County"
+        return self.full_name or f"{self.name} County"
 
 
 @dataclass(frozen=True)
@@ -159,6 +168,20 @@ def _harris_link(acct: str) -> str:
     return hcad_link(acct)
 
 
+# ── DC region (finished frames: each adapter values, categorises and drops exempt itself) ──────
+
+def _dc_frame(data_dir):
+    import run_dc
+    return run_dc.build()
+
+
+def _dmv_frame(key):
+    def f(data_dir):
+        import run_dmv
+        return run_dmv.ADAPTERS[key](False)  # cached raw pulls under data/dmv/raw/
+    return f
+
+
 # Owner keywords for public land that appear county-wide (cities, ISDs, the county itself).
 # tx_common.PUBLIC_OWNER_KEYWORDS already carries the generic federal/state ones.
 _TX_PUBLIC = ("CITY OF", "TOWN OF", "INDEPENDENT SCHOOL", "ISD", "TEXAS DEPARTMENT OF TRANSPORTATION",
@@ -219,6 +242,27 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                                       "HOUSING AUTHORITY OF FTW", "DALLAS FORT WORTH INTERNATIONAL AIRPORT",
                                       "DFW INTERNATIONAL AIRPORT", "TRINITY RIVER AUTHORITY",
                                       "UNIVERSITY OF TEXAS", "UNIV OF TEXAS")),
+    # ── DC region. Values are each jurisdiction's own (DC OTR, Maryland SDAT, Fairfax / Arlington /
+    # City of Fairfax assessors). Not yet in: Alexandria, Falls Church, Loudoun, Prince William
+    # (no values in their open GIS; see run_dmv.py).
+    County("11001", "District of Columbia", "dc",
+           (Source("DC", "DC Office of Tax and Revenue", 2026, frame=_dc_frame),),
+           view="v-dc", full_name="District of Columbia"),
+    County("24031", "Montgomery", "md",
+           (Source("MONT", "Maryland SDAT", 2026, frame=_dmv_frame("mont")),),
+           view="v-montgomerycounty"),
+    County("24033", "Prince George's", "md",
+           (Source("PRIN", "Maryland SDAT", 2026, frame=_dmv_frame("prin")),),
+           view="v-princegeorgescounty"),
+    County("51059", "Fairfax", "va",
+           (Source("FFX", "Fairfax County DTA", 2026, frame=_dmv_frame("ffx")),),
+           view="v-fairfaxcounty"),
+    County("51013", "Arlington", "va",
+           (Source("ARL", "Arlington County Real Estate Assessments", 2026, frame=_dmv_frame("arl")),),
+           view="v-arlingtoncounty"),
+    County("51600", "Fairfax city", "va",
+           (Source("FCITY", "City of Fairfax Real Estate Assessment", 2026, frame=_dmv_frame("fairfaxcity")),),
+           view="v-fairfaxcity", full_name="City of Fairfax"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -234,6 +278,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("greaterhouston", "tx", ("48201",), "Harris County",
          local_fields=("council_district", "super_neighborhood", "civic_club"),
          hex_ladder="city", hex_fine_cap=2_000_000),
+    # DC + its inner Maryland and Virginia counties. Not "dmv": that stem is the legacy city's blob.
+    Bake("dcmetro", "dc", ("11001", "24031", "24033", "51059", "51013", "51600"), "Washington DC region"),
 ]}
 
 
