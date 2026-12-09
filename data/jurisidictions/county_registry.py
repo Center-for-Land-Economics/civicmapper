@@ -520,7 +520,9 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("austinmetro", "tx", ("48453",), "Travis County"),
     # Not "amarillo": the legacy city stem.
     Bake("amarillometro", "tx", ("48375", "48381"), "Amarillo region"),
-    Bake("laredometro", "tx", ("48479",), "Webb County"),
+    # Webb is 3,375 sq mi of mostly ranch land: r11 tiles the whole parcel footprint (3.4M hexes
+    # for 93k parcels) and the tile step ran out of memory. Capping fine hexes drops r11 (r10 max).
+    Bake("laredometro", "tx", ("48479",), "Webb County", hex_fine_cap=50_000),
     Bake("lubbockmetro", "tx", ("48303",), "Lubbock County"),
     Bake("corpuschristimetro", "tx", ("48355", "48409"), "Corpus Christi region"),
     # Not "bcs": that stem is the legacy Bryan-College Station blob.
