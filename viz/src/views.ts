@@ -135,13 +135,15 @@ function refresh(push = false) {
   });
   const crumbLabel = document.querySelector<HTMLElement>('#viewCrumb .vc-label');
   if (crumbLabel) crumbLabel.textContent = p.all ? 'Switch place' : `in ${bake!.label}`;
-  const partialEl = document.querySelector<HTMLElement>('#viewCrumb .vc-partial');
+  const partialEl = document.getElementById('cityPartial');
   const partial = p.all ? [] : p.regions.filter(r => bake!.partial?.[p.field]?.includes(r));
   if (partialEl) {
     partialEl.hidden = !partial.length;
-    partialEl.textContent = partial.length
-      ? `◐ ${partial.join(', ')} ${partial.length > 1 ? 'extend' : 'extends'} beyond ${bake!.label}; only the loaded part is shown and counted.`
+    const tip = partial.length
+      ? `${partial.join(', ')} ${partial.length > 1 ? 'extend' : 'extends'} beyond ${bake!.label}; only the loaded part is shown and counted.`
       : '';
+    partialEl.dataset.tip = tip;
+    partialEl.setAttribute('aria-label', tip);
   }
   // URL: the matching view's own key, else the explicit state.
   const u = new URL(window.location.href);
@@ -565,13 +567,26 @@ export function buildBreadcrumb() {
     <button type="button" class="vc-btn" aria-expanded="false" aria-haspopup="true">
       <span class="vc-label">in ${esc(bake.label)}</span> <span aria-hidden="true">▾</span>
     </button>
-    <div class="vc-partial" hidden></div>
     <div class="vc-menu" role="menu" hidden>
       ${sections}
       <div class="vc-foot">Values: ${sources}.${multiSource
         ? ' Appraisal districts value property independently, so compare across county lines with care.' : ''}</div>
     </div>`;
-  nameEl.insertAdjacentElement('afterend', wrap);
+  // City name + ◐ marker share a row; the marker is a sibling (not a child) because other code
+  // rewrites #cityName's textContent and reads it back for reports.
+  const row = document.createElement('div');
+  row.className = 'view-city-row';
+  nameEl.insertAdjacentElement('beforebegin', row);
+  row.appendChild(nameEl);
+  const mark = document.createElement('span');
+  mark.id = 'cityPartial';
+  mark.className = 'view-city-partial';
+  mark.textContent = '◐';
+  mark.tabIndex = 0;
+  mark.setAttribute('role', 'img');
+  mark.hidden = true;
+  row.appendChild(mark);
+  row.insertAdjacentElement('afterend', wrap);
 
   const btn = wrap.querySelector<HTMLButtonElement>('.vc-btn')!;
   const menu = wrap.querySelector<HTMLElement>('.vc-menu')!;
@@ -601,7 +616,15 @@ function ensureStyle() {
     .view-crumb .vc-btn { border: none; background: none; padding: 0; cursor: pointer; font: inherit;
       font-size: var(--text-sm, 13px); color: var(--text-secondary, #475569); }
     .view-crumb .vc-btn:hover { color: var(--accent-primary, #2563eb); text-decoration: underline; }
-    .view-crumb .vc-partial { font-size: var(--text-xs, 12px); color: var(--text-tertiary, #64748b); margin-top: 2px; }
+    .view-city-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .view-city-row > .view-city-name { min-width: 0; }
+    .view-city-partial { position: relative; flex: none; font-size: 1.5rem; line-height: 1; color: #475569; cursor: help; outline: none; }
+    .view-city-partial[hidden] { display: none; }
+    .view-city-partial::after { content: attr(data-tip); position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+      width: max-content; max-width: 260px; padding: 6px 9px; border-radius: 6px; background: #0f172a; color: #fff;
+      font-size: 12px; font-weight: 500; line-height: 1.35; white-space: normal; z-index: 20; pointer-events: none;
+      opacity: 0; transition: opacity .12s; }
+    .view-city-partial:hover::after, .view-city-partial:focus-visible::after { opacity: 1; }
     .view-crumb .vc-menu { position: absolute; z-index: var(--z-dropdown, 1000); top: calc(100% + 4px); left: 0;
       min-width: 240px; max-height: 60vh; overflow-y: auto; padding: 6px 0;
       background: var(--bg-elevated, #fff); border: 1px solid var(--border-default, #d8dee9);
@@ -611,7 +634,6 @@ function ensureStyle() {
     .view-crumb .vc-item { display: block; padding: 4px 12px; font-size: var(--text-sm, 13px);
       color: var(--text-primary, #0f172a); text-decoration: none; }
     .view-crumb a.vc-item:hover { background: var(--bg-surface, #f1f5f9); }
-    .view-crumb .vc-partial[hidden] { display: none; }
     .view-crumb .vc-item.is-current { font-weight: 600; }
     .view-crumb .vc-item.is-current::before { content: '● '; color: var(--accent-primary, #2563eb); }
     .jur-labels-row { display: none !important; }
