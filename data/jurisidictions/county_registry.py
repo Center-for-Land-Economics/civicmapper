@@ -74,6 +74,9 @@ class County:
     local_layers: tuple[tuple[str, str, str], ...] = ()
     # Display name when "<name> County" is wrong: "District of Columbia", "Fairfax (city)".
     full_name: str = ""
+    # tx_pipeline: hide fee-simple strips under this size that carry a lot-size value. Raise it
+    # for sources with no appraiser acreage (StratMap Lubbock: 2,500).
+    strip_max_sqft: float = 1000.0
 
     @property
     def region_code(self) -> str:
@@ -214,6 +217,27 @@ def _prad_rows(county):
 def _prad_link(acct):
     from prad_county import prad_link
     return prad_link(acct)
+
+
+def _webb_rows(boundary, data_dir):
+    from webb_county import webb_rows
+    # city_entity only feeds a cross-check log line in city builds; a county build has none.
+    return webb_rows(boundary, data_dir, city="webbcounty", state="tx", city_entity="")
+
+
+def _webb_link(acct):
+    from webb_county import webb_link
+    return webb_link(acct)
+
+
+def _lubbock_rows(boundary, data_dir):
+    import run_lubbock
+    return run_lubbock.rows(boundary, data_dir)
+
+
+def _lubbock_link(acct):
+    import run_lubbock
+    return run_lubbock.lubbock_link(acct)
 
 
 # ── DC region (finished frames: each adapter values, categorises and drops exempt itself) ──────
@@ -410,6 +434,20 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            (Source("Randall", "Potter-Randall Appraisal District (certified 2026)", 2026,
                    rows=_prad_rows("Randall"), link=_prad_link),),
            view="v-randallcounty", public_names=('CITY OF AMARILLO', 'AMARILLO CITY OF', 'AMARILLO INDEPENDENT SCHOOL', 'AMARILLO ISD', 'CANYON INDEPENDENT SCHOOL', 'CANYON ISD', 'RIVER ROAD INDEPENDENT', 'HIGHLAND PARK INDEPENDENT', 'BUSHLAND INDEPENDENT', 'POTTER COUNTY OF', 'COUNTY OF POTTER', 'RANDALL COUNTY OF', 'COUNTY OF RANDALL', 'AMARILLO COLLEGE', 'AMARILLO JUNIOR COLLEGE', 'AMARILLO HOSPITAL DISTRICT', 'AMARILLO HOUSING AUTHORITY', 'TEXAS TECH UNIVERSITY', 'WEST TEXAS A&M', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'AMARILLO ECONOMIC DEVELOPMENT', 'CITY OF CANYON')),
+    # Webb CAD certified export (2026-08-06) on TxGIO StratMap 2026 parcels (webb_county.py).
+    County("48479", "Webb", "tx",
+           (Source("Webb", "Webb County Appraisal District (certified 2026)", 2026,
+                   rows=_webb_rows, link=_webb_link, raw_dir="webbcad",
+                   raw_files={"stratmap26-landparcels_48479_lp.zip": "stratmap26-landparcels_48479_lp.zip"}),),
+           view="v-webbcounty", public_names=('CITY OF LAREDO', 'LAREDO CITY OF', 'LAREDO INDEPENDENT SCHOOL', 'LAREDO ISD', 'UNITED INDEPENDENT SCHOOL', 'UNITED ISD', 'WEBB COUNTY OF', 'COUNTY OF WEBB', 'LAREDO COLLEGE', 'LAREDO COMMUNITY COLLEGE', 'TEXAS A&M INTERNATIONAL', 'TEXAS A & M INTERNATIONAL', 'LAREDO HOUSING AUTHORITY', 'HOUSING AUTHORITY OF THE CITY OF LAREDO', 'WEBB COUNTY APPRAISAL', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'LAREDO MUNICIPAL HOUSING', 'WEBB COUNTY', 'CITY OF RIO BRAVO', 'CITY OF EL CENIZO')),
+    # PROVISIONAL like the legacy city: TxGIO StratMap 2026 parcels (from Lubbock CAD), no state
+    # class or exemption flag. Classes come from the City of Lubbock's zoning, which covers the
+    # city only: improved parcels outside it read as "Other" (run_lubbock.py, stratmap_county.py).
+    County("48303", "Lubbock", "tx",
+           (Source("Lubbock", "Lubbock Central Appraisal District via TxGIO StratMap 2026", 2026,
+                   rows=_lubbock_rows, link=_lubbock_link, raw_dir="lubbock-stratmap",
+                   raw_files={"stratmap26-landparcels_48303_lp.zip": "stratmap26-landparcels_48303_lp.zip"}),),
+           view="v-lubbockcounty", public_names=('CITY OF LUBBOCK', 'LUBBOCK CITY OF', 'LUBBOCK COUNTY', 'COUNTY OF LUBBOCK', 'LUBBOCK INDEPENDENT SCHOOL', 'LUBBOCK ISD', 'FRENSHIP INDEPENDENT', 'FRENSHIP ISD', 'LUBBOCK-COOPER', 'LUBBOCK COOPER', 'ROOSEVELT INDEPENDENT', 'IDALOU INDEPENDENT', 'TEXAS TECH UNIVERSITY', 'TEXAS TECH UNIV', 'BOARD OF REGENTS', 'SOUTH PLAINS COLLEGE', 'LUBBOCK CHRISTIAN UNIVERSITY', 'UNIVERSITY MEDICAL CENTER', 'LUBBOCK COUNTY HOSPITAL', 'LUBBOCK HOUSING AUTHORITY', 'URBAN RENEWAL', 'HOUSING AUTHORITY OF THE CITY OF LUBBOCK', 'LUBBOCK RESERVOIR', 'STATE OF TEXAS', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'UNITED STATES OF AMERICA', 'CHURCH', 'BAPTIST', 'METHODIST', 'CATHOLIC DIOCESE', 'DIOCESE OF LUBBOCK', 'LUTHERAN', 'PRESBYTERIAN', 'EPISCOPAL', 'CONGREGATION', 'ASSEMBLY OF GOD', 'MINISTRIES', 'CEMETERY', 'CITY OF WOLFFORTH', 'CITY OF SLATON', 'CITY OF IDALOU', 'CITY OF SHALLOWATER', 'CITY OF ABERNATHY', 'CITY OF NEW DEAL', 'TOWN OF RANSOM CANYON', 'CITY OF BUFFALO SPRINGS'), strip_max_sqft=2500),
     County("48061", "Cameron", "tx",
            (Source("Cameron", "Cameron Appraisal District (certified 2026)", 2026,
                    rows=_pacs_rows("run_brownsville"), link=_pacs_link("run_brownsville")),),
@@ -460,6 +498,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("austinmetro", "tx", ("48453",), "Travis County"),
     # Not "amarillo": the legacy city stem.
     Bake("amarillometro", "tx", ("48375", "48381"), "Amarillo region"),
+    Bake("laredometro", "tx", ("48479",), "Webb County"),
+    Bake("lubbockmetro", "tx", ("48303",), "Lubbock County"),
     Bake("corpuschristimetro", "tx", ("48355",), "Nueces County"),
     # Not "bcs": that stem is the legacy Bryan-College Station blob.
     Bake("brazosvalley", "tx", ("48041",), "Brazos County"),

@@ -102,7 +102,8 @@ def build(c: County) -> Path:
 
     process(raw, off_roll, boundary, city=c.slug.rsplit("-", 1)[0], state=c.state,
                       data_dir=data_dir, public_names=list(c.public_names), exempt_fn=exempt_fn,
-                      link_fn=lambda key, acct: links[key](acct), coded=coded)
+                      link_fn=lambda key, acct: links[key](acct), coded=coded,
+                      strip_max_sqft=c.strip_max_sqft)
 
     out = parquet_path(c)  # tx_pipeline wrote <city>-<state>-parcels.parquet == this path
     return _tag_and_write(c, gpd.read_parquet(out), data_dir)
