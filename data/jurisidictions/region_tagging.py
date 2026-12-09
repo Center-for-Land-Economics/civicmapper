@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import sys
 import urllib.request
+import urllib.error
 from pathlib import Path
 
 import geopandas as gpd
@@ -46,7 +47,7 @@ LAYERS = {
 }
 GROUP_LABELS = {f: v[2] for f, v in LAYERS.items()}
 
-USPS = {"48": "TX"}
+USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA"}
 
 
 def log(msg: str) -> None:
@@ -73,7 +74,14 @@ def tiger(field: str, state_fips: str) -> gpd.GeoDataFrame:
     cache = TIGER_DIR / f"{stem}{'_' + state_fips if field == 'county' else ''}.parquet"
     if cache.exists():
         return gpd.read_parquet(cache)
-    z = _download(f"{TIGER_BASE}/{folder}/{stem}.zip", TIGER_DIR / f"{stem}.zip")
+    try:
+        z = _download(f"{TIGER_BASE}/{folder}/{stem}.zip", TIGER_DIR / f"{stem}.zip")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        # No such layer for this state (DC and Nebraska have no lower house): no regions.
+        log(f"  no TIGER {folder} layer for state {state_fips}; treating it as empty")
+        return gpd.GeoDataFrame({"GEOID": [], "name": []}, geometry=[], crs=4326)
     g = gpd.read_file(f"zip://{z}")
     if "STATEFP" in g.columns:
         g = g[g["STATEFP"] == state_fips]
@@ -90,7 +98,9 @@ def _names(field: str, g: gpd.GeoDataFrame, state_fips: str) -> pd.Series:
     if field == "jurisdiction":
         # Incorporated places only: FUNCSTAT 'A' = active government. CDPs ('S') are statistical
         # areas with no city government, so their parcels count as unincorporated.
-        return g["NAME"].where(g["FUNCSTAT"].eq("A"))
+        # DC's one place, Washington, is FUNCSTAT 'N' (the District itself is the government).
+        ok = g["FUNCSTAT"].eq("A") | (state_fips == "11")
+        return g["NAME"].where(ok)
     if field == "congressional_district":
         cd = g["CD119FP"].astype(str)
         st = USPS.get(state_fips, state_fips)
@@ -98,7 +108,11 @@ def _names(field: str, g: gpd.GeoDataFrame, state_fips: str) -> pd.Series:
         return cd.map(lambda v: None if v == "ZZ" else f"{st}-AL" if v in ("00", "98") else f"{st}-{int(v)}")
     if field in ("state_senate", "state_house"):
         col = "SLDUST" if field == "state_senate" else "SLDLST"
-        return g["NAMELSAD"].where(g[col].astype(str).str.upper().ne("ZZZ"))
+        names = g["NAMELSAD"].where(g[col].astype(str).str.upper().ne("ZZZ"))
+        # Outside Texas, prefix the state so a bake spanning states (the DC region) keeps MD and
+        # VA "State Senate District 15" apart. Texas names predate multi-state bakes and are
+        # view focus values (v-txhd67), so they stay unprefixed.
+        return names if state_fips == "48" else USPS.get(state_fips, state_fips) + " " + names
     if field == "school_district":
         return g["NAME"].where(~g["NAME"].str.contains("not defined", case=False, na=False))
     raise KeyError(field)
@@ -164,8 +178,7 @@ def local_polygons(path: str, county_fips: list[str]) -> gpd.GeoDataFrame:
     belong to one county's city)."""
     root = HERE.parents[1]
     g = gpd.read_file(root / path).to_crs(4326)[["name", "geometry"]]
-    counties = tiger("county", county_fips[0][:2])
-    extent = counties[counties["GEOID"].isin(county_fips)].union_all()
+    extent = _counties(county_fips).union_all()
     g["geometry"] = g.geometry.intersection(extent)
     g = g[~g.is_empty].dissolve(by="name").reset_index()
     g["partial"] = False
@@ -173,19 +186,26 @@ def local_polygons(path: str, county_fips: list[str]) -> gpd.GeoDataFrame:
     return gpd.GeoDataFrame(g[~g.is_empty], geometry="geometry", crs=4326).reset_index(drop=True)
 
 
+def _counties(county_fips: list[str]) -> gpd.GeoDataFrame:
+    """The bake's county polygons, across however many states they span."""
+    g = pd.concat([tiger("county", st) for st in sorted({f[:2] for f in county_fips})], ignore_index=True)
+    g = gpd.GeoDataFrame(g, geometry="geometry", crs=4326)
+    return g[g["GEOID"].isin(county_fips)]
+
+
 def region_polygons(field: str, county_fips: list[str], simplify_m: float = 15.0) -> gpd.GeoDataFrame:
     """Boundary polygons for one region field across a set of counties, CLIPPED to their union
     (a region reaching past the loaded counties is drawn only where we have parcels) and tagged
     `partial` when clipping cut it. Includes the synthetic "Unincorporated <County>" regions."""
-    st = county_fips[0][:2]
-    counties = tiger("county", st)
-    counties = counties[counties["GEOID"].isin(county_fips)]
+    counties = _counties(county_fips)
     extent = counties.union_all()
     if field == "county":
         out = counties[["name", "geometry"]].copy()
         out["partial"] = False
     else:
-        layer = tiger(field, st)
+        # A bake can span states (the DC region): one TIGER layer per state, stacked.
+        layer = pd.concat([tiger(field, st) for st in sorted({f[:2] for f in county_fips})], ignore_index=True)
+        layer = gpd.GeoDataFrame(layer, geometry="geometry", crs=4326)
         layer = layer[layer.intersects(extent)].copy()
         full_area = layer.to_crs(6933).area
         layer["geometry"] = layer.intersection(extent)
