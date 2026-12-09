@@ -1601,6 +1601,7 @@ function addExtrusionLayerFor(m: maplibregl.Map, withClick = false) {
     m.on('click', LAYER_ID, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -1636,6 +1637,7 @@ function addUnderLayerFor(m: maplibregl.Map, withClick = false) {
     m.on('click', UNDER_FILL_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -3846,6 +3848,15 @@ rampSelect.addEventListener('change', () => {
 });
 
 // ── Invert colors + Reset levels — the balanced two-button row under the legend ──
+// "Advanced" fold over the styling controls (height, opacity, ramp, scaling, invert / reset):
+// closed by default; remembers whether the user opened it.
+const heroAdvanced = document.getElementById('heroAdvanced') as HTMLDetailsElement | null;
+if (heroAdvanced) {
+  try { heroAdvanced.open = localStorage.getItem('cm.heroAdvanced') === '1'; } catch { /* private mode */ }
+  heroAdvanced.addEventListener('toggle', () => {
+    try { localStorage.setItem('cm.heroAdvanced', heroAdvanced.open ? '1' : '0'); } catch { /* ignore */ }
+  });
+}
 const invertColorsBtn = document.getElementById('invertColorsBtn') as HTMLButtonElement | null;
 const resetScaleBtn = document.getElementById('resetScaleBtn') as HTMLButtonElement | null;
 
@@ -4555,6 +4566,7 @@ function addPmtilesExtrusionLayer(m: maplibregl.Map, withClick = false) {
     m.on('click', LAYER_ID, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -4597,6 +4609,7 @@ function addPmtilesUnderLayer(m: maplibregl.Map, withClick = false) {
     m.on('click', UNDER_FILL_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });

@@ -304,6 +304,11 @@ def development_key(legal: pd.Series) -> pd.Series:
     BLOCK / LOT / UNIT / ... as before. Phase numbers stay (separate regimes, separate common areas).
     """
     s = legal.fillna("").astype(str).str.upper()
+    # Harris (HCAD) puts the name LAST: "UNIT 303 BLDG C .0050 INT COMMON LAND & ELE THE VALENCIA
+    # CONDO". Keep what follows the common-element share clause, else the key is the fraction.
+    hcad_re = r"^.*?\bINT\.?\s+(?:IN\s+)?COMMON\s*(?:LAND\s*&\s*)?ELE(?:MENTS?|S)?\b\s*"
+    hcad = s.str.contains(hcad_re, regex=True)
+    s = s.str.replace(hcad_re, "", regex=True)
     s = s.str.replace(r"\([^)]*\)", " ", regex=True)
     s = s.str.split(r"\s&\s|\s&$|\sPLUS\s", n=1, regex=True).str[0]
     # Leading unit / building tokens only (El Paso "UNT D32 BLD D PIAZZA ..."); trailing ones
@@ -318,6 +323,9 @@ def development_key(legal: pd.Series) -> pd.Series:
     # Trailing unit codes with letters ("... CONDOMINIUMS F-1", "G9", "C-6"); bare numbers stay
     # because they are phases ("PLACITAS DE ZARAGOSA OFFICE CONDOS 1" vs "... 2").
     s = s.str.replace(r"\s+[A-Z]{1,2}-?\d+[A-Z]?$", "", regex=True)
+    # HCAD condo plat amendments / supplements ("... CONDO 6TH AMEND", "... 27TH SUPP") are the
+    # same complex. Only on the HCAD-format rows, so other counties' keys are unchanged.
+    s = s.where(~hcad, s.str.replace(r"(?:\s+\d+(?:ST|ND|RD|TH))?\s+(?:AMEND(?:MENT|ED)?|SUPP(?:LEMENT)?)$", "", regex=True))
     return s.str.replace(r"\s+", " ", regex=True).str.strip()
 
 
@@ -419,16 +427,20 @@ def merge_condo_stubs(gdf: gpd.GeoDataFrame, legal_col: str, sum_cols: list[str]
     all_lots = g[~is_common & ~is_condo].groupby("_dev").size()
     lot_stats["share"] = lot_stats["n"] / all_lots.reindex(lot_stats.index)
     fdevs = set()
-    unit_devs = {d for d in lot_stats.index
-                 if _unit_numbered(g.loc[small_lot & (g["_dev"] == d), legal_col])}
+    # Group once (a per-name `g["_dev"] == d` mask is quadratic: Harris has ~1.5M rows and
+    # tens of thousands of subdivision names).
+    small_by_dev = g[small_lot].groupby("_dev")
+    common_by_dev = {d: ix for d, ix in g[is_common].groupby("_dev").groups.items()}
+    unit_devs = {d for d, legal_d in small_by_dev[legal_col] if _unit_numbered(legal_d)}
     lot_ok = (lot_stats["med_sqft"] < footprint_lot_sqft) | lot_stats.index.isin(unit_devs)
+    small_ix = small_by_dev.groups
     for dev, st in lot_stats[(lot_stats["n"] >= min_units) & (lot_stats["share"] >= 0.5)
                              & lot_ok].iterrows():
-        lots_geom = unary_union(list(g.loc[small_lot & (g["_dev"] == dev), "geometry"]))
-        cg = g[is_common & (g["_dev"] == dev)]
+        lots_geom = unary_union(list(g.loc[small_ix[dev], "geometry"]))
+        cg = g.loc[common_by_dev.get(dev, [])]
         if len(cg) and cg.geometry.distance(lots_geom).min() <= 200:
             fdevs.add(dev)
-        elif _unit_numbered(g.loc[small_lot & (g["_dev"] == dev), legal_col]):
+        elif dev in unit_devs:
             # Unit outlines with no association parcel drawn: lots numbered as UNITs with no
             # block / lot (Collin: "PARKBLUFF ADDITION PHASE I, UNIT 112", 700-980 sqft; West Plano
             # Medical Center office units ~2,000 sqft; any size under the stub cap) are condo
@@ -458,12 +470,13 @@ def merge_condo_stubs(gdf: gpd.GeoDataFrame, legal_col: str, sum_cols: list[str]
         pts = units.geometry.representative_point()
         for i, b in enumerate(blobs):
             cluster.loc[pts[pts.within(b)].index] = f"{dev}#{i}"
+    others_common = {d: ix for d, ix in others[is_common.loc[others.index]].groupby("_dev").groups.items()}
     for dev_c, units in ug.groupby(cluster):
         dev = dev_c.rsplit("#", 1)[0]
         ugeom = unary_union(list(units.geometry))
         pts = units.geometry.representative_point()
-        commons = others[(others["_dev"] == dev) & is_common.loc[others.index]
-                         & (others.geometry.distance(ugeom) <= 200)]
+        commons = others.loc[others_common.get(dev, [])]
+        commons = commons[commons.geometry.distance(ugeom) <= 200]
         rep = units.sort_values(sum_cols[0], ascending=False).iloc[0].copy()
         vals = units[sum_cols].sum(min_count=1)
         if len(commons):

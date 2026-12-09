@@ -360,7 +360,7 @@ export function createJurisdiction() {
                 title="Show/hide all overlays" aria-label="Show/hide all overlays">${SQUARE_MONO}</button>
       </div>
       <div class="jur-list">${rows}</div>
-      <label class="checkbox-item" style="display:flex;gap:6px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid var(--border, #d8dee9);">
+      <label class="checkbox-item jur-labels-row" style="display:flex;gap:6px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid var(--border, #d8dee9);">
         <input type="checkbox" class="jur-labels-cb checkbox" ${labelsOn ? 'checked' : ''}/>
         <span>Overlay labels</span>
       </label>

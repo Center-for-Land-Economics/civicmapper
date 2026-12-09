@@ -42,7 +42,16 @@ import geopandas as gpd
 import pandas as pd
 
 from county_registry import BAKES, COUNTIES, Bake
-from region_tagging import GROUP_LABELS, log, region_polygons, tiger
+from region_tagging import GROUP_LABELS, NONE, local_polygons, log, region_polygons, tag_local, tiger
+
+
+def local_layer(b: Bake, field: str) -> tuple[str, str]:
+    """(label, path) of a local field, from the first of the bake's counties that declares it."""
+    for fips in b.counties:
+        for f, label, path in COUNTIES[fips].local_layers:
+            if f == field:
+                return label, path
+    raise SystemExit(f"bake {b.key}: no county declares local layer {field!r}")
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -80,6 +89,8 @@ def concat_counties(b: Bake, allow_missing: bool = False) -> Path:
             break
     out = gpd.GeoDataFrame(pd.concat([f.reindex(columns=cols + ["geometry"]) for f in frames],
                                      ignore_index=True), geometry="geometry", crs=4326)
+    for f in b.local_fields:  # counties without that local layer
+        out[f] = out[f].fillna(NONE) if f in out else NONE
     BAKE_DATA.mkdir(parents=True, exist_ok=True)
     path = BAKE_DATA / f"{stem(b)}.parquet"
     out.to_parquet(path, index=False)
@@ -126,10 +137,13 @@ def bake_parking(b: Bake) -> Path:
         inside = g.geometry.representative_point().within(county_boundary(fips))
         g = g[inside].copy()
         tag_regions(g, fips, fields=b.region_fields)
+        tag_local(g, [l for l in COUNTIES[fips].local_layers if l[0] in b.local_fields])
         g["county_fips"] = fips
         log(f"  {COUNTIES[fips].label}: {int(inside.sum()):,} lots ({int((~inside).sum()):,} outside the county dropped)")
         frames.append(g)
     p = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), geometry="geometry", crs=4326)
+    for f in b.local_fields:
+        p[f] = p[f].fillna(NONE) if f in p else NONE
     p["city"], p["state"] = b.key, b.state
     BAKE_DATA.mkdir(parents=True, exist_ok=True)
     path = BAKE_DATA / f"{parking_stem(b)}.parquet"
@@ -144,11 +158,15 @@ def bake_parking(b: Bake) -> Path:
 def write_frontend(b: Bake, version: str | None, parking_version: str | None = None) -> None:
     PUBLIC.mkdir(parents=True, exist_ok=True)
     groups, bounds, partial = [], {}, {}
-    for field in b.region_fields:
-        g = region_polygons(field, list(b.counties))
+    for field in (*b.region_fields, *b.local_fields):
+        if field in b.local_fields:
+            label, path = local_layer(b, field)
+            g = local_polygons(path, list(b.counties))
+        else:
+            label, g = GROUP_LABELS[field], region_polygons(field, list(b.counties))
         url = f"{b.key}-{field}-overlay.geojson"
         (PUBLIC / url).write_text(g[["name", "partial", "geometry"]].to_json(drop_id=True))
-        groups.append({"field": field, "label": GROUP_LABELS[field], "overlayUrl": url})
+        groups.append({"field": field, "label": label, "overlayUrl": url})
         bounds[field] = {r["name"]: [round(v, 4) for v in r.geometry.bounds] for _, r in g.iterrows()}
         partial[field] = sorted(g.loc[g["partial"], "name"])
         log(f"  {field}: {len(g)} regions, {len(partial[field])} partly outside the bake -> {url}")
