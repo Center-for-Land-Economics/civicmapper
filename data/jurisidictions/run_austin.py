@@ -155,6 +155,9 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
     geom = geom.dropna(subset=["prop_id"])
     if g_link and g_link != "hyperlink":
         geom = geom.rename(columns={g_link: "hyperlink"})
+    # The taxmaps layer now also carries its own copies of roll fields (land_state_cd,
+    # py_owner_name, market_value...); values come from the certified PROP.TXT only.
+    geom = geom[["prop_id", "geometry"] + (["hyperlink"] if "hyperlink" in geom.columns else [])]
     parcel = geom.merge(appraisal, on="prop_id", how="left")
     parcel["land_val"] = parcel["_land_value"]
     parcel["bld_val"] = parcel["_imp_value"]
