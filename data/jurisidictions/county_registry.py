@@ -169,6 +169,34 @@ def _harris_link(acct: str) -> str:
     return hcad_link(acct)
 
 
+def _pacs_rows(city_module):
+    """A PACS city's home district (pacs_city.PacsCity CONFIG in run_<city>.py) for its whole
+    county: the same certified-roll + GIS join as the city build, with the county outline as
+    the boundary (so the GIS zip keeps every polygon)."""
+    def f(boundary, data_dir):
+        import importlib
+        import pacs_city as pc
+        cfg = importlib.import_module(city_module).CONFIG
+        stem = f"{cfg.city}-{cfg.state}"
+        home = pc.PacsCounty(cfg.county, cfg.gis_layer, f"{stem}-certified-export.zip",
+                             cfg.city_entity, cfg.link, cfg.gis_values)
+        raw, off, coded = pc._county_rows(
+            cfg, home, boundary, data_dir, gcache=data_dir / f"{stem}-county-geometry.parquet",
+            export_zip=data_dir / home.export_file,
+            roll_cache=data_dir / f"{stem}-roll-{cfg.expected_year}.parquet",
+            export_url=cfg.export_url if cfg.export_url.endswith(".zip") else None,
+            gis_url=cfg.gis_url, prefix=None)
+        return raw, off, coded, (lambda p: p["roll_exempt"].fillna(False).astype(bool))
+    return f
+
+
+def _pacs_link(city_module):
+    def f(acct):
+        import importlib
+        return importlib.import_module(city_module).CONFIG.link(acct)
+    return f
+
+
 # ── DC region (finished frames: each adapter values, categorises and drops exempt itself) ──────
 
 def _dc_frame(data_dir):
@@ -194,6 +222,11 @@ def _legacy_frame(city_key):
         import legacy_frames
         return legacy_frames.build(city_key)
     return f
+
+
+def _sanantonio_frame(data_dir):
+    import run_sanantonio
+    return run_sanantonio.build(county=True, write=False)
 
 
 # ── Allegheny County, PA (finished frame from run_allegheny.build; Center-for-Land-Economics/
@@ -316,6 +349,28 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            (Source("ALLEGHENY", "Allegheny County Office of Property Assessments", 2026,
                    frame=_allegheny_frame),),
            view="v-alleghenycounty"),
+    # ── Texas legacy cities as counties. San Antonio: run_sanantonio.build(county=True) pulls
+    # the whole Bexar Appraisal District GIS snapshot (TAX_YEAR 2022) instead of clipping to
+    # the City of San Antonio boundary.
+    County("48029", "Bexar", "tx",
+           (Source("BEXAR", "Bexar Appraisal District (2022 GIS snapshot)", 2022,
+                   frame=_sanantonio_frame),),
+           view="v-bexarcounty"),
+    County("48041", "Brazos", "tx",
+           (Source("BRAZOS", "Brazos Central Appraisal District", 2026,
+                   frame=lambda d: __import__("run_bcs").build(county=True, write=False)),),
+           view="v-brazoscounty"),
+    County("48061", "Cameron", "tx",
+           (Source("Cameron", "Cameron Appraisal District (certified 2026)", 2026,
+                   rows=_pacs_rows("run_brownsville"), link=_pacs_link("run_brownsville")),),
+           view="v-cameroncounty",
+           public_names=("CITY OF BROWNSVILLE", "BROWNSVILLE CITY OF", "BROWNSVILLE PUBLIC UTILITY",
+                         "BROWNSVILLE PUB UTIL", "BROWNSVILLE NAVIGATION DISTRICT", "PORT OF BROWNSVILLE",
+                         "CAMERON COUNTY OF", "COUNTY OF CAMERON", "BROWNSVILLE INDEPENDENT SCHOOL",
+                         "BROWNSVILLE ISD", "TEXAS SOUTHMOST COLLEGE", "UNIVERSITY OF TEXAS RIO GRANDE",
+                         "BROWNSVILLE HOUSING AUTHORITY", "BROWNSVILLE COMMUNITY IMPROVEMENT CORP",
+                         "CITY OF HARLINGEN", "CITY OF SAN BENITO", "CITY OF PORT ISABEL",
+                         "CITY OF SOUTH PADRE ISLAND", "CITY OF LOS FRESNOS")),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -345,6 +400,12 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("harrisonburgmetro", "va", ("51660",), "Harrisonburg"),
     Bake("lynchburgmetro", "va", ("51680",), "Lynchburg"),
     Bake("newportnewsmetro", "va", ("51700",), "Newport News"),
+    # Bexar alone for now (Comal/Guadalupe slivers of San Antonio not yet included).
+    # Not "sanantonio": that stem is the legacy city's blob.
+    Bake("sanantoniometro", "tx", ("48029",), "San Antonio region"),
+    Bake("brownsvillemetro", "tx", ("48061",), "Cameron County"),
+    # Not "bcs": that stem is the legacy Bryan-College Station blob.
+    Bake("brazosvalley", "tx", ("48041",), "Brazos County"),
 ]}
 
 

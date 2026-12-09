@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the brownsvillemetro county bake (Cameron County; docs/county-primitive.md). Data fields come from src/bakes/brownsvillemetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'brownsville' city is untouched.",
+    "Values are Cameron Appraisal District's certified 2026 export joined to the district's GIS parcels on PROP_ID (pacs_city via county_registry._pacs_rows)."
+  ],
+  "displayName": "Brownsville",
+  "state": "tx",
+  "kind": "city",
+  "bake": "brownsvillemetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Brownsville"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -97.4975,
+    25.9017
+  ]
+}
