@@ -113,10 +113,15 @@ function ensureStyle() {
     .jur-toolbar > .jur-group-select { flex:1 1 55%; min-width:0; }
     .jur-toolbar > .jur-filter { flex:1 1 45%; min-width:0; font-size:var(--text-sm); }
     .jur-toolbar > .jur-filter[hidden] { display:none; }
-    .jur-labels-btn { flex:none; height:36px; width:36px; border-radius:8px; cursor:pointer;
-      border:1px solid var(--border, #d8dee9); background:#fff; color:#94a3b8;
-      font:600 13px/1 system-ui, sans-serif; }
-    .jur-labels-btn.is-on { color:#1e3a8a; border-color:#93a8d6; background:#eef2ff; }
+    .jur-labels-switch { margin-left:auto; display:inline-flex; align-items:center; gap:6px; padding:2px 0 2px 6px;
+      border:0; background:none; cursor:pointer; font-size:12px; color:var(--text-secondary, #475569); }
+    .jur-switch { position:relative; width:28px; height:16px; border-radius:9px; background:#cbd5e1;
+      transition:background .15s; flex:none; }
+    .jur-switch::after { content:''; position:absolute; left:2px; top:2px; width:12px; height:12px;
+      border-radius:50%; background:#fff; transition:left .15s; }
+    .jur-labels-switch[aria-checked="true"] .jur-switch { background:var(--accent-primary, #5b8def); }
+    .jur-labels-switch[aria-checked="true"] .jur-switch::after { left:14px; }
+    .jur-labels-switch:focus-visible { outline:2px solid var(--accent-primary, #5b8def); outline-offset:2px; border-radius:4px; }
     .jur-head { display:flex; align-items:center; gap:1px; padding-bottom:5px; margin-bottom:4px;
                 border-bottom:1px solid var(--border, #d8dee9); }
     .jur-list { max-height:187px; overflow-y:auto; padding-right:6px; }
@@ -209,8 +214,7 @@ export function createJurisdiction() {
     syncLabelsBtn();
   }
   function syncLabelsBtn() {
-    const b = panelCard?.querySelector<HTMLButtonElement>('.jur-labels-btn');
-    if (b) { b.setAttribute('aria-pressed', String(labelsOn)); b.classList.toggle('is-on', labelsOn); }
+    panelCard?.querySelector<HTMLButtonElement>('.jur-labels-switch')?.setAttribute('aria-checked', String(labelsOn));
   }
   /** The parcel/hex property the active group filters on (3D-print region filter). */
   function getActiveField(): string { return ag().field; }
@@ -318,8 +322,6 @@ export function createJurisdiction() {
         <div class="jur-toolbar">
           ${groupSelect}
           <input type="text" placeholder="Filter…" class="jur-filter input" aria-label="Filter regions"/>
-          <button type="button" class="jur-labels-btn ${labelsOn ? 'is-on' : ''}" aria-pressed="${labelsOn}"
-                  title="Show/hide region names on the map" aria-label="Show/hide region names on the map">Aa</button>
         </div>
         <div class="control-group">
           <div class="jur-region-body jur-box"></div>
@@ -336,11 +338,6 @@ export function createJurisdiction() {
     panelCard = card;
     renderGroupBody(card);
 
-    card.querySelector<HTMLButtonElement>('.jur-labels-btn')?.addEventListener('click', () => {
-      labelsOn = !labelsOn;
-      syncLabelsBtn();
-      if (labelsHook) labelsHook(labelsOn); else onOverlaysChange();
-    });
     // Client-side filter: show/hide rows whose region name matches the query.
     card.querySelector<HTMLInputElement>('.jur-filter')?.addEventListener('input', (e) => {
       const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
@@ -394,6 +391,8 @@ export function createJurisdiction() {
                 title="Show/hide all regions" aria-label="Show/hide all regions">${eyeImg(allVisible())}</button>
         <button class="jur-sq-all jur-ico ${allOverlaid() ? 'is-on' : ''}" type="button"
                 title="Show/hide all overlays" aria-label="Show/hide all overlays">${SQUARE_MONO}</button>
+        <button type="button" class="jur-labels-switch" role="switch" aria-checked="${labelsOn}"
+                title="Show/hide region names on the map">Map labels<span class="jur-switch" aria-hidden="true"></span></button>
       </div>
       <div class="jur-list">${rows}</div>
       ${g.note || g.partial.size ? `<div class="jur-note">${g.partial.size ? '◐ = only partly inside the loaded counties. ' : ''}${escapeHtml(g.note || '')}</div>` : ''}`;
@@ -416,6 +415,12 @@ export function createJurisdiction() {
       if (g.overlays.has(r)) g.overlays.delete(r); else g.overlays.add(r);
       updateSquare(btn, r, g.overlays.has(r)); syncGlobals(); onOverlaysChange();
     }));
+    // "Map labels" switch: region names on the map (views: the clickable place names).
+    body.querySelector<HTMLButtonElement>('.jur-labels-switch')?.addEventListener('click', () => {
+      labelsOn = !labelsOn;
+      syncLabelsBtn();
+      if (labelsHook) labelsHook(labelsOn); else onOverlaysChange();
+    });
     // Global eye: show all, or (when already all on) hide all.
     eyeAll?.addEventListener('click', () => {
       const turnOn = !allVisible();
