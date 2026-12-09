@@ -109,6 +109,14 @@ function ensureStyle() {
   st.id = 'jur-style';
   st.textContent = `
     .jur-box { border:1px solid var(--border, #d8dee9); border-radius:8px; padding:6px 8px; }
+    .jur-toolbar { display:flex; gap:6px; align-items:center; }
+    .jur-toolbar > .jur-group-select { flex:1 1 55%; min-width:0; }
+    .jur-toolbar > .jur-filter { flex:1 1 45%; min-width:0; font-size:var(--text-sm); }
+    .jur-toolbar > .jur-filter[hidden] { display:none; }
+    .jur-labels-btn { flex:none; height:36px; width:36px; border-radius:8px; cursor:pointer;
+      border:1px solid var(--border, #d8dee9); background:#fff; color:#94a3b8;
+      font:600 13px/1 system-ui, sans-serif; }
+    .jur-labels-btn.is-on { color:#1e3a8a; border-color:#93a8d6; background:#eef2ff; }
     .jur-head { display:flex; align-items:center; gap:1px; padding-bottom:5px; margin-bottom:4px;
                 border-bottom:1px solid var(--border, #d8dee9); }
     .jur-list { max-height:187px; overflow-y:auto; padding-right:6px; }
@@ -146,7 +154,9 @@ export function createJurisdiction() {
   const S: State = { active: false, groups: [], activeIdx: 0 };
   let onChange: () => void = () => {};          // visibility changed → re-filter the map
   let onOverlaysChange: () => void = () => {};  // overlay set / labels changed → re-draw overlays
-  let labelsOn = false;                         // "Overlay labels" checkbox (global to the panel)
+  let labelsOn = false;                         // overlay region-name labels (the "Aa" toggle)
+  // When set (views), the "Aa" toggle drives these map labels instead of the overlay labels.
+  let labelsHook: ((on: boolean) => void) | null = null;
   let panelCard: HTMLElement | null = null;     // the built panel, so setState() can re-render it
   const listeners: Array<() => void> = [];      // subscribe(): told after every state change
   /** Visibility or the active group changed (user or setState): re-filter, then tell listeners. */
@@ -189,7 +199,19 @@ export function createJurisdiction() {
   /** The set of regions whose boundary OVERLAY is on (main draws these). */
   function getOverlayRegions(): Set<string> { return new Set(ag().overlays); }
   /** Whether overlay region-name labels should be drawn (only for regions whose overlay is on). */
-  function labelsEnabled(): boolean { return labelsOn; }
+  function labelsEnabled(): boolean { return labelsHook ? false : labelsOn; }
+  /** Hand the "Aa" toggle to another label layer (views' clickable place names); `on` is the
+   *  starting state, and `fn` runs now and on every toggle. */
+  function bindMapLabels(fn: (on: boolean) => void, on: boolean) {
+    labelsHook = fn;
+    labelsOn = on;
+    fn(on);
+    syncLabelsBtn();
+  }
+  function syncLabelsBtn() {
+    const b = panelCard?.querySelector<HTMLButtonElement>('.jur-labels-btn');
+    if (b) { b.setAttribute('aria-pressed', String(labelsOn)); b.classList.toggle('is-on', labelsOn); }
+  }
   /** The parcel/hex property the active group filters on (3D-print region filter). */
   function getActiveField(): string { return ag().field; }
   /** The active group's human label (e.g. "City Council District"). */
@@ -284,18 +306,21 @@ export function createJurisdiction() {
     ensureStyle();
 
     const groupSelect = S.groups.length > 1 ? `
-        <div class="control-group">
-          <select id="${cardId}-group" class="input select" style="width:100%;" aria-label="Region grouping">
+          <select id="${cardId}-group" class="input select jur-group-select" aria-label="Region grouping">
             ${S.groups.map((g, i) => `<option value="${i}" ${i === S.activeIdx ? 'selected' : ''}>${escapeHtml(g.label)}</option>`).join('')}
-          </select>
-        </div>` : '';
+          </select>` : '';
 
     const card = document.createElement('div');
     card.className = 'parking-controls-card';
     card.id = cardId;
     card.innerHTML = `
       <div class="parking-controls-stack">
-        ${groupSelect}
+        <div class="jur-toolbar">
+          ${groupSelect}
+          <input type="text" placeholder="Filter…" class="jur-filter input" aria-label="Filter regions"/>
+          <button type="button" class="jur-labels-btn ${labelsOn ? 'is-on' : ''}" aria-pressed="${labelsOn}"
+                  title="Show/hide region names on the map" aria-label="Show/hide region names on the map">Aa</button>
+        </div>
         <div class="control-group">
           <div class="jur-region-body jur-box"></div>
         </div>
@@ -308,8 +333,22 @@ export function createJurisdiction() {
     else if (after && after.parentElement === stack) stack.insertBefore(card, after.nextSibling);
     else stack.appendChild(card);
 
-    renderGroupBody(card);
     panelCard = card;
+    renderGroupBody(card);
+
+    card.querySelector<HTMLButtonElement>('.jur-labels-btn')?.addEventListener('click', () => {
+      labelsOn = !labelsOn;
+      syncLabelsBtn();
+      if (labelsHook) labelsHook(labelsOn); else onOverlaysChange();
+    });
+    // Client-side filter: show/hide rows whose region name matches the query.
+    card.querySelector<HTMLInputElement>('.jur-filter')?.addEventListener('input', (e) => {
+      const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
+      card.querySelectorAll<HTMLElement>('.jur-row').forEach(row => {
+        const name = (row.dataset.region || '').toLowerCase();
+        row.style.display = !q || name.includes(q) ? '' : 'none';
+      });
+    });
 
     // Switching the group switches the whole region context (visibility + overlays).
     card.querySelector<HTMLSelectElement>(`#${cardId}-group`)?.addEventListener('change', (e) => {
@@ -335,11 +374,9 @@ export function createJurisdiction() {
     const allVisible = () => g.regions.length > 0 && g.visible.size === g.regions.length;
     const allOverlaid = () => g.regions.length > 0 && g.overlays.size === g.regions.length;
 
-    // Filter box only worth it for long lists (e.g. 470 civic clubs).
-    const filterInput = g.regions.length > 14
-      ? `<input type="text" placeholder="Filter…" class="jur-filter input"
-                style="width:100%; margin-bottom:6px; font-size:var(--text-sm);"/>`
-      : '';
+    // Filter box only worth it for long lists (e.g. 470 civic clubs); a new group starts unfiltered.
+    const filter = card.querySelector<HTMLInputElement>('.jur-filter');
+    if (filter) { filter.value = ''; filter.hidden = g.regions.length <= 14; }
     const rows = g.regions.map(r => `
       <div class="jur-row" data-region="${escapeHtml(r)}">
         <button class="jur-ico jur-eye" data-region="${escapeHtml(r)}" type="button"
@@ -352,7 +389,6 @@ export function createJurisdiction() {
       </div>`).join('');
 
     body.innerHTML = `
-      ${filterInput}
       <div class="jur-head">
         <button class="jur-eye-all jur-ico jur-eye" type="button"
                 title="Show/hide all regions" aria-label="Show/hide all regions">${eyeImg(allVisible())}</button>
@@ -360,10 +396,6 @@ export function createJurisdiction() {
                 title="Show/hide all overlays" aria-label="Show/hide all overlays">${SQUARE_MONO}</button>
       </div>
       <div class="jur-list">${rows}</div>
-      <label class="checkbox-item jur-labels-row" style="display:flex;gap:6px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid var(--border, #d8dee9);">
-        <input type="checkbox" class="jur-labels-cb checkbox" ${labelsOn ? 'checked' : ''}/>
-        <span>Overlay labels</span>
-      </label>
       ${g.note || g.partial.size ? `<div class="jur-note">${g.partial.size ? '◐ = only partly inside the loaded counties. ' : ''}${escapeHtml(g.note || '')}</div>` : ''}`;
 
     const eyeAll = body.querySelector<HTMLButtonElement>('.jur-eye-all');
@@ -398,19 +430,6 @@ export function createJurisdiction() {
       body.querySelectorAll<HTMLButtonElement>('.jur-sq').forEach(b => updateSquare(b, b.dataset.region as string, turnOn));
       syncGlobals(); onOverlaysChange();
     });
-    // "Overlay labels": draw region-name labels for whichever regions have their overlay on.
-    body.querySelector<HTMLInputElement>('.jur-labels-cb')?.addEventListener('change', (e) => {
-      labelsOn = (e.target as HTMLInputElement).checked;
-      onOverlaysChange();
-    });
-    // Client-side filter: show/hide rows whose region name matches the query.
-    body.querySelector<HTMLInputElement>('.jur-filter')?.addEventListener('input', (e) => {
-      const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
-      body.querySelectorAll<HTMLElement>('.jur-row').forEach(row => {
-        const name = (row.dataset.region || '').toLowerCase();
-        row.style.display = !q || name.includes(q) ? '' : 'none';
-      });
-    });
   }
 
   /** The active group's regions, in panel order (primary first, by count, "(None)" last). */
@@ -442,7 +461,7 @@ export function createJurisdiction() {
 
   return {
     configure, buildPanel, selectedClause, getSelected, getOverlayRegions, getActiveOverlayUrl,
-    getActiveField, getActiveLabel, getRegionCount, labelsEnabled, isActive, makeVisibleTest,
+    getActiveField, getActiveLabel, getRegionCount, labelsEnabled, bindMapLabels, isActive, makeVisibleTest,
     regionColor, regionColorIndex, nameForId, getActiveRegions, getGroupFields, setState, subscribe,
   };
 }
@@ -461,6 +480,7 @@ export const getActiveField = _default.getActiveField;
 export const getActiveLabel = _default.getActiveLabel;
 export const getRegionCount = _default.getRegionCount;
 export const labelsEnabled = _default.labelsEnabled;
+export const bindMapLabels = _default.bindMapLabels;
 export const isActive = _default.isActive;
 export const makeVisibleTest = _default.makeVisibleTest;
 export const regionColor = _default.regionColor;
