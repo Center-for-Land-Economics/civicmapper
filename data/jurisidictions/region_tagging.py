@@ -47,6 +47,15 @@ LAYERS = {
 }
 GROUP_LABELS = {f: v[2] for f, v in LAYERS.items()}
 
+
+def group_label(field: str, county_fips) -> str:
+    """Region group label for a bake. "Municipality" where municipalities come from county
+    subdivisions (PA has boroughs and townships, not "city / town")."""
+    states = {f[:2] for f in county_fips}
+    if field == "jurisdiction" and states and states <= JURISDICTION_FROM_COUSUB:
+        return "Municipality"
+    return GROUP_LABELS[field]
+
 USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA", "42": "PA"}
 
 # States whose municipalities are county subdivisions (MCDs), not all Census places. In

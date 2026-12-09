@@ -43,7 +43,7 @@ import geopandas as gpd
 import pandas as pd
 
 from county_registry import BAKES, COUNTIES, Bake
-from region_tagging import GROUP_LABELS, NONE, local_polygons, log, region_polygons, tag_local, tiger
+from region_tagging import GROUP_LABELS, NONE, group_label, local_polygons, log, region_polygons, tag_local, tiger
 
 
 def local_layer(b: Bake, field: str) -> tuple[str, str]:
@@ -164,7 +164,7 @@ def write_frontend(b: Bake, version: str | None, parking_version: str | None = N
             label, path = local_layer(b, field)
             g = local_polygons(path, list(b.counties))
         else:
-            label, g = GROUP_LABELS[field], region_polygons(field, list(b.counties))
+            label, g = group_label(field, b.counties), region_polygons(field, list(b.counties))
         url = f"{b.key}-{field}-overlay.geojson"
         (PUBLIC / url).write_text(g[["name", "partial", "geometry"]].to_json(drop_id=True))
         groups.append({"field": field, "label": label, "overlayUrl": url})
