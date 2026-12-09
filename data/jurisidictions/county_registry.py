@@ -202,6 +202,20 @@ def _pacs_link(city_module):
     return f
 
 
+def _prad_rows(county):
+    def f(boundary, data_dir):
+        from prad_county import prad_rows
+        # city_entity only feeds a cross-check log line in city builds; a county build has none.
+        return prad_rows(boundary, data_dir, county=county, city=f"{county.lower()}county",
+                         state="tx", city_entity="")
+    return f
+
+
+def _prad_link(acct):
+    from prad_county import prad_link
+    return prad_link(acct)
+
+
 # ── DC region (finished frames: each adapter values, categorises and drops exempt itself) ──────
 
 def _dc_frame(data_dir):
@@ -386,6 +400,16 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    raw_files={"tcad-appraisal-export.zip":
                               "2026 Certified Appraisal Export Supp 0_07182026.zip"}),),
            view="v-traviscounty"),
+    # Potter-Randall Appraisal District: one district, one certified export per county, one GIS
+    # shapefile for both (prad_county.py; raw files in data/prad/).
+    County("48375", "Potter", "tx",
+           (Source("Potter", "Potter-Randall Appraisal District (certified 2026)", 2026,
+                   rows=_prad_rows("Potter"), link=_prad_link),),
+           view="v-pottercounty", public_names=('CITY OF AMARILLO', 'AMARILLO CITY OF', 'AMARILLO INDEPENDENT SCHOOL', 'AMARILLO ISD', 'CANYON INDEPENDENT SCHOOL', 'CANYON ISD', 'RIVER ROAD INDEPENDENT', 'HIGHLAND PARK INDEPENDENT', 'BUSHLAND INDEPENDENT', 'POTTER COUNTY OF', 'COUNTY OF POTTER', 'RANDALL COUNTY OF', 'COUNTY OF RANDALL', 'AMARILLO COLLEGE', 'AMARILLO JUNIOR COLLEGE', 'AMARILLO HOSPITAL DISTRICT', 'AMARILLO HOUSING AUTHORITY', 'TEXAS TECH UNIVERSITY', 'WEST TEXAS A&M', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'AMARILLO ECONOMIC DEVELOPMENT', 'CITY OF CANYON')),
+    County("48381", "Randall", "tx",
+           (Source("Randall", "Potter-Randall Appraisal District (certified 2026)", 2026,
+                   rows=_prad_rows("Randall"), link=_prad_link),),
+           view="v-randallcounty", public_names=('CITY OF AMARILLO', 'AMARILLO CITY OF', 'AMARILLO INDEPENDENT SCHOOL', 'AMARILLO ISD', 'CANYON INDEPENDENT SCHOOL', 'CANYON ISD', 'RIVER ROAD INDEPENDENT', 'HIGHLAND PARK INDEPENDENT', 'BUSHLAND INDEPENDENT', 'POTTER COUNTY OF', 'COUNTY OF POTTER', 'RANDALL COUNTY OF', 'COUNTY OF RANDALL', 'AMARILLO COLLEGE', 'AMARILLO JUNIOR COLLEGE', 'AMARILLO HOSPITAL DISTRICT', 'AMARILLO HOUSING AUTHORITY', 'TEXAS TECH UNIVERSITY', 'WEST TEXAS A&M', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'AMARILLO ECONOMIC DEVELOPMENT', 'CITY OF CANYON')),
     County("48061", "Cameron", "tx",
            (Source("Cameron", "Cameron Appraisal District (certified 2026)", 2026,
                    rows=_pacs_rows("run_brownsville"), link=_pacs_link("run_brownsville")),),
@@ -434,6 +458,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("elpasometro", "tx", ("48141",), "El Paso County"),
     # Travis alone for now (Austin's Williamson and Hays parts not yet included).
     Bake("austinmetro", "tx", ("48453",), "Travis County"),
+    # Not "amarillo": the legacy city stem.
+    Bake("amarillometro", "tx", ("48375", "48381"), "Amarillo region"),
     Bake("corpuschristimetro", "tx", ("48355",), "Nueces County"),
     # Not "bcs": that stem is the legacy Bryan-College Station blob.
     Bake("brazosvalley", "tx", ("48041",), "Brazos County"),
