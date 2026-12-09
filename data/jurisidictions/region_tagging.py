@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import sys
 import urllib.request
+import urllib.error
 from pathlib import Path
 
 import geopandas as gpd
@@ -73,7 +74,14 @@ def tiger(field: str, state_fips: str) -> gpd.GeoDataFrame:
     cache = TIGER_DIR / f"{stem}{'_' + state_fips if field == 'county' else ''}.parquet"
     if cache.exists():
         return gpd.read_parquet(cache)
-    z = _download(f"{TIGER_BASE}/{folder}/{stem}.zip", TIGER_DIR / f"{stem}.zip")
+    try:
+        z = _download(f"{TIGER_BASE}/{folder}/{stem}.zip", TIGER_DIR / f"{stem}.zip")
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        # No such layer for this state (DC and Nebraska have no lower house): no regions.
+        log(f"  no TIGER {folder} layer for state {state_fips}; treating it as empty")
+        return gpd.GeoDataFrame({"GEOID": [], "name": []}, geometry=[], crs=4326)
     g = gpd.read_file(f"zip://{z}")
     if "STATEFP" in g.columns:
         g = g[g["STATEFP"] == state_fips]
@@ -90,7 +98,9 @@ def _names(field: str, g: gpd.GeoDataFrame, state_fips: str) -> pd.Series:
     if field == "jurisdiction":
         # Incorporated places only: FUNCSTAT 'A' = active government. CDPs ('S') are statistical
         # areas with no city government, so their parcels count as unincorporated.
-        return g["NAME"].where(g["FUNCSTAT"].eq("A"))
+        # DC's one place, Washington, is FUNCSTAT 'N' (the District itself is the government).
+        ok = g["FUNCSTAT"].eq("A") | (state_fips == "11")
+        return g["NAME"].where(ok)
     if field == "congressional_district":
         cd = g["CD119FP"].astype(str)
         st = USPS.get(state_fips, state_fips)
