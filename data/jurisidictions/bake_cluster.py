@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import date
@@ -273,8 +274,27 @@ def main() -> None:
     if args.tiles and path is not None:
         cmd = [sys.executable, str(ROOT / "data" / "scripts" / "parquet_to_pmtiles.py"),
                "--file", str(path), "--drop-remnants", *passthrough]
-        log("Running: " + " ".join(cmd))
-        subprocess.run(cmd, check=True, cwd=ROOT)  # repo root: a local data/ folder would shadow the `data` package
+        env = {**os.environ, "H3_LADDER": b.hex_ladder}
+        if b.hex_fine_cap:
+            env["H3_FINE_CAP_PARCELS"] = str(b.hex_fine_cap)
+        log(f"Running (H3_LADDER={b.hex_ladder}"
+            + (f", H3_FINE_CAP_PARCELS={b.hex_fine_cap}" if b.hex_fine_cap else "") + "): " + " ".join(cmd))
+        subprocess.run(cmd, check=True, cwd=ROOT, env=env)  # repo root: a local data/ folder would shadow the `data` package
+    print_upload_paths(b)
+
+
+def print_upload_paths(b) -> None:
+    """Where each output goes on the blob. Parking lives in the parking/ subfolder: the app reads
+    /data/parking/<file>, so a parking file at the container root shows "not available yet"."""
+    out = HERE / "data" / "bakes"
+    rows = [(f, f) for f in (f"{b.key}-{b.state}-parcels.pmtiles", f"{b.key}-{b.state}-parcels-metadata.json",
+                             f"{b.key}-{b.state}-parcels.parquet")]
+    rows += [(f, f"parking/{f}") for f in (f"{b.key}-{b.state}-parking-lots.parquet",
+                                           f"{b.key}-{b.state}-parking-lots-metadata.json")]
+    log("Upload to parquets-dev (local file -> blob path):")
+    for local, blob in rows:
+        if (out / local).exists():
+            log(f"  {out / local}  ->  parquets-dev/{blob}")
 
 
 if __name__ == "__main__":
