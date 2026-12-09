@@ -79,6 +79,7 @@ CITY_OSM_QUERIES: dict[str, str] = {
     "bcs": "College Station, Texas, USA",
     "rockville": "Rockville, Maryland, USA",
     "detroit": "Detroit, Michigan, USA",
+    "flint": "Flint, Michigan, USA",
     "provo": "Provo, Utah, USA",
     "lincoln": "Lincoln, Nebraska, USA",
     "providence": "Providence, Rhode Island, USA",
