@@ -45,12 +45,8 @@ no frontend config.
    develop configs (version strings, notes) describe the dev data. Promote them with
    `overwrite: true` right before or after the merge, not earlier, since it changes the live site:
    `austin, baltimore, dallas, pueblo, stpaul`
-4. **Re-check** with the snippet below (lists configs whose blobs are missing in prod or differ
-   from dev), then open/merge the develop → main PR.
+4. **Re-check**: `python scripts/prod_data_check.py` lists every prod-listed config whose blobs
+   are missing in prod (exit 1) or differ from dev. Expect only the step-3 cities until they are
+   promoted. Then open/merge the develop → main PR.
 5. **API**: Express 4 → 5 and a dev-only labels route (off in prod: `NODE_ENV=production` in the
    Dockerfile, loopback-only besides). `cd api && npm test` passes (19/19).
-
-```bash
-# blobs per prod-listed config: missing in prod, or different from dev (needs the blob token or public list access)
-python scripts/prod_data_check.py   # TODO if this becomes routine; today it is the audit snippet in the 2026-12-09 session
-```
