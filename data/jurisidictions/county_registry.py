@@ -25,7 +25,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
-STATE_FIPS = {"tx": "48", "dc": "11", "md": "24", "va": "51", "pa": "42"}  # extend as counties in new states are added
+STATE_FIPS = {"tx": "48", "dc": "11", "md": "24", "va": "51", "pa": "42", "co": "08", "mo": "29",
+              "la": "22"}  # extend as counties in new states are added
 STATE_ABBR = {v: k for k, v in STATE_FIPS.items()}
 
 
@@ -182,6 +183,19 @@ def _dmv_frame(key):
     return f
 
 
+# ── Legacy city parquets as county sources ───────────────────────────────────────────────────────
+# A legacy city's canonical parquet (run_<city>.py output, exempt already dropped, EPSG:4326) is a
+# finished frame. Where the city IS the county (independent cities, consolidated city-counties) it
+# covers the county exactly. legacy_frames.py reads it (local cache, else parquets-dev), fills
+# land_area_acres and collapses stacked condo rows; rebuild the data with run_<city>.py.
+
+def _legacy_frame(city_key):
+    def f(data_dir):
+        import legacy_frames
+        return legacy_frames.build(city_key)
+    return f
+
+
 # ── Allegheny County, PA (finished frame from run_allegheny.build; Center-for-Land-Economics/
 # civicmapper#35). Values are the county's 2012 base-year FAIRMARKET land and building. ─────────
 
@@ -271,6 +285,31 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("51600", "Fairfax city", "va",
            (Source("FCITY", "City of Fairfax Real Estate Assessment", 2026, frame=_dmv_frame("fairfaxcity")),),
            view="v-fairfaxcity", full_name="City of Fairfax"),
+    # ── City = county-equivalent, from the legacy city build (_legacy_frame). One bake each.
+    County("51760", "Richmond city", "va",
+           (Source("RICHMOND", "City of Richmond Assessor", 2026, frame=_legacy_frame("richmond")),),
+           view="v-richmond", full_name="Richmond city"),
+    County("24510", "Baltimore city", "md",
+           (Source("BALTIMORE", "Maryland SDAT", 2026, frame=_legacy_frame("baltimore")),),
+           view="v-baltimore", full_name="Baltimore city"),
+    County("08031", "Denver", "co",
+           (Source("DENVER", "Denver Assessor", 2026, frame=_legacy_frame("denver")),),
+           view="v-denver", full_name="City and County of Denver"),
+    County("22071", "Orleans", "la",
+           (Source("ORLEANS", "Orleans Parish Assessor", 2026, frame=_legacy_frame("neworleans")),),
+           view="v-neworleans", full_name="Orleans Parish"),
+    County("51540", "Charlottesville city", "va",
+           (Source("CVILLE", "City of Charlottesville Assessor", 2026, frame=_legacy_frame("charlottesville")),),
+           view="v-charlottesville", full_name="Charlottesville city"),
+    County("51660", "Harrisonburg city", "va",
+           (Source("HBURG", "City of Harrisonburg Assessor", 2026, frame=_legacy_frame("harrisonburg")),),
+           view="v-harrisonburg", full_name="Harrisonburg city"),
+    County("51680", "Lynchburg city", "va",
+           (Source("LYNCH", "City of Lynchburg Assessor", 2026, frame=_legacy_frame("lynchburg")),),
+           view="v-lynchburg", full_name="Lynchburg city"),
+    County("51700", "Newport News city", "va",
+           (Source("NNEWS", "City of Newport News Assessor", 2026, frame=_legacy_frame("newportnews")),),
+           view="v-newportnews", full_name="Newport News city"),
     # ── Pittsburgh region. Municipalities are tagged from TIGER county subdivisions
     # (region_tagging.JURISDICTION_FROM_COUSUB): PA townships are not Census places.
     County("42003", "Allegheny", "pa",
@@ -296,6 +335,16 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("dcmetro", "dc", ("11001", "24031", "24033", "51059", "51013", "51600"), "Washington DC region"),
     # Allegheny alone for now. Not "pittsburgh"/"allegheny": those stems were #35's city blobs.
     Bake("greaterpittsburgh", "pa", ("42003",), "Allegheny County"),
+    # City = county-equivalent bakes. "<city>metro": the surrounding counties join later; not the
+    # legacy stems (richmond-va-parcels...).
+    Bake("richmondmetro", "va", ("51760",), "Richmond"),
+    Bake("baltimoremetro", "md", ("24510",), "Baltimore"),
+    Bake("denvermetro", "co", ("08031",), "Denver"),
+    Bake("neworleansmetro", "la", ("22071",), "New Orleans"),
+    Bake("charlottesvillemetro", "va", ("51540",), "Charlottesville"),
+    Bake("harrisonburgmetro", "va", ("51660",), "Harrisonburg"),
+    Bake("lynchburgmetro", "va", ("51680",), "Lynchburg"),
+    Bake("newportnewsmetro", "va", ("51700",), "Newport News"),
 ]}
 
 

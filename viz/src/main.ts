@@ -2283,6 +2283,12 @@ function landScopeLabel(): string {
   if (jurisdiction.isActive()) {
     const visible = jurisdiction.getSelected();
     if (visible.size === 1) return `in ${[...visible][0]}`;
+    // A view whose focus group was skipped (one region only, e.g. a city that is its own county)
+    // falls back to the next group. With every region shown that is the whole focus place, so
+    // name it rather than "across 2 congressional districts".
+    const focus = (CITIES[SELECTED_CITY] as any).focus;
+    if (focus && jurisdiction.getActiveField() !== focus.field
+        && visible.size === jurisdiction.getRegionCount()) return `in ${formatCityLabel(SELECTED_CITY)}`;
     return `across ${visible.size} ${pluralizeNoun(jurisdiction.getActiveLabel().toLowerCase())}`;
   }
   return `in ${formatCityLabel(SELECTED_CITY)}`;
