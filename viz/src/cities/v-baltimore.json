@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "View over the baltimoremetro county bake (docs/county-primitive.md), built from the legacy `baltimore` city parquet (county_registry._legacy_frame): the city is its own county. stage 'dev' while the rollout runs; the legacy 'baltimore' city is untouched."
+  ],
+  "displayName": "Baltimore",
+  "state": "md",
+  "kind": "city",
+  "bake": "baltimoremetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Baltimore"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -76.6122,
+    39.2904
+  ]
+}

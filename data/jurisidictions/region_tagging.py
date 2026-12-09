@@ -56,7 +56,7 @@ def group_label(field: str, county_fips) -> str:
         return "Municipality"
     return GROUP_LABELS[field]
 
-USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA", "42": "PA"}
+USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA", "42": "PA", "08": "CO", "29": "MO", "22": "LA"}
 
 # States whose municipalities are county subdivisions (MCDs), not all Census places. In
 # Pennsylvania townships are general-purpose governments but not places, so tagging from

@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "View over the denvermetro county bake (docs/county-primitive.md), built from the legacy `denver` city parquet (county_registry._legacy_frame): the city is its own county. stage 'dev' while the rollout runs; the legacy 'denver' city is untouched."
+  ],
+  "displayName": "Denver",
+  "state": "co",
+  "kind": "city",
+  "bake": "denvermetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Denver"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -104.9903,
+    39.7392
+  ]
+}
