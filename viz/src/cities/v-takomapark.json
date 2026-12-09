@@ -1,0 +1,25 @@
+{
+  "notes": [
+    "View over the dcmetro county bake (DC + inner Maryland and Virginia; docs/county-primitive.md). Data fields come from src/bakes/dcmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod)."
+  ],
+  "displayName": "Takoma Park",
+  "state": "md",
+  "kind": "city",
+  "bake": "dcmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Takoma Park"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "transitOverlay": {
+    "lines": "dmv-metro-lines.geojson",
+    "stations": "dmv-metro-stations.geojson",
+    "label": "Metro"
+  },
+  "coords": [
+    -77.0038,
+    38.9823
+  ]
+}

@@ -80,7 +80,7 @@ ITSPE_FALLBACK = ("https://services.arcgis.com/neT9SoYxizqTHZPH/arcgis/rest/serv
                   "OCFO_ITSPE_view_05212026/FeatureServer/53")
 
 COL_FIELDS = ("SSL,SQUARE,SUFFIX,PROPTYPE,USECODE,LANDAREA,OWNERNAME,PREMISEADD,"
-              "NEWLAND,NEWIMPR,NEWTOTAL,MIX1TXTYPE,CLASSTYPE,LOT_TYPE,"
+              "NEWLAND,NEWIMPR,NEWTOTAL,OLDLAND,MIX1TXTYPE,CLASSTYPE,LOT_TYPE,"
               "UNDERLIES_CONDO,CONDOLOT,CONDO_REGIME_NUM")
 ITSPE_FIELDS = "SSL,SQUARE,SUFFIX,LOT,PROPTYPE,NEWLAND,NEWIMPR,NEWTOTAL,MIX1TXTYPE,OWNERNAME"
 CONDORELATE_FIELDS = "SSL,SQUARE,SUFFIX,LOT,REGIME,MAT_SSL,NAME"
@@ -308,8 +308,20 @@ def build(scrape: bool = False) -> gpd.GeoDataFrame:
     relate = cached("condorelate", lambda: fetch_table(CONDORELATE_URL, CONDORELATE_FIELDS),
                     scrape, geo=False)
 
-    for c in ["NEWLAND", "NEWIMPR", "NEWTOTAL", "LANDAREA"]:
+    for c in ["NEWLAND", "NEWIMPR", "NEWTOTAL", "LANDAREA", "OLDLAND"]:
         lots[c] = pd.to_numeric(lots.get(c), errors="coerce")
+    # Keying errors in the roll: 750 1st St NE (0677 0146) carries NEWLAND $28,690,690,470 against
+    # OLDLAND $28,690,470 (the "690" typed twice), ~$513k/sqft and +28% on all DC land. Above a
+    # land price no DC lot reaches, fall back to last year's land when that one is sane.
+    MAX_LAND_PSF = 20_000
+    psf = lots["NEWLAND"] / lots["LANDAREA"].where(lots["LANDAREA"] > 0)
+    old_psf = lots["OLDLAND"] / lots["LANDAREA"].where(lots["LANDAREA"] > 0)
+    bad = (psf > MAX_LAND_PSF) & (old_psf > 0) & (old_psf <= MAX_LAND_PSF)
+    for _, r in lots[bad].iterrows():
+        log(f"  land keying error? {r['SSL']} {r.get('PREMISEADD', '')}: NEWLAND ${r['NEWLAND']:,.0f} "
+            f"(${r['NEWLAND'] / r['LANDAREA']:,.0f}/sqft) -> OLDLAND ${r['OLDLAND']:,.0f}")
+    lots.loc[bad, "NEWLAND"] = lots.loc[bad, "OLDLAND"]
+    lots.loc[bad, "NEWTOTAL"] = lots.loc[bad, "NEWLAND"] + lots.loc[bad, "NEWIMPR"].fillna(0)
     for c in ["NEWLAND", "NEWIMPR", "NEWTOTAL"]:
         itspe[c] = pd.to_numeric(itspe.get(c), errors="coerce")
 
