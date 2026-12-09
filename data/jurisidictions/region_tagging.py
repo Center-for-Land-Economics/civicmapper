@@ -47,7 +47,14 @@ LAYERS = {
 }
 GROUP_LABELS = {f: v[2] for f, v in LAYERS.items()}
 
-USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA"}
+USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA", "42": "PA"}
+
+# States whose municipalities are county subdivisions (MCDs), not all Census places. In
+# Pennsylvania townships are general-purpose governments but not places, so tagging from
+# PLACE would file ~40 Allegheny townships as "Unincorporated". There is no unincorporated
+# land there: every parcel is in a city, borough, township or home-rule municipality, and
+# COUSUB has all of them. Add NJ, New England, NY, MI, WI ... here when counties there arrive.
+JURISDICTION_FROM_COUSUB = {"42"}
 
 
 def log(msg: str) -> None:
@@ -70,6 +77,8 @@ def _download(url: str, dest: Path) -> Path:
 def tiger(field: str, state_fips: str) -> gpd.GeoDataFrame:
     """The TIGER layer behind a region field, for one state, in EPSG:4326 (cached as parquet)."""
     folder, suffix, _ = LAYERS[field]
+    if field == "jurisdiction" and state_fips in JURISDICTION_FROM_COUSUB:
+        folder, suffix = "COUSUB", "{st}_cousub"
     stem = f"tl_2025_{suffix.format(st=state_fips)}"
     cache = TIGER_DIR / f"{stem}{'_' + state_fips if field == 'county' else ''}.parquet"
     if cache.exists():
@@ -95,6 +104,14 @@ def tiger(field: str, state_fips: str) -> gpd.GeoDataFrame:
 def _names(field: str, g: gpd.GeoDataFrame, state_fips: str) -> pd.Series:
     if field == "county":
         return g["NAMELSAD"]
+    if field == "jurisdiction" and "COUSUBFP" in g.columns:
+        # Municipalities as county subdivisions (JURISDICTION_FROM_COUSUB). FUNCSTAT 'A' is an
+        # active government; 'F' is a subdivision coextensive with an incorporated place
+        # (Pittsburgh city, every borough). "Township" is kept in the name: a county can have a
+        # borough and a township of the same name (Elizabeth, Baldwin, Springdale in Allegheny).
+        ok = g["FUNCSTAT"].isin(["A", "F"])
+        name = g["NAME"].where(g["LSAD"].ne("44"), g["NAME"] + " Township")
+        return name.where(ok)
     if field == "jurisdiction":
         # Incorporated places only: FUNCSTAT 'A' = active government. CDPs ('S') are statistical
         # areas with no city government, so their parcels count as unincorporated.

@@ -25,7 +25,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
-STATE_FIPS = {"tx": "48", "dc": "11", "md": "24", "va": "51"}  # extend as counties in new states are added
+STATE_FIPS = {"tx": "48", "dc": "11", "md": "24", "va": "51", "pa": "42"}  # extend as counties in new states are added
 STATE_ABBR = {v: k for k, v in STATE_FIPS.items()}
 
 
@@ -182,6 +182,14 @@ def _dmv_frame(key):
     return f
 
 
+# ── Allegheny County, PA (finished frame from run_allegheny.build; Center-for-Land-Economics/
+# civicmapper#35). Values are the county's 2012 base-year FAIRMARKET land and building. ─────────
+
+def _allegheny_frame(data_dir):
+    import run_allegheny
+    return run_allegheny.build()
+
+
 # Owner keywords for public land that appear county-wide (cities, ISDs, the county itself).
 # tx_common.PUBLIC_OWNER_KEYWORDS already carries the generic federal/state ones.
 _TX_PUBLIC = ("CITY OF", "TOWN OF", "INDEPENDENT SCHOOL", "ISD", "TEXAS DEPARTMENT OF TRANSPORTATION",
@@ -263,6 +271,12 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("51600", "Fairfax city", "va",
            (Source("FCITY", "City of Fairfax Real Estate Assessment", 2026, frame=_dmv_frame("fairfaxcity")),),
            view="v-fairfaxcity", full_name="City of Fairfax"),
+    # ── Pittsburgh region. Municipalities are tagged from TIGER county subdivisions
+    # (region_tagging.JURISDICTION_FROM_COUSUB): PA townships are not Census places.
+    County("42003", "Allegheny", "pa",
+           (Source("ALLEGHENY", "Allegheny County Office of Property Assessments", 2026,
+                   frame=_allegheny_frame),),
+           view="v-alleghenycounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -280,6 +294,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
          hex_ladder="city", hex_fine_cap=2_000_000),
     # DC + its inner Maryland and Virginia counties. Not "dmv": that stem is the legacy city's blob.
     Bake("dcmetro", "dc", ("11001", "24031", "24033", "51059", "51013", "51600"), "Washington DC region"),
+    # Allegheny alone for now. Not "pittsburgh"/"allegheny": those stems were #35's city blobs.
+    Bake("greaterpittsburgh", "pa", ("42003",), "Allegheny County"),
 ]}
 
 

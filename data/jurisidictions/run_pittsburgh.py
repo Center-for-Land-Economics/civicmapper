@@ -789,11 +789,13 @@ def main() -> None:
     export_parcels(joined, DATA_DIR, "pittsburgh-pa", center=boundary.geometry.iloc[0])
 
 
-def export_parcels(joined, data_dir: Path, slug: str, *, place_column: str = "ward", center=None) -> None:
-    """Classify, drop exempt parcels, and write the canonical parquet.
+def export_parcels(joined, data_dir: Path, slug: str, *, place_column: str = "ward", center=None,
+                   write: bool = True) -> gpd.GeoDataFrame:
+    """Classify, drop exempt parcels, and write the canonical parquet. Returns the frame.
 
     `slug` is `<place>-<state>`, for example `pittsburgh-pa` or `allegheny-pa`.
-    `place_column` is the popup field for MUNIDESC.
+    `place_column` is the popup field for MUNIDESC. `write=False` skips the parquet files
+    (county_registry's Allegheny source tags and writes the county itself).
     """
     data_dir.mkdir(parents=True, exist_ok=True)
 
@@ -903,11 +905,12 @@ def export_parcels(joined, data_dir: Path, slug: str, *, place_column: str = "wa
     if not str(final.crs).endswith("4326"):
         raise RuntimeError(f"CRS is {final.crs}, expected EPSG:4326")
 
-    out = data_dir / f"{slug}-parcels.parquet"
-    stamped = data_dir / f"{slug}-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet"
-    final.to_parquet(out, index=False)
-    final.to_parquet(stamped, index=False)
-    log(f"SAVED {out} | rows {len(final):,}")
+    if write:
+        out = data_dir / f"{slug}-parcels.parquet"
+        stamped = data_dir / f"{slug}-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet"
+        final.to_parquet(out, index=False)
+        final.to_parquet(stamped, index=False)
+        log(f"SAVED {out} | rows {len(final):,}")
     log(f"land ${final['current_full_land_value'].sum():,.0f}  "
         f"building ${final['improvement_value'].sum():,.0f}  "
         f"total ${final['full_market_value'].sum():,.0f}")
@@ -938,6 +941,7 @@ def export_parcels(joined, data_dir: Path, slug: str, *, place_column: str = "wa
         log(f"  bounds center (map center candidate): {(minx + maxx) / 2:.5f}, {(miny + maxy) / 2:.5f}")
     if not final["link"].str.startswith(LINK_OK_PREFIX).all():
         raise RuntimeError("a parcel link is missing the assessor portal prefix")
+    return final
 
 
 if __name__ == "__main__":

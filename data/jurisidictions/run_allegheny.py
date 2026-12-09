@@ -50,7 +50,10 @@ def fetch_county_geometry() -> gpd.GeoDataFrame:
     return geometry
 
 
-def main() -> None:
+def build(write: bool = False) -> gpd.GeoDataFrame:
+    """Allegheny's finished canonical parcels (exempt dropped, condos merged), EPSG:4326.
+    county_registry's 42003 source calls this; region tagging (municipality, districts) is
+    done there from TIGER, so the MUNIDESC column is not kept."""
     pg.log("Allegheny County: keeping the full countywide parcel layer. No Pittsburgh clip.")
     geometry = fetch_county_geometry()
     pg.ASSESS_CACHE = SHARED_ASSESS if SHARED_ASSESS.exists() else DATA_DIR / "allegheny-assessments.csv"
@@ -67,7 +70,12 @@ def main() -> None:
     pg.log(f"  City of Pittsburgh wards 101-132: {int(wards.sum()):,}")
     pg.log(f"  rest of Allegheny County: {int((~wards).sum()):,}")
     joined = pg.collapse_duplicate_pins(joined)
-    pg.export_parcels(joined, DATA_DIR, "allegheny-pa", place_column="municipality")
+    final = pg.export_parcels(joined, DATA_DIR, "allegheny-pa", place_column="municipality", write=write)
+    return final if write else final.drop(columns=["municipality"])
+
+
+def main() -> None:
+    build(write=True)
 
 
 if __name__ == "__main__":

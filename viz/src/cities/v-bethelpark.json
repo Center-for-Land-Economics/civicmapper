@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the greaterpittsburgh county bake (Allegheny County; docs/county-primitive.md). Data fields come from src/bakes/greaterpittsburgh.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod).",
+    "Values are the county's 2012 base-year fair market land and building figures (FAIRMARKETLAND / FAIRMARKETBUILDING), before homestead, abatement and Clean & Green reductions. The county says they are not current market values.",
+    "Condo units are merged onto their common-area lot; the county records no land value on those lots."
+  ],
+  "displayName": "Bethel Park",
+  "state": "pa",
+  "kind": "city",
+  "bake": "greaterpittsburgh",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Bethel Park"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -80.0364,
+    40.3238
+  ]
+}
