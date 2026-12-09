@@ -19,6 +19,7 @@ from typing import Callable
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / "data"))
@@ -102,6 +103,24 @@ def process(raw: gpd.GeoDataFrame, off_roll: gpd.GeoDataFrame, boundary, *, city
         log(f"Dropping {int(drop_shared.sum()):,} rows on shared polygons for accounts that also "
             f"have their own polygon")
         parcel = parcel[~drop_shared].copy()
+    # An account drawn ONLY on shared polygons, several of them, each shared with a different set
+    # of co-owners (San Patricio: a 1/15 undivided interest in a 412-acre wetland tract, drawn on
+    # all seven pieces, each piece stacked with other owners) would get a different stacked sum
+    # per piece. Union such an account's pieces into one footprint first, so it stacks once.
+    gk = parcel.geometry.apply(lambda g: g.wkb_hex if g is not None else "")
+    shared = gk.map(parcel.groupby(gk)["acct"].nunique()) > 1
+    pieces = parcel.groupby("acct")["acct"].transform("size")
+    only_shared = shared.groupby(parcel["acct"]).transform("all")
+    multi = (pieces > 1) & only_shared
+    if multi.any():
+        log(f"Accounts drawn only on several shared polygons, pieces unioned before stacking: "
+            f"{parcel.loc[multi, 'acct'].nunique():,} ({int(multi.sum()):,} rows)")
+        geo = parcel[multi].groupby("acct")["geometry"].apply(
+            lambda gs: unary_union([g for g in gs if g is not None]))
+        one = parcel[multi].drop_duplicates("acct").copy()
+        one["geometry"] = one["acct"].map(geo)
+        parcel = gpd.GeoDataFrame(pd.concat([parcel[~multi], one], ignore_index=True),
+                                  geometry="geometry", crs=parcel.crs)
     parcel = merge_stacked_footprints(parcel, "acct", ["LAND_VAL", "IMPR_VAL", "MARKET_VALUE"],
                                       area_col="LAND_ACRE", dup_subset=["OWNER_NAME"])
     parcel = dedup_accounts(parcel, "acct", ["LAND_VAL", "IMPR_VAL", "MARKET_VALUE", "STATE_USE_CODE"])
