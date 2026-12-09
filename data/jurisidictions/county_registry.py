@@ -22,6 +22,7 @@ only needs the registry (bake_cluster, compare_view_to_legacy) stays fast.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -180,10 +181,14 @@ def _pacs_rows(city_module):
         stem = f"{cfg.city}-{cfg.state}"
         home = pc.PacsCounty(cfg.county, cfg.gis_layer, f"{stem}-certified-export.zip",
                              cfg.city_entity, cfg.link, cfg.gis_values)
+        # The export lives where the city build reads it (data/<city>/, where raw_sources puts a
+        # manual download: Source.raw_dir = the city key), else in the county folder.
+        src_dir = Path(__file__).resolve().parent / "data" / cfg.city
+        roll_dir = src_dir if (src_dir / home.export_file).exists() else data_dir
         raw, off, coded = pc._county_rows(
             cfg, home, boundary, data_dir, gcache=data_dir / f"{stem}-county-geometry.parquet",
-            export_zip=data_dir / home.export_file,
-            roll_cache=data_dir / f"{stem}-roll-{cfg.expected_year}.parquet",
+            export_zip=roll_dir / home.export_file,
+            roll_cache=roll_dir / f"{stem}-roll-{cfg.expected_year}.parquet",
             export_url=cfg.export_url if cfg.export_url.endswith(".zip") else None,
             gis_url=cfg.gis_url, prefix=None)
         return raw, off, coded, (lambda p: p["roll_exempt"].fillna(False).astype(bool))
@@ -360,6 +365,27 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            (Source("BRAZOS", "Brazos Central Appraisal District", 2026,
                    frame=lambda d: __import__("run_bcs").build(county=True, write=False)),),
            view="v-brazoscounty"),
+    County("48141", "El Paso", "tx",
+           (Source("El Paso", "El Paso Central Appraisal District (certified 2026)", 2026,
+                   rows=_pacs_rows("run_elpaso"), link=_pacs_link("run_elpaso"),
+                   raw_dir="elpaso",
+                   raw_files={"elpaso-tx-certified-export.zip": "2026_Certified_Export_Files.zip"}),),
+           view="v-elpasocounty",
+           public_names=('CITY OF EL PASO', 'EL PASO CITY OF', 'EL PASO COUNTY OF', 'COUNTY OF EL PASO', 'EL PASO WATER', 'PUBLIC SERVICE BOARD', 'EL PASO INDEPENDENT SCHOOL', 'YSLETA INDEPENDENT SCHOOL', 'SOCORRO INDEPENDENT SCHOOL', 'EL PASO ISD', 'UNIVERSITY OF TEXAS AT EL PASO', 'EL PASO COMMUNITY COLLEGE', 'HOUSING AUTHORITY OF THE CITY OF EL PASO', 'UNIVERSITY MEDICAL CENTER', 'EL PASO COUNTY HOSPITAL DISTRICT', 'FORT BLISS', 'UNITED STATES OF AMERICA')),
+    County("48355", "Nueces", "tx",
+           (Source("Nueces", "Nueces Appraisal District (certified 2026)", 2026,
+                   rows=_pacs_rows("run_corpuschristi"), link=_pacs_link("run_corpuschristi"),
+                   raw_dir="corpuschristi",
+                   raw_files={"corpuschristi-tx-certified-export.zip": "Certified-Public-Export-2026.zip"}),),
+           view="v-nuecescounty",
+           public_names=('CITY OF CORPUS CHRISTI', 'CORPUS CHRISTI CITY OF', 'NUECES COUNTY', 'COUNTY OF NUECES', 'PORT OF CORPUS CHRISTI', 'PORT OF CORPUS CHRISTI AUTHORITY', 'CORPUS CHRISTI INDEPENDENT SCHOOL', 'CORPUS CHRISTI ISD', 'FLOUR BLUFF INDEPENDENT SCHOOL', 'TULOSO MIDWAY INDEPENDENT SCHOOL', 'CALALLEN INDEPENDENT SCHOOL', 'WEST OAKS INDEPENDENT SCHOOL', 'LONDON INDEPENDENT SCHOOL', 'DEL MAR COLLEGE', 'TEXAS A&M UNIVERSITY', 'TEXAS A & M UNIVERSITY', 'CORPUS CHRISTI HOUSING AUTHORITY', 'HOUSING AUTHORITY OF THE CITY OF CORPUS CHRISTI', 'NUECES COUNTY HOSPITAL', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'UNITED STATES GOVERNMENT', 'SAN PATRICIO COUNTY', 'COUNTY OF SAN PATRICIO')),
+    County("48453", "Travis", "tx",
+           (Source("TRAVIS", "Travis Central Appraisal District (certified 2026)", 2026,
+                   frame=lambda d: __import__("run_austin").build(county=True, write=False),
+                   raw_dir="austin",
+                   raw_files={"tcad-appraisal-export.zip":
+                              "2026 Certified Appraisal Export Supp 0_07182026.zip"}),),
+           view="v-traviscounty"),
     County("48061", "Cameron", "tx",
            (Source("Cameron", "Cameron Appraisal District (certified 2026)", 2026,
                    rows=_pacs_rows("run_brownsville"), link=_pacs_link("run_brownsville")),),
@@ -404,6 +430,11 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # Not "sanantonio": that stem is the legacy city's blob.
     Bake("sanantoniometro", "tx", ("48029",), "San Antonio region"),
     Bake("brownsvillemetro", "tx", ("48061",), "Cameron County"),
+    # Not "elpaso" / "corpuschristi": the legacy city stems.
+    Bake("elpasometro", "tx", ("48141",), "El Paso County"),
+    # Travis alone for now (Austin's Williamson and Hays parts not yet included).
+    Bake("austinmetro", "tx", ("48453",), "Travis County"),
+    Bake("corpuschristimetro", "tx", ("48355",), "Nueces County"),
     # Not "bcs": that stem is the legacy Bryan-College Station blob.
     Bake("brazosvalley", "tx", ("48041",), "Brazos County"),
 ]}
