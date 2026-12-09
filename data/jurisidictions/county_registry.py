@@ -173,35 +173,46 @@ def _harris_link(acct: str) -> str:
     return hcad_link(acct)
 
 
-def _pacs_rows(city_module):
-    """A PACS city's home district (pacs_city.PacsCity CONFIG in run_<city>.py) for its whole
-    county: the same certified-roll + GIS join as the city build, with the county outline as
-    the boundary (so the GIS zip keeps every polygon)."""
+def _pacs_rows(city_module, county: str | None = None):
+    """A PACS city's district (pacs_city.PacsCity CONFIG in run_<city>.py) for a whole county:
+    the same certified-roll + GIS join as the city build, with the county outline as the
+    boundary. `county` picks one of CONFIG.extra_counties (e.g. San Patricio for Corpus
+    Christi); default is the city's home district."""
     def f(boundary, data_dir):
         import importlib
         import pacs_city as pc
         cfg = importlib.import_module(city_module).CONFIG
         stem = f"{cfg.city}-{cfg.state}"
-        home = pc.PacsCounty(cfg.county, cfg.gis_layer, f"{stem}-certified-export.zip",
-                             cfg.city_entity, cfg.link, cfg.gis_values)
         # The export lives where the city build reads it (data/<city>/, where raw_sources puts a
         # manual download: Source.raw_dir = the city key), else in the county folder.
         src_dir = Path(__file__).resolve().parent / "data" / cfg.city
-        roll_dir = src_dir if (src_dir / home.export_file).exists() else data_dir
+        if county is None:
+            c = pc.PacsCounty(cfg.county, cfg.gis_layer, f"{stem}-certified-export.zip",
+                              cfg.city_entity, cfg.link, cfg.gis_values)
+            tag, prefix = "", None
+            export_url = cfg.export_url if cfg.export_url.endswith(".zip") else None
+            gis_url = cfg.gis_url
+        else:
+            c = next(x for x in cfg.extra_counties if x.county == county)
+            tag, prefix = "-" + county.lower().replace(" ", ""), county.upper().replace(" ", "")
+            export_url = gis_url = None
+        roll_dir = src_dir if (src_dir / c.export_file).exists() else data_dir
         raw, off, coded = pc._county_rows(
-            cfg, home, boundary, data_dir, gcache=data_dir / f"{stem}-county-geometry.parquet",
-            export_zip=roll_dir / home.export_file,
-            roll_cache=roll_dir / f"{stem}-roll-{cfg.expected_year}.parquet",
-            export_url=cfg.export_url if cfg.export_url.endswith(".zip") else None,
-            gis_url=cfg.gis_url, prefix=None)
+            cfg, c, boundary, data_dir, gcache=data_dir / f"{stem}{tag}-county-geometry.parquet",
+            export_zip=roll_dir / c.export_file,
+            roll_cache=roll_dir / f"{stem}{tag}-roll-{cfg.expected_year}.parquet",
+            export_url=export_url, gis_url=gis_url, prefix=prefix)
         return raw, off, coded, (lambda p: p["roll_exempt"].fillna(False).astype(bool))
     return f
 
 
-def _pacs_link(city_module):
+def _pacs_link(city_module, county: str | None = None):
     def f(acct):
         import importlib
-        return importlib.import_module(city_module).CONFIG.link(acct)
+        cfg = importlib.import_module(city_module).CONFIG
+        if county is None:
+            return cfg.link(acct)
+        return next(x for x in cfg.extra_counties if x.county == county).link(acct)
     return f
 
 
@@ -448,6 +459,17 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    rows=_lubbock_rows, link=_lubbock_link, raw_dir="lubbock-stratmap",
                    raw_files={"stratmap26-landparcels_48303_lp.zip": "stratmap26-landparcels_48303_lp.zip"}),),
            view="v-lubbockcounty", public_names=('CITY OF LUBBOCK', 'LUBBOCK CITY OF', 'LUBBOCK COUNTY', 'COUNTY OF LUBBOCK', 'LUBBOCK INDEPENDENT SCHOOL', 'LUBBOCK ISD', 'FRENSHIP INDEPENDENT', 'FRENSHIP ISD', 'LUBBOCK-COOPER', 'LUBBOCK COOPER', 'ROOSEVELT INDEPENDENT', 'IDALOU INDEPENDENT', 'TEXAS TECH UNIVERSITY', 'TEXAS TECH UNIV', 'BOARD OF REGENTS', 'SOUTH PLAINS COLLEGE', 'LUBBOCK CHRISTIAN UNIVERSITY', 'UNIVERSITY MEDICAL CENTER', 'LUBBOCK COUNTY HOSPITAL', 'LUBBOCK HOUSING AUTHORITY', 'URBAN RENEWAL', 'HOUSING AUTHORITY OF THE CITY OF LUBBOCK', 'LUBBOCK RESERVOIR', 'STATE OF TEXAS', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'UNITED STATES OF AMERICA', 'CHURCH', 'BAPTIST', 'METHODIST', 'CATHOLIC DIOCESE', 'DIOCESE OF LUBBOCK', 'LUTHERAN', 'PRESBYTERIAN', 'EPISCOPAL', 'CONGREGATION', 'ASSEMBLY OF GOD', 'MINISTRIES', 'CEMETERY', 'CITY OF WOLFFORTH', 'CITY OF SLATON', 'CITY OF IDALOU', 'CITY OF SHALLOWATER', 'CITY OF ABERNATHY', 'CITY OF NEW DEAL', 'TOWN OF RANSOM CANYON', 'CITY OF BUFFALO SPRINGS'), strip_max_sqft=2500),
+    County("48409", "San Patricio", "tx",
+           (Source("San Patricio", "San Patricio County Appraisal District (certified 2026)", 2026,
+                   rows=_pacs_rows("run_corpuschristi", "San Patricio"),
+                   link=_pacs_link("run_corpuschristi", "San Patricio"), raw_dir="corpuschristi",
+                   raw_files={"sanpatricio-certified-export.zip": "ALL-ENTITIES.zip"}),),
+           view="v-sanpatriciocounty",
+           public_names=("CITY OF CORPUS CHRISTI", "PORT OF CORPUS CHRISTI", "SAN PATRICIO COUNTY",
+                         "COUNTY OF SAN PATRICIO", "CITY OF PORTLAND", "CITY OF INGLESIDE",
+                         "CITY OF ARANSAS PASS", "CITY OF SINTON", "CITY OF TAFT", "CITY OF MATHIS",
+                         "CITY OF GREGORY", "CITY OF ODEM", "INDEPENDENT SCHOOL", "STATE OF TEXAS",
+                         "UNITED STATES OF AMERICA")),
     County("48061", "Cameron", "tx",
            (Source("Cameron", "Cameron Appraisal District (certified 2026)", 2026,
                    rows=_pacs_rows("run_brownsville"), link=_pacs_link("run_brownsville")),),
@@ -500,7 +522,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("amarillometro", "tx", ("48375", "48381"), "Amarillo region"),
     Bake("laredometro", "tx", ("48479",), "Webb County"),
     Bake("lubbockmetro", "tx", ("48303",), "Lubbock County"),
-    Bake("corpuschristimetro", "tx", ("48355",), "Nueces County"),
+    Bake("corpuschristimetro", "tx", ("48355", "48409"), "Corpus Christi region"),
     # Not "bcs": that stem is the legacy Bryan-College Station blob.
     Bake("brazosvalley", "tx", ("48041",), "Brazos County"),
 ]}
