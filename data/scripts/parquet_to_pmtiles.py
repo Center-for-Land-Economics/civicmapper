@@ -658,7 +658,10 @@ def plan_h3_ladder(gdf: gpd.GeoDataFrame) -> dict:
 
     rep = src.geometry.representative_point()
     cy, cx = float(np.nanmedian(rep.y.to_numpy())), float(np.nanmedian(rep.x.to_numpy()))
-    bands = COUNTY_H3_ZOOM_BANDS if "county_fips" in gdf.columns else H3_ZOOM_BANDS
+    # H3_LADDER=city|county overrides the choice (bake_cluster.py sets it from Bake.hex_ladder).
+    ladder = os.environ.get("H3_LADDER") or ("county" if "county_fips" in gdf.columns else "city")
+    bands = COUNTY_H3_ZOOM_BANDS if ladder == "county" else H3_ZOOM_BANDS
+    print(f"  H3 ladder: {ladder}")
     return plan_h3_ladder_core(len(gdf), median_m2, cy, cx, bands=bands)
 
 

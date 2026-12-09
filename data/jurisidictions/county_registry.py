@@ -96,6 +96,11 @@ class Bake:
         "county", "jurisdiction", "congressional_district", "state_senate", "state_house",
         "school_district"))
     local_fields: tuple[str, ...] = ()   # County.local_layers fields this bake carries
+    # Hex ladder for the tiles (parquet_to_pmtiles.py): "county" = screen-sized hexes (default;
+    # keeps z9-z12 tiles light across whole counties), "city" = the finer city ladder. With
+    # "city", hex_fine_cap raises H3_FINE_CAP_PARCELS so a bake over 1M parcels keeps r11.
+    hex_ladder: str = "county"
+    hex_fine_cap: int | None = None
 
 
 # ── Texas sources (lazy: the CAD modules pull in geopandas + network helpers) ────────────────
@@ -224,8 +229,11 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("dfw", "tx", ("48113", "48439", "48085", "48121"), "Dallas–Fort Worth"),
     # Harris alone for now; Fort Bend / Montgomery / Galveston etc. join when requested.
     # Not "houston": that stem is the legacy city's blob (houston-tx-parcels.pmtiles).
+    # City ladder with r11 kept (fine cap above its 1.39M parcels) and r12 dropped (600k cap):
+    # r7 z0-6, r8 z7-8, r10 z9, r11 z10-12, the same hexes as the legacy `houston` city.
     Bake("greaterhouston", "tx", ("48201",), "Harris County",
-         local_fields=("council_district", "super_neighborhood", "civic_club")),
+         local_fields=("council_district", "super_neighborhood", "civic_club"),
+         hex_ladder="city", hex_fine_cap=2_000_000),
 ]}
 
 
