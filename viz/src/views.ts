@@ -532,7 +532,22 @@ export function initMap(map: maplibregl.Map, ids: LayerIds) {
   if (jurisdiction.isActive()) updateGhost(map, jurisdiction.selectedClause());
   addFocusOutline(map);
   addPlaces(map);
+  bindPlaceLabels(map);
   refresh();
+}
+
+/** The region panel's "Aa" toggle shows/hides the clickable place names (remembered). The
+ *  boundary lines stay clickable either way. */
+function bindPlaceLabels(map: maplibregl.Map) {
+  let on = true;
+  try { on = localStorage.getItem('cm.mapLabels') !== '0'; } catch {}
+  jurisdiction.bindMapLabels((show) => {
+    for (const tier of TIERS) {
+      const id = `view-place-label-${tier}`;
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', show ? 'visible' : 'none');
+    }
+    try { localStorage.setItem('cm.mapLabels', show ? '1' : '0'); } catch {}
+  }, on);
 }
 
 // ── Breadcrumb + switcher ────────────────────────────────────────────────────────────────────
@@ -636,7 +651,6 @@ function ensureStyle() {
     .view-crumb a.vc-item:hover { background: var(--bg-surface, #f1f5f9); }
     .view-crumb .vc-item.is-current { font-weight: 600; }
     .view-crumb .vc-item.is-current::before { content: '● '; color: var(--accent-primary, #2563eb); }
-    .jur-labels-row { display: none !important; }
     .view-place-tip { position: absolute; z-index: 5; pointer-events: none; padding: 3px 8px;
       background: rgba(255,255,255,.96); border: 1px solid #cbd5e1; border-radius: 6px;
       font-size: 12px; color: #1e3a8a; box-shadow: 0 2px 6px rgba(0,0,0,.12); white-space: nowrap; }
