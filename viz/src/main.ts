@@ -21,6 +21,7 @@ import { FIELD_LABELS, FIELD_TOOLTIPS, ALL_FIELDS, DROPDOWN_FIELDS, loadDataDict
 import { CITIES } from './cities';
 import { initPerf } from './perf';
 import * as jurisdiction from './jurisdiction';
+import * as views from './views';
 import { init3DPrint, type Print3DContext } from './print3d';
 import { sanitizeFeaturesInPlace, urlToFullAsyncBuffer } from './utils.sanitize';
 import { roundGeometryInPlace, trimPropertiesInPlace, bbox, normalizeWindingInPlace } from './utils.geo';
@@ -554,6 +555,8 @@ let smoothLandEnabled = false;
 let previousFieldBeforeSmooth: string | null = null;
 
 cityNameEl && (cityNameEl.textContent = formatCityLabel(SELECTED_CITY));
+// County-bake views: "Collin + Denton Counties ▾" switcher under the name (no-op for legacy cities).
+views.buildBreadcrumb();
 
 function normalizeRampKey(key: string | null | undefined): string {
   if (!key) return DEFAULT_RAMP_KEY;
@@ -1598,6 +1601,7 @@ function addExtrusionLayerFor(m: maplibregl.Map, withClick = false) {
     m.on('click', LAYER_ID, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -1633,6 +1637,7 @@ function addUnderLayerFor(m: maplibregl.Map, withClick = false) {
     m.on('click', UNDER_FILL_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -1877,6 +1882,7 @@ function applyExtrusion() {
     if (cityUsesPmtiles() && map.getLayer(LAYER_ID_LOW)) {
       map.setFilter(LAYER_ID_LOW, sel as any);
     }
+    views.updateGhost(map, sel);
   }
 
   // refresh which features are flagged as erroneous for current mode
@@ -3341,6 +3347,7 @@ function renderColorLegend(
   stripWrap.style.cssText = 'position:relative;';   // hosts the swatch strip + the drag value tooltip
 
   const swatches = document.createElement('div');
+  swatches.className = 'legend-strip';
   swatches.style.cssText = `position:relative; display:flex; height:${interactive ? 20 : 12}px; border-radius:3px; overflow:hidden; border:1px solid rgba(255,255,255,0.25);` + (interactive ? ' cursor:ew-resize;' : '');
   const cells: HTMLDivElement[] = [];
   for (let i = 0; i < ramp.length; i++) {
@@ -3367,6 +3374,7 @@ function renderColorLegend(
     const GAP = 0.015; // min spacing between adjacent handles
     for (let i = 0; i < need; i++) {
       const h = document.createElement('div');
+      h.className = 'legend-handle';
       h.style.cssText = `position:absolute; top:-2px; bottom:-2px; width:9px; margin-left:-4.5px; left:${fr[i] * 100}%; background:rgba(255,255,255,0.9); border:1px solid rgba(15,23,42,0.55); border-radius:2px; cursor:ew-resize; box-shadow:0 1px 3px rgba(0,0,0,0.4);`;
       h.title = 'Drag to move this colour boundary';
       const idx = i;
@@ -3842,6 +3850,21 @@ rampSelect.addEventListener('change', () => {
 });
 
 // ── Invert colors + Reset levels — the balanced two-button row under the legend ──
+// "Advanced" fold over the styling controls (height, opacity, ramp, scaling, invert / reset):
+// closed by default; remembers whether the user opened it.
+const heroAdvanced = document.getElementById('heroAdvanced') as HTMLDetailsElement | null;
+if (heroAdvanced) {
+  try { heroAdvanced.open = localStorage.getItem('cm.heroAdvanced') === '1'; } catch { /* private mode */ }
+  // The legend's draggable colour-boundary handles are an advanced control too: hidden (and the
+  // strip read-only) while the fold is closed. A class on #legend, so re-renders keep it.
+  const syncLegendLock = () =>
+    document.getElementById('legend')?.classList.toggle('legend-locked', !heroAdvanced.open);
+  syncLegendLock();
+  heroAdvanced.addEventListener('toggle', () => {
+    syncLegendLock();
+    try { localStorage.setItem('cm.heroAdvanced', heroAdvanced.open ? '1' : '0'); } catch { /* ignore */ }
+  });
+}
 const invertColorsBtn = document.getElementById('invertColorsBtn') as HTMLButtonElement | null;
 const resetScaleBtn = document.getElementById('resetScaleBtn') as HTMLButtonElement | null;
 
@@ -3984,7 +4007,7 @@ function buildRegionGroupConfigs(cityDef: any, groupsMeta?: Record<string, any>,
     if (gm && Array.isArray(gm.ids)) { ids = gm.ids; counts = gm.counts; }              // int-encoded
     else if (gm) { counts = gm as Record<string, number>; }                             // legacy flat
     else if (g.field === cityDef.jurisdictionField && jurisdictionsFallback) counts = jurisdictionsFallback;
-    return { field: g.field, label: g.label, primary: g.primary, defaultMode: g.defaultMode, overlayUrl: g.overlayUrl, counts, ids };
+    return { field: g.field, label: g.label, primary: g.primary, defaultMode: g.defaultMode, overlayUrl: g.overlayUrl, counts, ids, note: g.note, partial: g.partial };
   });
 }
 
@@ -4161,13 +4184,18 @@ async function loadPmtilesDataset() {
       return [[minLon, minLat], [maxLon, maxLat]];
     };
 
+    // 0) County-bake view: open on the focus region (a bake holds whole counties, so its own
+    //    extent is far wider than the place the view is about).
+    bounds = views.focusBounds();
     // 1) Authoritative: the PMTiles header carries the dataset's geographic extent.
-    try {
-      const header = await getSharedPmtiles(pmtilesFileUrl).getHeader();
-      bounds = boundsFromExtent([header.minLon, header.minLat, header.maxLon, header.maxLat]);
-      if (bounds) console.log('[PMTiles] Bounds from header:', bounds);
-    } catch (e) {
-      console.warn('[PMTiles] Could not read header bounds:', e);
+    if (!bounds) {
+      try {
+        const header = await getSharedPmtiles(pmtilesFileUrl).getHeader();
+        bounds = boundsFromExtent([header.minLon, header.minLat, header.maxLon, header.maxLat]);
+        if (bounds) console.log('[PMTiles] Bounds from header:', bounds);
+      } catch (e) {
+        console.warn('[PMTiles] Could not read header bounds:', e);
+      }
     }
     // 2) Fallback: bounds baked into the metadata JSON.
     if (!bounds) bounds = boundsFromExtent(metadata.bounds);
@@ -4200,6 +4228,8 @@ async function loadPmtilesDataset() {
         addPmtilesSource(m);
         if (m === mapUnder) addPmtilesUnderLayer(m, withClick);
         else addPmtilesExtrusionLayer(m, withClick);
+        // County-bake views: grey context for hidden regions, focus outline, jump-to outlines.
+        if (isMainMap) views.initMap(m, { sourceId: SOURCE_ID, hexLayerId: LAYER_ID_LOW, parcelLayerId: LAYER_ID });
 
         if (!isMainMap) {
           if (!(m === mapUnder && restoredCameras.umap)) syncMapView(map, m);
@@ -4463,6 +4493,8 @@ async function loadPmtilesDataset() {
       onOverlaysChange: refreshOverlays,
     })) {
       jurisdiction.buildPanel(map);
+      // County-bake views: restore a shared ?g=&r= place and derive the title from it.
+      views.applyUrlState();
     }
     updateLandBlurb();   // initial fill (now that the region widget is configured)
 
@@ -4542,6 +4574,7 @@ function addPmtilesExtrusionLayer(m: maplibregl.Map, withClick = false) {
     m.on('click', LAYER_ID, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -4584,6 +4617,7 @@ function addPmtilesUnderLayer(m: maplibregl.Map, withClick = false) {
     m.on('click', UNDER_FILL_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });

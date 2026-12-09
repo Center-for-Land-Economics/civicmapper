@@ -29,6 +29,9 @@ import {
   SELECTED_CITY,
   LAND_TOTALS_URL,
   METRIC_UNITS,
+  PARKING_SOURCE as PARKING_DATA_SOURCE,
+  PARKING_MODEL_AVAILABLE,
+  PARKING_METADATA_URL,
 } from './config';
 import { formatCityLabel, CITIES } from './cities';
 import { createJurisdiction, OVERLAY_PALETTE } from './jurisdiction';
@@ -389,11 +392,28 @@ function regionScopeSuffix(): string {
 function updateHeadlineStat(s: CategoryStats, cat: ParkingCategory) {
   const el = document.getElementById('headline-stat-text');
   if (!el) return;
+  if (PARKING_DATA_SOURCE === 'satellite') {
+    // The satellite layer is a deliberate undercount (precision first): say "at least", and point
+    // to the corrected citywide estimate in the methodology card.
+    el.innerHTML =
+      `Satellite imagery shows <span class="highlight">at least ${fmtAcres(s.acres)} acres</span> of land ` +
+      `worth <span class="highlight">${fmtCurrency(s.value)}</span> ` +
+      `${CATEGORY_COPY[cat].phrase}${regionScopeSuffix()}.` +
+      (satelliteEstimateAcres && cat === 'surface' && !regionScopeSuffix()
+        ? `<div style="font-size:0.8em;font-weight:400;opacity:0.85;margin-top:6px;">Estimated total, including lots the model misses: ${satelliteEstimateRange
+            ? `about ${(Math.round(satelliteEstimateRange[0] / 100) * 100).toLocaleString()}–${(Math.round(satelliteEstimateRange[1] / 100) * 100).toLocaleString()} acres`
+            : `about ${Math.round(satelliteEstimateAcres).toLocaleString()} acres`}.</div>`
+        : '');
+    return;
+  }
   el.innerHTML =
     `<span class="highlight">${fmtAcres(s.acres)} acres</span> of land ` +
     `worth <span class="highlight">${fmtCurrency(s.value)}</span> ` +
     `${CATEGORY_COPY[cat].phrase}${regionScopeSuffix()}.`;
 }
+let satelliteEstimateAcres: number | null = null;
+let satelliteEstimateRange: [number, number] | null = null;
+let satelliteConfidencePrecision: Record<string, number> | null = null;
 
 // ---------------------------------------------------------------------------
 // Filter the map layers to the selected category + visible regions
@@ -518,6 +538,214 @@ function refreshCategoryUI() {
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
+
+// ── Aerial basemap (NAIP via Planetary Computer) ──────────────────────────
+const AERIAL_SRC = 'aerial-naip';
+const AERIAL_LAYER = 'aerial-naip-layer';
+const PC_DATA = 'https://planetarycomputer.microsoft.com/api/data/v1';
+
+/** Register (or reuse) a Planetary Computer mosaic of NAIP for `year` over `box` and return its
+ *  XYZ tile template. Registrations expire, so the template is cached for 12 h per session. */
+async function naipTileTemplate(year: number, box: [number, number, number, number]): Promise<string> {
+  const key = `pc-naip-${year}-${box.map(v => v.toFixed(2)).join(',')}`;
+  try {
+    const hit = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (hit && hit.t > Date.now() - 12 * 3600e3) return hit.url as string;
+  } catch { /* storage unavailable */ }
+  const [w, s, e, n] = box;
+  const body = {
+    collections: ['naip'],
+    'filter-lang': 'cql2-json',
+    filter: { op: 'and', args: [
+      { op: '=', args: [{ property: 'collection' }, 'naip'] },
+      { op: 'anyinteracts', args: [{ property: 'datetime' }, { interval: [`${year}-01-01T00:00:00Z`, `${year}-12-31T23:59:59Z`] }] },
+      { op: 's_intersects', args: [{ property: 'geometry' }, { type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] }] },
+    ] },
+    sortby: [{ field: 'datetime', direction: 'desc' }],
+  };
+  const r = await fetch(`${PC_DATA}/mosaic/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`NAIP mosaic registration failed (${r.status})`);
+  const id = (await r.json()).id as string;
+  const url = `${PC_DATA}/mosaic/${id}/tiles/WebMercatorQuad/{z}/{x}/{y}@2x?collection=naip&assets=image&asset_bidx=image%7C1%2C2%2C3&nodata=0&format=jpeg`;
+  try { sessionStorage.setItem(key, JSON.stringify({ t: Date.now(), url })); } catch { /* ignore */ }
+  return url;
+}
+
+function setParkingStyleForBasemap(map: maplibregl.Map, aerial: boolean) {
+  if (!map.getLayer(FILL_LAYER)) return;
+  map.setPaintProperty(FILL_LAYER, 'fill-opacity',
+    ['case', ['boolean', ['feature-state', 'hover'], false], aerial ? 0.75 : 0.9, aerial ? 0.42 : 0.72]);
+  map.setPaintProperty(OUTLINE_LAYER, 'line-color', aerial ? '#ffffff' : '#1a1a2e');
+  map.setPaintProperty(OUTLINE_LAYER, 'line-opacity', aerial ? 0.9 : 0.55);
+}
+
+async function setBasemap(map: maplibregl.Map, mode: 'street' | 'aerial', box: [number, number, number, number]) {
+  const cfg = (CITIES[SELECTED_CITY] as any)?.aerialImagery as { year: number; label?: string } | undefined;
+  if (mode === 'aerial' && cfg) {
+    if (!map.getSource(AERIAL_SRC)) {
+      const tiles = await naipTileTemplate(cfg.year, box);
+      map.addSource(AERIAL_SRC, {
+        type: 'raster', tiles: [tiles], tileSize: 256, minzoom: 10, maxzoom: 20,
+        bounds: box,
+        attribution: `Imagery: USDA NAIP ${cfg.year} via Microsoft Planetary Computer`,
+      });
+    }
+    if (!map.getLayer(AERIAL_LAYER)) {
+      map.addLayer({ id: AERIAL_LAYER, type: 'raster', source: AERIAL_SRC, minzoom: 10 }, FILL_LAYER);
+    }
+    map.setLayoutProperty(AERIAL_LAYER, 'visibility', 'visible');
+  } else if (map.getLayer(AERIAL_LAYER)) {
+    map.setLayoutProperty(AERIAL_LAYER, 'visibility', 'none');
+  }
+  setParkingStyleForBasemap(map, mode === 'aerial' && !!cfg);
+  const url = new URL(window.location.href);
+  if (mode === 'aerial') url.searchParams.set('pbase', 'aerial'); else url.searchParams.delete('pbase');
+  window.history.replaceState(null, '', url.toString());
+}
+
+/** Web-mercator tile (z, x, y) under a point. */
+function tileAt(lng: number, lat: number, z: number): [number, number, number] {
+  const n = 2 ** z;
+  const x = Math.floor(((lng + 180) / 360) * n);
+  const r = (lat * Math.PI) / 180;
+  const y = Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n);
+  return [z, x, y];
+}
+
+/** Basemap switch: a square thumbnail beside the zoom buttons (top-aligned with them) showing a
+ *  live preview of the OTHER view at the map centre, labelled "Aerial" or "Map"; one click swaps.
+ *  Cities with aerialImagery only. */
+function addBasemapToggle(map: maplibregl.Map, box: [number, number, number, number]) {
+  const cfg = (CITIES[SELECTED_CITY] as any)?.aerialImagery as { year: number; label?: string } | undefined;
+  if (!cfg || PARKING_DATA_SOURCE !== 'satellite') return;  // only with the satellite layer
+  let mode: 'street' | 'aerial' = new URLSearchParams(window.location.search).get('pbase') === 'aerial' ? 'aerial' : 'street';
+  let aerialTiles: string | null = null;
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'maplibregl-ctrl parking-basemap-thumb';
+  // Sit to the right of the zoom group instead of under it (MapLibre stacks top-left controls).
+  Object.assign(btn.style, {
+    clear: 'none', float: 'left', width: '58px', height: '58px', padding: '0', marginLeft: '8px',
+    border: '2px solid #fff', borderRadius: '6px', boxShadow: '0 0 0 1px rgba(0,0,0,.15), 0 1px 4px rgba(0,0,0,.25)',
+    backgroundColor: '#e9e7e2', backgroundSize: 'cover', backgroundPosition: 'center', cursor: 'pointer',
+    position: 'relative', overflow: 'hidden',
+  } as CSSStyleDeclaration);
+  const label = document.createElement('span');
+  Object.assign(label.style, {
+    position: 'absolute', left: '0', right: '0', bottom: '0', padding: '1px 0',
+    background: 'rgba(0,0,0,.55)', color: '#fff', font: '600 10px/1.4 system-ui, sans-serif', textAlign: 'center',
+  } as CSSStyleDeclaration);
+  btn.appendChild(label);
+
+  const refresh = () => {
+    const other = mode === 'aerial' ? 'street' : 'aerial';
+    label.textContent = other === 'aerial' ? 'Aerial' : 'Map';
+    btn.title = other === 'aerial' ? `Show ${cfg.label || `aerial imagery (${cfg.year})`}` : 'Show street map';
+    btn.setAttribute('aria-label', btn.title);
+    const c = map.getCenter();
+    const [z, x, y] = tileAt(c.lng, c.lat, Math.max(12, Math.min(16, Math.round(map.getZoom()))));
+    if (other === 'aerial') {
+      btn.style.backgroundImage = aerialTiles
+        ? `url("${aerialTiles.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y))}")` : '';
+    } else {
+      btn.style.backgroundImage = `url("https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png")`;
+    }
+  };
+  const apply = async (m: 'street' | 'aerial') => {
+    try {
+      await setBasemap(map, m, box);
+      mode = m;
+    } catch (err) {
+      console.warn('[parking] aerial imagery unavailable', err);
+      btn.style.display = 'none';
+      return;
+    }
+    refresh();
+  };
+  btn.onclick = () => { void apply(mode === 'aerial' ? 'street' : 'aerial'); };
+  map.addControl({ onAdd: () => btn, onRemove: () => btn.remove() } as any, 'top-left');
+  map.on('moveend', refresh);
+  // Register the imagery up front so the thumbnail can preview it.
+  naipTileTemplate(cfg.year, box).then(t => { aerialTiles = t; refresh(); }).catch(() => { btn.style.display = 'none'; });
+  void apply(mode);
+}
+
+// ── Source switch (OSM-mapped vs satellite-detected) ───────────────────────
+function setupSourceSwitch() {
+  const row = document.getElementById('parking-source-row');
+  const sel = document.getElementById('parking-source-select') as HTMLSelectElement | null;
+  if (!row || !sel) return;
+  // Not shipped yet: the switch appears only when the URL opts in (?psrc=satellite or ?psrc=osm),
+  // so the default parking page looks exactly as before.
+  const optedIn = new URLSearchParams(window.location.search).has('psrc');
+  row.style.display = PARKING_MODEL_AVAILABLE && optedIn ? '' : 'none';
+  if (!PARKING_MODEL_AVAILABLE || !optedIn) return;
+  sel.value = PARKING_DATA_SOURCE;
+  if (new URLSearchParams(window.location.search).get('psrc_missing')) {
+    const opt = sel.querySelector('option[value="satellite"]') as HTMLOptionElement | null;
+    if (opt) opt.textContent = 'Satellite-detected lots (not uploaded yet)';
+  }
+  sel.onchange = () => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('psrc', sel.value);
+    window.location.href = url.toString();  // config reads ?psrc at load: reload keeps it simple
+  };
+}
+
+function escapeHtml(v: unknown): string {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+}
+
+/** Methodology card for the satellite layer: method, validation and the calibrated total, from
+ *  the layer's metadata JSON (falls back to a generic description). */
+async function showSatelliteMethodology(signal: AbortSignal) {
+  const el = document.getElementById('parking-methodology-copy');
+  if (!el) return;
+  const pct = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v * 100)}%`);
+  let d: any = null;
+  try {
+    if (PARKING_METADATA_URL) {
+      const local = LOCAL_PARKING_DATASET_PATH ? LOCAL_PARKING_DATASET_PATH.replace('.parquet', '-metadata.json') : null;
+      const r = await fetch(await resolveLocalFirst(local, PARKING_METADATA_URL), { signal });
+      if (r.ok) d = (await r.json())?.detection ?? null;
+    }
+  } catch { /* fall back to the generic text */ }
+  satelliteConfidencePrecision = d?.validation?.by_confidence ?? null;
+  const v = d?.validation?.overall;
+  const c = d?.calibration;
+  if (c?.calibrated_km2) {
+    satelliteEstimateAcres = c.calibrated_km2 * 247.105;
+    // When the survey-only and map-calibrated totals disagree by more than their combined errors,
+    // say so with a range instead of one number.
+    const so = c.survey_only_km2, sse = c.survey_only_se_km2 ?? 0, cse = c.calibrated_se_km2 ?? 0;
+    satelliteEstimateRange = (so && Math.abs(so - c.calibrated_km2) > sse + cse)
+      ? [Math.min(so, c.calibrated_km2) * 247.105, Math.max(so, c.calibrated_km2) * 247.105] : null;
+    if (loadedFeatures.length) refreshCategoryUI();  // re-render the headline with the estimate line
+  }
+  const km2 = (x: number) => (METRIC_UNITS ? `${x.toFixed(1)} km²` : `${Math.round(x * 247.105).toLocaleString()} acres`);
+  const pm = (x: number) => (METRIC_UNITS ? `${x.toFixed(1)} km²` : `${Math.round(x * 247.105).toLocaleString()} acres`);
+  const nSq = String(d?.validation?.validation_set ?? '').match(/^\d+/)?.[0];
+  const estimate = c
+    ? (satelliteEstimateRange
+      ? `${km2(Math.min(c.survey_only_km2, c.calibrated_km2))}–${km2(Math.max(c.survey_only_km2, c.calibrated_km2))}`
+      : `${km2(c.calibrated_km2)} ± ${pm(c.calibrated_se_km2)}`)
+    : null;
+  // Short by default (one sentence + the key numbers); the rest behind "How we know".
+  el.innerHTML = `
+    <span style="display:inline-block;background:#fde68a;color:#7c2d12;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700;margin-bottom:6px;">SATELLITE-DETECTED · BETA</span><br>
+    Found by a machine-learning model in 2022 aerial imagery${v ? `: <strong>${pct(v.precision)}</strong> of the mapped area is parking, and it finds about <strong>${pct(v.recall)}</strong> of all parking` : ''}.
+    <details style="margin-top:6px;">
+      <summary style="cursor:pointer;font-weight:600;">How we know</summary>
+      <ul style="margin:6px 0 0 16px;padding:0;">
+        <li>Imagery: USDA NAIP 2022, 0.6&nbsp;m. Lots are model output, not mapped by hand.</li>
+        ${v ? `<li>Checked against ${nSq ? `${nSq} ` : ''}hand-labelled random squares the model never trained on.</li>` : ''}
+        ${estimate ? `<li>Citywide estimate, including missed lots: <strong>${estimate}</strong>${satelliteEstimateRange ? ' (two methods disagree; both shown)' : ''}. Lots shown: ${km2(c.mapped_km2)}.</li>` : ''}
+        <li>Click a lot for its evidence. Gravel vs paved is not distinguished; lots with no parcel are flagged exempt.</li>
+      </ul>
+    </details>`;
+}
+
 async function runParkingWorkspace() {
   bindControlsOnce();
 
@@ -572,6 +800,8 @@ async function runParkingWorkspace() {
     // ── Show content, start loading ────────────────────────────────────────
     parkingContent!.style.display = '';
     noDataState!.style.display = 'none';
+    setupSourceSwitch();
+    if (PARKING_DATA_SOURCE === 'satellite') void showSatelliteMethodology(controller.signal);
     showLoading('Fetching parking lot data…');
 
     try {
@@ -734,6 +964,7 @@ async function runParkingWorkspace() {
 
     // ── Fit map to data (unless a shared link already set the camera) ──
     const bounds = bbox(geojson);
+    addBasemapToggle(map, bounds as [number, number, number, number]);
     if (bounds && !restoredParkingCamera) {
       map.fitBounds(
         [[bounds[0], bounds[1]], [bounds[2], bounds[3]]],
@@ -769,9 +1000,10 @@ async function runParkingWorkspace() {
       // Popup area: acres (imperial) or hectares (metric); primary figure in sqft or m².
       const areaBig   = METRIC_UNITS ? (areaSqftRaw / 43560 * 0.404686).toFixed(2) : (areaSqftRaw / 43560).toFixed(2);
       const areaBigUnit = METRIC_UNITS ? 'ha' : 'ac';
-      const cat       = p.parcel_category ?? '–';
+      const rawCat    = p.parcel_category;
+      const cat       = (rawCat && rawCat !== 'nan' && rawCat !== 'null') ? rawCat : (p.land_use || '–');
       const ppsf      = Number(p.land_value_per_sqft ?? 0);
-      const sqft      = (METRIC_UNITS ? Math.round(areaSqftRaw / SQFT_PER_SQM) : areaSqftRaw).toLocaleString();
+      const sqft      = Math.round(METRIC_UNITS ? areaSqftRaw / SQFT_PER_SQM : areaSqftRaw).toLocaleString();
       const isExempt  = p.is_exempt === true || p.is_exempt === 'true';
 
       // Surface-vs-structure classification (present when the classifier has run).
@@ -798,10 +1030,35 @@ async function runParkingWorkspace() {
         ? `<div style="display:inline-block; background:#eee; color:#555; border-radius:3px; padding:1px 6px; font-size:11px; font-weight:600; margin-bottom:6px;">EXEMPT LAND</div><br>`
         : '';
 
-      // Caption: "high confidence · OpenStreetMap tag"
-      const caption = ptype
+      const isSatellite = p.detection_source === 'satellite_model';
+      // Caption: "high confidence · OpenStreetMap tag" (mapped) or the satellite badge.
+      const caption = isSatellite
+        ? `<div style="margin-bottom:6px;"><span style="display:inline-block;background:#fde68a;color:#7c2d12;border-radius:3px;padding:1px 6px;font-size:11px;font-weight:700;">SATELLITE-DETECTED</span>
+             <span style="color:#888; font-size:11px;"> ${escapeHtml(p.confidence)} confidence</span></div>`
+        : ptype
         ? `<div style="color:#888; font-size:11px; margin-bottom:6px;">${p.confidence ?? ''} confidence · ${SOURCE_LABEL[p.classification_source as string] ?? p.classification_source ?? ''}</div>`
         : '';
+      const yes = (b: unknown) => (b === true || b === 'true');
+      const num = (x: unknown) => (x === null || x === undefined || x === '' || Number.isNaN(Number(x)) ? null : Number(x));
+      const conf = num(p.model_confidence);
+      const vp = num(p.validated_precision);
+      const nb = num(p.nearest_building_m);
+      const osmShare = num(p.osm_overlap_share);
+      const evRow = (k: string, v: string) =>
+        `<tr><td style="color:#666; padding: 2px 8px 2px 0;">${k}</td><td style="text-align:right; font-weight:500;">${v}</td></tr>`;
+      const evidence = isSatellite ? `
+        <div style="margin-top:8px; padding-top:6px; border-top:1px solid #eee; font-weight:600; font-size:12px;">Evidence</div>
+        <table style="border-collapse: collapse; width: 100%; font-size:12px;">
+          ${evRow('Model confidence', conf == null ? '–' : `${Math.round(conf * 100)}% (${escapeHtml(p.confidence)})`)}
+          ${satelliteConfidencePrecision?.[p.confidence as string] != null
+            ? evRow(`Checked accuracy, ${escapeHtml(p.confidence)}-confidence lots`, `${Math.round(satelliteConfidencePrecision[p.confidence as string] * 100)}% of area is parking`)
+            : ''}
+          ${evRow('Imagery', `NAIP ${escapeHtml(p.imagery_date || '2022')}, 0.6 m`)}
+          ${evRow('Also in OpenStreetMap', yes(p.in_osm) ? `yes (${osmShare == null ? '' : Math.round(osmShare * 100) + '% overlap'})` : 'no')}
+          ${evRow(`Measured accuracy, ${escapeHtml(p.land_use === '(no parcel)' ? 'public / exempt land' : (p.land_use || 'this land use'))}`, vp == null ? 'too few checked' : `${Math.round(vp * 100)}% of area is parking`)}
+          ${evRow('Nearest building', nb == null ? '–' : (METRIC_UNITS ? `${Math.round(nb)} m` : `${Math.round(nb * 3.281)} ft`))}
+        </table>
+        <div style="color:#888; font-size:11px; margin-top:4px;">Model output, not a survey: outlines can be a few metres off, and some lots are missed.</div>` : '';
 
       // For structures/gas the surface land is developed — say so instead of "$0".
       const valueRow = (ptype === 'structure' || ptype === 'excluded')
@@ -834,6 +1091,7 @@ async function runParkingWorkspace() {
               </tr>
               ${valueRow}
             </table>
+            ${evidence}
           </div>
         `)
         .addTo(map);
@@ -897,6 +1155,15 @@ async function runParkingWorkspace() {
       loadedCityKey = null;
       destroyParkingMap();
       console.error('[parking] Failed to load parking data:', err);
+      if (PARKING_DATA_SOURCE === 'satellite') {
+        // Satellite layer not uploaded (or unreadable): fall back to the OSM layer instead of
+        // showing "no parking data", and say why.
+        const url = new URL(window.location.href);
+        url.searchParams.set('psrc', 'osm');
+        url.searchParams.set('psrc_missing', '1');
+        window.location.replace(url.toString());
+        return;
+      }
       parkingContent!.style.display = 'none';
       noDataState!.style.display = '';
     }

@@ -19,10 +19,12 @@ from pathlib import Path
 ALL_CITIES = [
     'southbend','syracuse','spokane','rochester','bellingham','morgantown',
     'denver','fortcollins','cincinnati','cleveland','columbus','charlottesville',
-    'ibx','stpaul','nyc','baltimore','albuquerque','pueblo','lakewood','portland','houston',
+    'ibx','stpaul','minneapolis','nyc','baltimore','albuquerque','pueblo','lakewood','portland','houston',
     'austin','dallas','sanantonio','bcs','detroit','chicago',
-    'tulsa','newportnews','richmond','lynchburg','harrisonburg','olympia','seattle','tacoma','vancouver','dmv','washington',
+    'tulsa','newportnews','richmond','lynchburg','harrisonburg','arlington','fortworth','brownsville','elpaso','corpuschristi','grandprairie','irving','garland','plano','frisco','mckinney','denton','amarillo','laredo','lubbock','olympia','seattle','tacoma','vancouver','dmv','washington',
     'hartfordmetro',
+    'somerset',
+    'princeton',
     'duluth',
     'provo',
     'lincoln',
@@ -31,6 +33,7 @@ ALL_CITIES = [
     'boston',
     'stlouis',
     'omaha',
+    'neworleans',
     'tallinn','copenhagen',
 ]
 DEV = "https://dev.civicmapper.org"

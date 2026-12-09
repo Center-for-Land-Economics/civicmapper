@@ -916,6 +916,16 @@
     }
     .land-sidebar-hero .control-group { gap: 3px; }
     .land-sidebar-hero .label { margin-bottom: 0; color: rgba(255, 255, 255, 0.82); }
+    .hero-advanced { margin-top: 2px; }
+    .hero-advanced > summary { cursor: pointer; list-style: none; font-size: var(--text-sm, 13px);
+      color: rgba(255, 255, 255, 0.75); padding: 2px 0; user-select: none; }
+    .hero-advanced > summary::-webkit-details-marker { display: none; }
+    .hero-advanced > summary::before { content: '▸'; display: inline-block; width: 1em; transition: transform .15s; }
+    .hero-advanced[open] > summary::before { transform: rotate(90deg); }
+    .hero-advanced > summary:hover { color: #fff; }
+    .hero-advanced > .control-row { margin-top: 14px; }
+    #legend.legend-locked .legend-handle { display: none; }
+    #legend.legend-locked .legend-strip { cursor: default !important; }
     .land-sidebar-hero #legend { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
     .land-sidebar-hero .legend-source { margin: 2px 0 0; font-size: 11px; color: rgba(255, 255, 255, 0.6); }
 
@@ -1494,44 +1504,49 @@
                         <button id="btn-quality" class="btn btn-primary" type="button" style="width:100%;">Quality: Fast</button>
                       </div>
                     </div>
-                    <!-- Height + Opacity on one line, labels above each widget. -->
-                    <div class="control-row">
-                      <div class="control-group">
-                        <label class="label" for="heightScale">Height</label>
-                        <!-- max 200 so the slider can reach 2x; default 100 = halfway = the
-                             prior full-scale height (heightFactorMain = value / 100). -->
-                        <input id="heightScale" class="range-slider" type="range" min="0" max="200" step="1" value="100" style="width:100%;" />
-                      </div>
-                      <div class="control-group">
-                        <label class="label" for="opacity">Opacity</label>
-                        <input id="opacity" class="range-slider" type="range" min="0" max="100" step="1" value="100" style="width:100%;" />
-                      </div>
-                    </div>
-                    <!-- Color ramp + Scaling on one line, labels above each widget. -->
-                    <div class="control-row">
-                      <div class="control-group">
-                        <label class="label" for="ramp">Color ramp</label>
-                        <select id="ramp" class="input select"></select>
-                      </div>
-                      <div class="control-group">
-                        <label class="label" for="colorScale">Scaling</label>
-                        <select id="colorScale" class="input select">
-                          <option value="quantiles">Quantiles</option>
-                          <option value="linear">Linear</option>
-                          <option value="log">Logarithmic</option>
-                        </select>
-                      </div>
-                    </div>
                     <!-- Legend: color strip + low→high range. In Manual scaling the strip shows
                          draggable boundary handles that place each colour transition. -->
                     <fieldset id="legend" class="legend"></fieldset>
-                    <!-- Invert + Reset as a balanced two-button row under the legend. Invert flips
-                         the ramp direction; Reset re-spaces the level handles evenly (= the current
-                         scaling method's natural spacing). -->
-                    <div class="control-row" style="gap:8px;">
-                      <button id="invertColorsBtn" class="btn btn-ghost btn-sm" type="button" style="flex:1;">Invert</button>
-                      <button id="resetScaleBtn" class="btn btn-ghost btn-sm" type="button" style="flex:1;" title="Reset colour levels to even spacing">Reset</button>
-                    </div>
+                    <!-- Styling controls (height, opacity, ramp, scaling, invert / reset) folded
+                         under one toggle; open state persists (main.ts). -->
+                    <details id="heroAdvanced" class="hero-advanced">
+                      <summary>Advanced</summary>
+                      <!-- Height + Opacity on one line, labels above each widget. -->
+                      <div class="control-row">
+                        <div class="control-group">
+                          <label class="label" for="heightScale">Height</label>
+                          <!-- max 200 so the slider can reach 2x; default 100 = halfway = the
+                               prior full-scale height (heightFactorMain = value / 100). -->
+                          <input id="heightScale" class="range-slider" type="range" min="0" max="200" step="1" value="100" style="width:100%;" />
+                        </div>
+                        <div class="control-group">
+                          <label class="label" for="opacity">Opacity</label>
+                          <input id="opacity" class="range-slider" type="range" min="0" max="100" step="1" value="100" style="width:100%;" />
+                        </div>
+                      </div>
+                      <!-- Color ramp + Scaling on one line, labels above each widget. -->
+                      <div class="control-row">
+                        <div class="control-group">
+                          <label class="label" for="ramp">Color ramp</label>
+                          <select id="ramp" class="input select"></select>
+                        </div>
+                        <div class="control-group">
+                          <label class="label" for="colorScale">Scaling</label>
+                          <select id="colorScale" class="input select">
+                            <option value="quantiles">Quantiles</option>
+                            <option value="linear">Linear</option>
+                            <option value="log">Logarithmic</option>
+                          </select>
+                        </div>
+                      </div>
+                      <!-- Invert + Reset as a balanced two-button row under the legend. Invert flips
+                           the ramp direction; Reset re-spaces the level handles evenly (= the current
+                           scaling method's natural spacing). -->
+                      <div class="control-row" style="gap:8px;">
+                        <button id="invertColorsBtn" class="btn btn-ghost btn-sm" type="button" style="flex:1;">Invert</button>
+                        <button id="resetScaleBtn" class="btn btn-ghost btn-sm" type="button" style="flex:1;" title="Reset colour levels to even spacing">Reset</button>
+                      </div>
+                    </details>
                   </div>
                   <div class="land-sidebar-actions">
                     <button id="smoothToggle" class="btn btn-ghost btn-sm" style="display: none;">Smooth land</button>
@@ -1760,6 +1775,12 @@
           <div class="parking-top-grid">
             <aside class="parking-summary">
               <div class="headline-stat">
+                <div class="parking-source-row" id="parking-source-row" style="display:none;">
+                  <select id="parking-source-select" class="parking-control-select" aria-label="Parking data source">
+                    <option value="osm">Mapped lots (OpenStreetMap)</option>
+                    <option value="satellite">Satellite-detected lots (beta)</option>
+                  </select>
+                </div>
                 <div class="headline-stat-label">
                   <select id="parking-category-select" class="parking-category-select" aria-label="Parking category">
                     <option value="surface">Surface parking</option>
@@ -1816,7 +1837,7 @@
 
               <div class="parking-methodology-card">
                 <p class="control-group-title">Methodology</p>
-                <p class="sidebar-section-copy">Surface parking lots are sourced from OpenStreetMap and joined with local assessor records to estimate land values.</p>
+                <p class="sidebar-section-copy" id="parking-methodology-copy">Surface parking lots are sourced from OpenStreetMap and joined with local assessor records to estimate land values.</p>
               </div>
 
               <div class="cle-funnel-card">

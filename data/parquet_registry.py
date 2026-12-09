@@ -75,6 +75,10 @@ CITY_PARQUETS: dict[str, CityParquet] = {
     "ibx": CityParquet(city="ibx", state="ny", legacy_filename="nyc-ibx-parcels.parquet"),
     "nyc": CityParquet(city="nyc", state="ny", legacy_filename="nyc-ny-parcels.parquet"),
     "stpaul": CityParquet(city="st-paul", state="mn", legacy_filename="st-paul-mn-parcels.parquet"),
+    # City of Minneapolis, MN (Hennepin County). City Assessor roll + city parcel fabric.
+    "minneapolis": CityParquet(
+        city="minneapolis", state="mn", legacy_filename="minneapolis-mn-parcels.parquet"
+    ),
     "baltimore": CityParquet(city="baltimore", state="md", legacy_filename="baltimore-md-parcels.parquet"),
     "albuquerque": CityParquet(
         city="albuquerque", state="nm", legacy_filename="albuquerque-nm-parcels.parquet"
@@ -85,6 +89,25 @@ CITY_PARQUETS: dict[str, CityParquet] = {
     "dallas": CityParquet(city="dallas", state="tx", legacy_filename="dallas-tx-parcels.parquet"),
     "sanantonio": CityParquet(city="sanantonio", state="tx", legacy_filename="sanantonio-tx-parcels.parquet"),
     "bcs": CityParquet(city="bcs", state="tx", legacy_filename="bcs-tx-parcels.parquet"),
+    # City of Arlington, TX (Tarrant County) — not Arlington VA/WA/MA.
+    "arlington": CityParquet(city="arlington", state="tx", legacy_filename="arlington-tx-parcels.parquet"),
+    # City of Fort Worth, TX (Tarrant + Denton + Parker County parts, whole city).
+    "fortworth": CityParquet(city="fortworth", state="tx", legacy_filename="fortworth-tx-parcels.parquet"),
+    # City of Brownsville, TX (Cameron County).
+    "brownsville": CityParquet(city="brownsville", state="tx", legacy_filename="brownsville-tx-parcels.parquet"),
+    # City of El Paso, TX (El Paso County).
+    "elpaso": CityParquet(city="elpaso", state="tx", legacy_filename="elpaso-tx-parcels.parquet"),
+    "corpuschristi": CityParquet(city="corpuschristi", state="tx", legacy_filename="corpuschristi-tx-parcels.parquet"),
+    "grandprairie": CityParquet(city="grandprairie", state="tx", legacy_filename="grandprairie-tx-parcels.parquet"),
+    "irving": CityParquet(city="irving", state="tx", legacy_filename="irving-tx-parcels.parquet"),
+    "garland": CityParquet(city="garland", state="tx", legacy_filename="garland-tx-parcels.parquet"),
+    "plano": CityParquet(city="plano", state="tx", legacy_filename="plano-tx-parcels.parquet"),
+    "frisco": CityParquet(city="frisco", state="tx", legacy_filename="frisco-tx-parcels.parquet"),
+    "mckinney": CityParquet(city="mckinney", state="tx", legacy_filename="mckinney-tx-parcels.parquet"),
+    "denton": CityParquet(city="denton", state="tx", legacy_filename="denton-tx-parcels.parquet"),
+    "amarillo": CityParquet(city="amarillo", state="tx", legacy_filename="amarillo-tx-parcels.parquet"),
+    "laredo": CityParquet(city="laredo", state="tx", legacy_filename="laredo-tx-parcels.parquet"),
+    "lubbock": CityParquet(city="lubbock", state="tx", legacy_filename="lubbock-tx-parcels.parquet"),
     "rockville": CityParquet(
         city="rockville", state="md", legacy_filename="rockville-md-parcels.parquet"
     ),
@@ -128,6 +151,17 @@ CITY_PARQUETS: dict[str, CityParquet] = {
     "duluth": CityParquet(city="duluth", state="ga", legacy_filename="duluth-ga-parcels.parquet"),
     "provo": CityParquet(city="provo", state="ut", legacy_filename="provo-ut-parcels.parquet"),
     "omaha": CityParquet(city="omaha", state="ne", legacy_filename="omaha-ne-parcels.parquet"),
+    # City of New Orleans, LA = Orleans Parish (coterminous). City GIS parcels + the City's
+    # 2026 tax-roll books; see run_neworleans.py.
+    # Somerset County, NJ (21 municipalities) from the NJOGIS Parcels + MOD-IV composite
+    # (run_somerset.py; `jurisdiction` = municipality drives the region toggle).
+    "somerset": CityParquet(city="somerset", state="nj", legacy_filename="somerset-nj-parcels.parquet"),
+    # Princeton, NJ (Mercer County, muni 1114): built in the same run_somerset.py pass, exported
+    # as its own city (it is not in Somerset County).
+    "princeton": CityParquet(city="princeton", state="nj", legacy_filename="princeton-nj-parcels.parquet"),
+    "neworleans": CityParquet(
+        city="neworleans", state="la", legacy_filename="neworleans-la-parcels.parquet"
+    ),
     "lincoln": CityParquet(city="lincoln", state="ne", legacy_filename="lincoln-ne-parcels.parquet"),
     # City of Providence, RI (RI has no county government; the city is the assessing unit).
     "providence": CityParquet(

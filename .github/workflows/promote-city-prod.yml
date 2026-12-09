@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       city:
-        description: "City key to promote (e.g. cleveland)"
+        description: "City key (e.g. cleveland), bake key (e.g. greaterhouston, dfw) or view key (e.g. v-houston, which promotes its whole bake)"
         required: true
         type: string
       overwrite:
@@ -56,21 +56,43 @@ jobs:
           CITY: ${{ inputs.city }}
         run: |
           python - <<'PY' >> "$GITHUB_ENV"
+          import json
           import os
           import sys
           from pathlib import Path
 
-          sys.path.insert(0, str(Path.cwd()))
-          from data.parquet_registry import resolve_city
+          key = os.environ["CITY"].strip().lower()
+          bakes = Path("viz/src/bakes")
+          view = Path(f"viz/src/cities/{key}.json")
+          # A view key ("v-houston") promotes its bake: views are windows onto one bake's files.
+          if view.exists() and (bake := json.loads(view.read_text()).get("bake")):
+              key = bake
+          if (bakes / f"{key}.json").exists():
+              b = json.loads((bakes / f"{key}.json").read_text())
+              parquet = b["filename"]
+              pmtiles = b.get("pmtilesFilename") or parquet.replace(".parquet", ".pmtiles")
+              parking = b.get("parkingFilename") or ""
+              print(f"PARQUET_BLOB={parquet}")
+              print(f"PMTILES_BLOB={pmtiles}")
+              print(f"PMTILES_METADATA_BLOB={parquet.replace('.parquet', '-metadata.json')}")
+              print(f"PARKING_BLOB={'parking/' + parking if parking else ''}")
+              print(f"PARKING_METADATA_BLOB={'parking/' + parking.replace('.parquet', '-metadata.json') if parking else ''}")
+              print(f"LAND_TOTALS_BLOB={parquet.replace('-parcels.parquet', '-land-totals.json')}")
+              print(f"BAKE_KEY={key}")
+          else:
+              sys.path.insert(0, str(Path.cwd()))
+              from data.parquet_registry import resolve_city
 
-          meta = resolve_city(os.environ["CITY"])
-          print(f"PARQUET_BLOB={meta.canonical_filename}")
-          print(f"PMTILES_BLOB={meta.canonical_filename.replace('.parquet', '.pmtiles')}")
-          print(f"PMTILES_METADATA_BLOB={meta.canonical_filename.replace('.parquet', '-metadata.json')}")
-          print(f"PARKING_BLOB=parking/{meta.parking_filename}")
-          print(f"PARKING_METADATA_BLOB=parking/{meta.parking_metadata_filename}")
-          print(f"LAND_TOTALS_BLOB={meta.land_totals_filename}")
+              meta = resolve_city(key)
+              print(f"PARQUET_BLOB={meta.canonical_filename}")
+              print(f"PMTILES_BLOB={meta.canonical_filename.replace('.parquet', '.pmtiles')}")
+              print(f"PMTILES_METADATA_BLOB={meta.canonical_filename.replace('.parquet', '-metadata.json')}")
+              print(f"PARKING_BLOB=parking/{meta.parking_filename}")
+              print(f"PARKING_METADATA_BLOB=parking/{meta.parking_metadata_filename}")
+              print(f"LAND_TOTALS_BLOB={meta.land_totals_filename}")
+              print("BAKE_KEY=")
           PY
+          cat "$GITHUB_ENV" | grep -E '^(PARQUET|PMTILES|PARKING|BAKE)' || true
 
       - name: Promote selected city artifacts to prod
         env:
@@ -87,6 +109,7 @@ jobs:
             local src_blob="$1"
             local dst_blob="$2"
             local required="${3:-false}"
+            [[ -z "$src_blob" ]] && return
 
             local src_exists
             src_exists=$(az storage blob exists \
@@ -138,7 +161,7 @@ jobs:
             local attempts=0
             until [[ "$status" == "success" ]]; do
               attempts=$((attempts + 1))
-              if [[ "$attempts" -gt 300 ]]; then
+              if [[ "$attempts" -gt 1800 ]]; then
                 echo "Timed out waiting for copy of ${dst_blob}" >&2
                 exit 1
               fi
@@ -173,4 +196,14 @@ jobs:
             promote_blob "$PARKING_METADATA_BLOB" "$PARKING_METADATA_BLOB" false
             # Land-totals JSON feeds the parking panel's "% of taxable land" line.
             promote_blob "$LAND_TOTALS_BLOB" "$LAND_TOTALS_BLOB" false
+          fi
+
+          if [[ -n "${BAKE_KEY:-}" ]]; then
+            {
+              echo "### Promoted bake \`${BAKE_KEY}\`"
+              echo ""
+              echo "Data is now in parquets-prod. Its views still carry \`\"stage\": \"dev\"\` in"
+              echo "\`viz/src/cities/v-*.json\`, so prod won't list them until a PR removes that line"
+              echo "for the views you want public."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi

@@ -80,7 +80,7 @@ ITSPE_FALLBACK = ("https://services.arcgis.com/neT9SoYxizqTHZPH/arcgis/rest/serv
                   "OCFO_ITSPE_view_05212026/FeatureServer/53")
 
 COL_FIELDS = ("SSL,SQUARE,SUFFIX,PROPTYPE,USECODE,LANDAREA,OWNERNAME,PREMISEADD,"
-              "NEWLAND,NEWIMPR,NEWTOTAL,MIX1TXTYPE,CLASSTYPE,LOT_TYPE,"
+              "NEWLAND,NEWIMPR,NEWTOTAL,OLDLAND,MIX1TXTYPE,CLASSTYPE,LOT_TYPE,"
               "UNDERLIES_CONDO,CONDOLOT,CONDO_REGIME_NUM")
 ITSPE_FIELDS = "SSL,SQUARE,SUFFIX,LOT,PROPTYPE,NEWLAND,NEWIMPR,NEWTOTAL,MIX1TXTYPE,OWNERNAME"
 CONDORELATE_FIELDS = "SSL,SQUARE,SUFFIX,LOT,REGIME,MAT_SSL,NAME"
@@ -124,7 +124,9 @@ def _fetch_geo_page(query_url: str, out_fields: str, off: int, count: int,
                 "orderByFields": "OBJECTID", "f": "geojson",
             }, headers=HEADERS, timeout=timeout)
             r.raise_for_status()
-            return gpd.read_file(io.BytesIO(r.content))
+            # Parse the GeoJSON ourselves: some GDAL builds reject in-memory GeoJSON ("URL rejected").
+            feats = r.json().get("features", [])
+            return gpd.GeoDataFrame.from_features(feats, crs=4326) if feats else gpd.GeoDataFrame(geometry=[], crs=4326)
         except Exception as e:  # noqa: BLE001
             log(f"      retry {attempt+1} @off {off}: {type(e).__name__}: {str(e)[:90]}")
             time.sleep(3 * (attempt + 1))
@@ -294,22 +296,32 @@ def refined_category(cat: str, land: float, impr: float) -> str | None:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--scrape", action="store_true", help="force fresh pulls (ignore raw cache)")
-    args = ap.parse_args()
-
+def build(scrape: bool = False) -> gpd.GeoDataFrame:
+    """DC's finished canonical parcels (exempt dropped, condos rolled up), EPSG:4326. Used by
+    main() for the standalone `washington` city and by county_registry for county 11001."""
     log("=== Washington, DC ===")
-    lots = cached("col_lots", lambda: fetch_geometry(COL_URL, COL_FIELDS), args.scrape, geo=True)
+    lots = cached("col_lots", lambda: fetch_geometry(COL_URL, COL_FIELDS), scrape, geo=True)
     itspe_url = resolve_itspe_url()
     log(f"  ITSPE endpoint: {itspe_url}")
     itspe = cached("itspe", lambda: fetch_table(itspe_url + "/query", ITSPE_FIELDS),
-                   args.scrape, geo=False)
+                   scrape, geo=False)
     relate = cached("condorelate", lambda: fetch_table(CONDORELATE_URL, CONDORELATE_FIELDS),
-                    args.scrape, geo=False)
+                    scrape, geo=False)
 
-    for c in ["NEWLAND", "NEWIMPR", "NEWTOTAL", "LANDAREA"]:
+    for c in ["NEWLAND", "NEWIMPR", "NEWTOTAL", "LANDAREA", "OLDLAND"]:
         lots[c] = pd.to_numeric(lots.get(c), errors="coerce")
+    # Keying errors in the roll: 750 1st St NE (0677 0146) carries NEWLAND $28,690,690,470 against
+    # OLDLAND $28,690,470 (the "690" typed twice), ~$513k/sqft and +28% on all DC land. Above a
+    # land price no DC lot reaches, fall back to last year's land when that one is sane.
+    MAX_LAND_PSF = 20_000
+    psf = lots["NEWLAND"] / lots["LANDAREA"].where(lots["LANDAREA"] > 0)
+    old_psf = lots["OLDLAND"] / lots["LANDAREA"].where(lots["LANDAREA"] > 0)
+    bad = (psf > MAX_LAND_PSF) & (old_psf > 0) & (old_psf <= MAX_LAND_PSF)
+    for _, r in lots[bad].iterrows():
+        log(f"  land keying error? {r['SSL']} {r.get('PREMISEADD', '')}: NEWLAND ${r['NEWLAND']:,.0f} "
+            f"(${r['NEWLAND'] / r['LANDAREA']:,.0f}/sqft) -> OLDLAND ${r['OLDLAND']:,.0f}")
+    lots.loc[bad, "NEWLAND"] = lots.loc[bad, "OLDLAND"]
+    lots.loc[bad, "NEWTOTAL"] = lots.loc[bad, "NEWLAND"] + lots.loc[bad, "NEWIMPR"].fillna(0)
     for c in ["NEWLAND", "NEWIMPR", "NEWTOTAL"]:
         itspe[c] = pd.to_numeric(itspe.get(c), errors="coerce")
 
@@ -487,7 +499,14 @@ def main() -> None:
     final = gpd.GeoDataFrame(final, geometry="geometry", crs=ex.crs)
     if final.crs is None or final.crs.to_epsg() != 4326:
         final = final.to_crs("EPSG:4326")
+    return final
 
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--scrape", action="store_true", help="force fresh pulls (ignore raw cache)")
+    args = ap.parse_args()
+    final = build(args.scrape)
     out = DATA_DIR / "washington-dc-parcels.parquet"
     final.to_parquet(out, index=False)
     final.to_parquet(DATA_DIR / f"washington-dc-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet",

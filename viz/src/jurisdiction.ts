@@ -59,6 +59,8 @@ export interface GroupConfig {
   ids?: string[];                      // id-ordered names: tiles store integer id i, ids[i]=name.
                                        // Present only for int-encoded tiles → filter maps name->id.
   overlayUrl?: string;                 // GeoJSON of region boundaries for the overlay layer
+  note?: string;                       // one muted line under the region list
+  partial?: string[];                  // regions only partly inside the loaded data (marked ◐)
 }
 
 interface GroupState {
@@ -72,6 +74,8 @@ interface GroupState {
   overlays: Set<string>;               // square on — boundary outline drawn
   overlayUrl?: string;
   nameToId: Map<string, number> | null; // non-null when tiles store integer ids for this field
+  note?: string;
+  partial: Set<string>;
 }
 
 interface State {
@@ -80,7 +84,7 @@ interface State {
   activeIdx: number;
 }
 
-const EMPTY_GROUP: GroupState = { field: '', label: '', primary: '', defaultMode: 'all', regions: [], counts: {}, visible: new Set(), overlays: new Set(), nameToId: null };
+const EMPTY_GROUP: GroupState = { field: '', label: '', primary: '', defaultMode: 'all', regions: [], counts: {}, visible: new Set(), overlays: new Set(), nameToId: null, partial: new Set() };
 
 /** Where buildPanel inserts its card. Defaults match the land-value tab (main.ts). */
 export interface PanelPlacement {
@@ -105,6 +109,19 @@ function ensureStyle() {
   st.id = 'jur-style';
   st.textContent = `
     .jur-box { border:1px solid var(--border, #d8dee9); border-radius:8px; padding:6px 8px; }
+    .jur-toolbar { display:flex; gap:6px; align-items:center; }
+    .jur-toolbar > .jur-group-select { flex:1 1 55%; min-width:0; }
+    .jur-toolbar > .jur-filter { flex:1 1 45%; min-width:0; font-size:var(--text-sm); }
+    .jur-toolbar > .jur-filter[hidden] { display:none; }
+    .jur-labels-switch { margin-left:auto; display:inline-flex; align-items:center; gap:6px; padding:2px 0 2px 6px;
+      border:0; background:none; cursor:pointer; font-size:12px; color:var(--text-secondary, #475569); }
+    .jur-switch { position:relative; width:28px; height:16px; border-radius:9px; background:#cbd5e1;
+      transition:background .15s; flex:none; }
+    .jur-switch::after { content:''; position:absolute; left:2px; top:2px; width:12px; height:12px;
+      border-radius:50%; background:#fff; transition:left .15s; }
+    .jur-labels-switch[aria-checked="true"] .jur-switch { background:var(--accent-primary, #5b8def); }
+    .jur-labels-switch[aria-checked="true"] .jur-switch::after { left:14px; }
+    .jur-labels-switch:focus-visible { outline:2px solid var(--accent-primary, #5b8def); outline-offset:2px; border-radius:4px; }
     .jur-head { display:flex; align-items:center; gap:1px; padding-bottom:5px; margin-bottom:4px;
                 border-bottom:1px solid var(--border, #d8dee9); }
     .jur-list { max-height:187px; overflow-y:auto; padding-right:6px; }
@@ -116,7 +133,9 @@ function ensureStyle() {
                color:var(--text-muted, #90a4ae); border-radius:5px; transition:color .12s, background .12s; }
     .jur-ico:hover { background:rgba(127,127,127,.16); }
     .jur-ico.is-on { color:var(--accent-primary, #5b8def); }
-    .jur-eye-img { width:18px; height:18px; display:block; pointer-events:none; }`;
+    .jur-eye-img { width:18px; height:18px; display:block; pointer-events:none; }
+    .jur-partial { font-size:var(--text-xs); color:var(--text-muted, #90a4ae); margin-right:4px; cursor:help; }
+    .jur-note { font-size:var(--text-xs); color:var(--text-muted, #90a4ae); margin-top:6px; line-height:1.35; }`;
   document.head.appendChild(st);
 }
 
@@ -140,7 +159,13 @@ export function createJurisdiction() {
   const S: State = { active: false, groups: [], activeIdx: 0 };
   let onChange: () => void = () => {};          // visibility changed → re-filter the map
   let onOverlaysChange: () => void = () => {};  // overlay set / labels changed → re-draw overlays
-  let labelsOn = false;                         // "Overlay labels" checkbox (global to the panel)
+  let labelsOn = false;                         // overlay region-name labels (the "Aa" toggle)
+  // When set (views), the "Aa" toggle drives these map labels instead of the overlay labels.
+  let labelsHook: ((on: boolean) => void) | null = null;
+  let panelCard: HTMLElement | null = null;     // the built panel, so setState() can re-render it
+  const listeners: Array<() => void> = [];      // subscribe(): told after every state change
+  /** Visibility or the active group changed (user or setState): re-filter, then tell listeners. */
+  const changed = () => { onChange(); for (const fn of listeners) fn(); };
 
   /** The active group (safe when inactive). */
   function ag(): GroupState { return S.groups[S.activeIdx] || EMPTY_GROUP; }
@@ -179,7 +204,18 @@ export function createJurisdiction() {
   /** The set of regions whose boundary OVERLAY is on (main draws these). */
   function getOverlayRegions(): Set<string> { return new Set(ag().overlays); }
   /** Whether overlay region-name labels should be drawn (only for regions whose overlay is on). */
-  function labelsEnabled(): boolean { return labelsOn; }
+  function labelsEnabled(): boolean { return labelsHook ? false : labelsOn; }
+  /** Hand the "Aa" toggle to another label layer (views' clickable place names); `on` is the
+   *  starting state, and `fn` runs now and on every toggle. */
+  function bindMapLabels(fn: (on: boolean) => void, on: boolean) {
+    labelsHook = fn;
+    labelsOn = on;
+    fn(on);
+    syncLabelsBtn();
+  }
+  function syncLabelsBtn() {
+    panelCard?.querySelector<HTMLButtonElement>('.jur-labels-switch')?.setAttribute('aria-checked', String(labelsOn));
+  }
   /** The parcel/hex property the active group filters on (3D-print region filter). */
   function getActiveField(): string { return ag().field; }
   /** The active group's human label (e.g. "City Council District"). */
@@ -236,7 +272,8 @@ export function createJurisdiction() {
       const nameToId = def.ids && def.ids.length
         ? new Map(def.ids.map((n, i) => [n, i] as [string, number]))
         : null;
-      built.push({ field: def.field, label: def.label, primary, defaultMode, regions, counts, visible, overlays: new Set(), overlayUrl: def.overlayUrl, nameToId });
+      built.push({ field: def.field, label: def.label, primary, defaultMode, regions, counts, visible, overlays: new Set(), overlayUrl: def.overlayUrl, nameToId,
+                   note: def.note, partial: new Set(def.partial || []) });
     }
 
     if (!built.length) { S.active = false; return false; }
@@ -273,18 +310,19 @@ export function createJurisdiction() {
     ensureStyle();
 
     const groupSelect = S.groups.length > 1 ? `
-        <div class="control-group">
-          <select id="${cardId}-group" class="input select" style="width:100%;" aria-label="Region grouping">
+          <select id="${cardId}-group" class="input select jur-group-select" aria-label="Region grouping">
             ${S.groups.map((g, i) => `<option value="${i}" ${i === S.activeIdx ? 'selected' : ''}>${escapeHtml(g.label)}</option>`).join('')}
-          </select>
-        </div>` : '';
+          </select>` : '';
 
     const card = document.createElement('div');
     card.className = 'parking-controls-card';
     card.id = cardId;
     card.innerHTML = `
       <div class="parking-controls-stack">
-        ${groupSelect}
+        <div class="jur-toolbar">
+          ${groupSelect}
+          <input type="text" placeholder="Filter…" class="jur-filter input" aria-label="Filter regions"/>
+        </div>
         <div class="control-group">
           <div class="jur-region-body jur-box"></div>
         </div>
@@ -297,13 +335,23 @@ export function createJurisdiction() {
     else if (after && after.parentElement === stack) stack.insertBefore(card, after.nextSibling);
     else stack.appendChild(card);
 
+    panelCard = card;
     renderGroupBody(card);
+
+    // Client-side filter: show/hide rows whose region name matches the query.
+    card.querySelector<HTMLInputElement>('.jur-filter')?.addEventListener('input', (e) => {
+      const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
+      card.querySelectorAll<HTMLElement>('.jur-row').forEach(row => {
+        const name = (row.dataset.region || '').toLowerCase();
+        row.style.display = !q || name.includes(q) ? '' : 'none';
+      });
+    });
 
     // Switching the group switches the whole region context (visibility + overlays).
     card.querySelector<HTMLSelectElement>(`#${cardId}-group`)?.addEventListener('change', (e) => {
       S.activeIdx = Number((e.target as HTMLSelectElement).value) || 0;
       renderGroupBody(card);
-      onChange();
+      changed();
       onOverlaysChange();
     });
   }
@@ -323,11 +371,9 @@ export function createJurisdiction() {
     const allVisible = () => g.regions.length > 0 && g.visible.size === g.regions.length;
     const allOverlaid = () => g.regions.length > 0 && g.overlays.size === g.regions.length;
 
-    // Filter box only worth it for long lists (e.g. 470 civic clubs).
-    const filterInput = g.regions.length > 14
-      ? `<input type="text" placeholder="Filter…" class="jur-filter input"
-                style="width:100%; margin-bottom:6px; font-size:var(--text-sm);"/>`
-      : '';
+    // Filter box only worth it for long lists (e.g. 470 civic clubs); a new group starts unfiltered.
+    const filter = card.querySelector<HTMLInputElement>('.jur-filter');
+    if (filter) { filter.value = ''; filter.hidden = g.regions.length <= 14; }
     const rows = g.regions.map(r => `
       <div class="jur-row" data-region="${escapeHtml(r)}">
         <button class="jur-ico jur-eye" data-region="${escapeHtml(r)}" type="button"
@@ -335,22 +381,21 @@ export function createJurisdiction() {
         <button class="jur-ico jur-sq" data-region="${escapeHtml(r)}" type="button"
                 title="Show/hide this overlay" aria-label="Show/hide this overlay: ${escapeHtml(r)}" aria-pressed="${g.overlays.has(r)}">${squareSvg(regionColor(r), g.overlays.has(r))}</button>
         <span class="jur-name">${escapeHtml(r)}</span>
+        ${g.partial.has(r) ? '<span class="jur-partial" title="Only partly inside the loaded counties: the count and totals cover the loaded part only">◐</span>' : ''}
         <span class="muted jur-count">${(g.counts[r] || 0).toLocaleString()}</span>
       </div>`).join('');
 
     body.innerHTML = `
-      ${filterInput}
       <div class="jur-head">
         <button class="jur-eye-all jur-ico jur-eye" type="button"
                 title="Show/hide all regions" aria-label="Show/hide all regions">${eyeImg(allVisible())}</button>
         <button class="jur-sq-all jur-ico ${allOverlaid() ? 'is-on' : ''}" type="button"
                 title="Show/hide all overlays" aria-label="Show/hide all overlays">${SQUARE_MONO}</button>
+        <button type="button" class="jur-labels-switch" role="switch" aria-checked="${labelsOn}"
+                title="Show/hide region names on the map">Map labels<span class="jur-switch" aria-hidden="true"></span></button>
       </div>
       <div class="jur-list">${rows}</div>
-      <label class="checkbox-item" style="display:flex;gap:6px;align-items:center;margin-top:6px;padding-top:6px;border-top:1px solid var(--border, #d8dee9);">
-        <input type="checkbox" class="jur-labels-cb checkbox" ${labelsOn ? 'checked' : ''}/>
-        <span>Overlay labels</span>
-      </label>`;
+      ${g.note || g.partial.size ? `<div class="jur-note">${g.partial.size ? '◐ = only partly inside the loaded counties. ' : ''}${escapeHtml(g.note || '')}</div>` : ''}`;
 
     const eyeAll = body.querySelector<HTMLButtonElement>('.jur-eye-all');
     const sqAll = body.querySelector<HTMLButtonElement>('.jur-sq-all');
@@ -362,7 +407,7 @@ export function createJurisdiction() {
     rowEyes().forEach(btn => btn.addEventListener('click', () => {
       const r = btn.dataset.region as string;
       if (g.visible.has(r)) g.visible.delete(r); else g.visible.add(r);
-      updateEye(btn, g.visible.has(r)); syncGlobals(); onChange();
+      updateEye(btn, g.visible.has(r)); syncGlobals(); changed();
     }));
     // Per-row square: toggle the boundary overlay for that region.
     body.querySelectorAll<HTMLButtonElement>('.jur-sq').forEach(btn => btn.addEventListener('click', () => {
@@ -370,12 +415,18 @@ export function createJurisdiction() {
       if (g.overlays.has(r)) g.overlays.delete(r); else g.overlays.add(r);
       updateSquare(btn, r, g.overlays.has(r)); syncGlobals(); onOverlaysChange();
     }));
+    // "Map labels" switch: region names on the map (views: the clickable place names).
+    body.querySelector<HTMLButtonElement>('.jur-labels-switch')?.addEventListener('click', () => {
+      labelsOn = !labelsOn;
+      syncLabelsBtn();
+      if (labelsHook) labelsHook(labelsOn); else onOverlaysChange();
+    });
     // Global eye: show all, or (when already all on) hide all.
     eyeAll?.addEventListener('click', () => {
       const turnOn = !allVisible();
       g.visible = turnOn ? new Set(g.regions) : new Set();
       rowEyes().forEach(b => updateEye(b, turnOn));
-      syncGlobals(); onChange();
+      syncGlobals(); changed();
     });
     // Global square: outline all, or (when already all on) clear all.
     sqAll?.addEventListener('click', () => {
@@ -384,25 +435,39 @@ export function createJurisdiction() {
       body.querySelectorAll<HTMLButtonElement>('.jur-sq').forEach(b => updateSquare(b, b.dataset.region as string, turnOn));
       syncGlobals(); onOverlaysChange();
     });
-    // "Overlay labels": draw region-name labels for whichever regions have their overlay on.
-    body.querySelector<HTMLInputElement>('.jur-labels-cb')?.addEventListener('change', (e) => {
-      labelsOn = (e.target as HTMLInputElement).checked;
-      onOverlaysChange();
-    });
-    // Client-side filter: show/hide rows whose region name matches the query.
-    body.querySelector<HTMLInputElement>('.jur-filter')?.addEventListener('input', (e) => {
-      const q = (e.target as HTMLInputElement).value.trim().toLowerCase();
-      body.querySelectorAll<HTMLElement>('.jur-row').forEach(row => {
-        const name = (row.dataset.region || '').toLowerCase();
-        row.style.display = !q || name.includes(q) ? '' : 'none';
-      });
-    });
   }
+
+  /** The active group's regions, in panel order (primary first, by count, "(None)" last). */
+  function getActiveRegions(): string[] { return [...ag().regions]; }
+  /** Every group's field, in panel order. */
+  function getGroupFields(): string[] { return S.groups.map(g => g.field); }
+
+  /** Set the active group and which of its regions are lit, as if the user had done it in the
+   *  panel (views.ts navigates this way). Unknown regions are ignored; `'all'` lights them all.
+   *  Returns false when `field` is not a group. Re-renders the panel when it is built. */
+  function setState(field: string, regions: string[] | 'all'): boolean {
+    const idx = S.groups.findIndex(g => g.field === field);
+    if (!S.active || idx < 0) return false;
+    S.activeIdx = idx;
+    const g = ag();
+    g.visible = regions === 'all' ? new Set(g.regions) : new Set(regions.filter(r => g.regions.includes(r)));
+    if (panelCard) {
+      const sel = panelCard.querySelector<HTMLSelectElement>(`#${panelCard.id}-group`);
+      if (sel) sel.value = String(idx);
+      renderGroupBody(panelCard);
+    }
+    changed();
+    onOverlaysChange();
+    return true;
+  }
+
+  /** Be told after every visibility / group change. */
+  function subscribe(fn: () => void) { listeners.push(fn); }
 
   return {
     configure, buildPanel, selectedClause, getSelected, getOverlayRegions, getActiveOverlayUrl,
-    getActiveField, getActiveLabel, getRegionCount, labelsEnabled, isActive, makeVisibleTest,
-    regionColor, regionColorIndex, nameForId,
+    getActiveField, getActiveLabel, getRegionCount, labelsEnabled, bindMapLabels, isActive, makeVisibleTest,
+    regionColor, regionColorIndex, nameForId, getActiveRegions, getGroupFields, setState, subscribe,
   };
 }
 
@@ -420,8 +485,13 @@ export const getActiveField = _default.getActiveField;
 export const getActiveLabel = _default.getActiveLabel;
 export const getRegionCount = _default.getRegionCount;
 export const labelsEnabled = _default.labelsEnabled;
+export const bindMapLabels = _default.bindMapLabels;
 export const isActive = _default.isActive;
 export const makeVisibleTest = _default.makeVisibleTest;
 export const regionColor = _default.regionColor;
 export const regionColorIndex = _default.regionColorIndex;
 export const nameForId = _default.nameForId;
+export const getActiveRegions = _default.getActiveRegions;
+export const getGroupFields = _default.getGroupFields;
+export const setState = _default.setState;
+export const subscribe = _default.subscribe;

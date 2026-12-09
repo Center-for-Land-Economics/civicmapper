@@ -1,0 +1,291 @@
+"""County registry: the county is CivicMapper's data primitive.
+
+Three layers, each with one job:
+
+  COUNTY  (geography)  one parquet per county or county-equivalent, keyed by 5-digit FIPS,
+                       covering exactly the Census county polygon. Every parcel is tagged with
+                       every region it falls in (region_tagging.py). Built by build_county.py.
+  SOURCE  (assessment) the assessment dataset(s) that fill a county. Usually one (the county
+                       appraisal district / assessor). When a city assesses itself, the county
+                       lists a second source with `covers` = that city's place GEOID; build_county
+                       gives each source only its own assessment area and checks for gaps/overlap.
+  BAKE    (serving)    a set of counties concatenated into ONE PMTiles archive (bake_cluster.py).
+                       Rule of thumb: each county belongs to exactly one bake, so nothing is
+                       stored twice; a bake is roughly a metro. Views pick a bake + a focus.
+
+Views (cities, counties, districts) are NOT here: they are frontend configs in
+viz/src/cities/*.json with `bake` + `focus` and cost nothing to add. See docs/county-primitive.md.
+
+Keep this module import-light (no geopandas, no source modules at import time) so tooling that
+only needs the registry (bake_cluster, compare_view_to_legacy) stays fast.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Callable
+
+STATE_FIPS = {"tx": "48", "dc": "11", "md": "24", "va": "51"}  # extend as counties in new states are added
+STATE_ABBR = {v: k for k, v in STATE_FIPS.items()}
+
+
+@dataclass(frozen=True)
+class Source:
+    """One assessment dataset feeding a county.
+
+    Two kinds:
+      * Texas-style: `rows(boundary, data_dir)` returns tx_pipeline's (raw, off_roll, coded,
+        exempt_fn) for the parcels around `boundary`; every row must carry a COUNTYNAME that is
+        unique to this source (tx_pipeline dispatches exemptions + links on it). `link(acct)`
+        builds the assessor URL.
+      * Finished: `frame(data_dir)` returns canonical parcels already valued, categorised and
+        stripped of exempt property (a city/state adapter such as run_dc.build or a run_dmv
+        adapter). build_county skips tx_pipeline for these and only clips and tags them.
+    """
+    key: str                     # COUNTYNAME the rows carry, e.g. "Collin"
+    label: str                   # human credit, e.g. "Collin CAD"
+    year: int                    # valuation year shown in the UI ("values from ...")
+    rows: Callable | None = None
+    link: Callable[[str], str] | None = None
+    frame: Callable | None = None
+    covers: str | None = None    # None = the whole county (minus other sources' `covers`);
+                                 # else a TIGER place GEOID this source alone assesses
+    # Manually downloaded inputs, fetched from the private raw-sources container when missing
+    # (raw_sources.py): {local filename the row module reads: blob name as published}, stored
+    # locally under data/jurisidictions/data/<raw_dir>/.
+    raw_dir: str = ""
+    raw_files: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class County:
+    fips: str                    # 5-digit state+county FIPS, e.g. "48085"
+    name: str                    # "Collin"
+    state: str                   # two-letter, lower-case
+    sources: tuple[Source, ...]
+    view: str                    # frontend view key for this county (viz/src/cities/<view>.json)
+    public_names: tuple[str, ...] = ()   # extra public-owner keywords (tx_common has the generic ones)
+    country: str = "us"          # ISO 3166-1 alpha-2, lower-case
+    # Local region layers beyond the Census ones (council districts, neighborhoods...):
+    # (field, group label, repo-relative GeoJSON with a `name` property). Tagged by build_county;
+    # a bake carries a field only if it lists it in Bake.local_fields.
+    local_layers: tuple[tuple[str, str, str], ...] = ()
+    # Display name when "<name> County" is wrong: "District of Columbia", "Fairfax (city)".
+    full_name: str = ""
+
+    @property
+    def region_code(self) -> str:
+        """ISO 3166-2 subdivision code, lower-case ("us-tx"). Top-level key for anything stored
+        per county outside the repo, so non-US units slot in the same way ("ee-37", "dk-84")."""
+        return f"{self.country}-{self.state}"
+
+    @property
+    def raw_prefix(self) -> str:
+        """Where this county's raw source files live in the private `civicmapper-raw-sources`
+        Azure container: <iso3166-1>/<iso3166-2>/<local unit id>-<name>/, then one folder per tax
+        year. The country level keeps the top of the container short and browsable."""
+        return f"{self.country}/{self.region_code}/{self.fips}-{self.name.lower().replace(' ', '')}/"
+
+    @property
+    def slug(self) -> str:
+        return f"{re.sub(r'[^a-z]', '', self.label.lower())}-{self.state}"
+
+    @property
+    def label(self) -> str:
+        return self.full_name or f"{self.name} County"
+
+
+@dataclass(frozen=True)
+class Bake:
+    key: str                     # PMTiles stem: <key>-<state>-parcels.pmtiles
+    state: str
+    counties: tuple[str, ...]    # FIPS codes
+    label: str
+    region_fields: tuple[str, ...] = field(default=(
+        "county", "jurisdiction", "congressional_district", "state_senate", "state_house",
+        "school_district"))
+    local_fields: tuple[str, ...] = ()   # County.local_layers fields this bake carries
+    # Hex ladder for the tiles (parquet_to_pmtiles.py): "county" = screen-sized hexes (default;
+    # keeps z9-z12 tiles light across whole counties), "city" = the finer city ladder. With
+    # "city", hex_fine_cap raises H3_FINE_CAP_PARCELS so a bake over 1M parcels keeps r11.
+    hex_ladder: str = "county"
+    hex_fine_cap: int | None = None
+
+
+# ── Texas sources (lazy: the CAD modules pull in geopandas + network helpers) ────────────────
+
+def _collin_rows(boundary, data_dir):
+    from collin_county import ccad_rows
+    # city_code only feeds a cross-check log line in city builds; a county build has none.
+    return ccad_rows(boundary, data_dir, city_code="")
+
+
+def _collin_link(acct: str) -> str:
+    from collin_county import ccad_link
+    return ccad_link(acct)
+
+
+def _denton_rows(boundary, data_dir):
+    from denton_county import denton_rows
+    return denton_rows(boundary, data_dir, city="dentoncounty", state="tx", city_entity="")
+
+
+def _denton_link(acct: str) -> str:
+    from denton_county import denton_link
+    return denton_link(acct)
+
+
+def _dallas_rows(boundary, data_dir):
+    from dcad_county import dcad_rows
+    # city_juris only feeds a cross-check log line in city builds; a county build has none.
+    return dcad_rows(boundary, data_dir, city_juris="")
+
+
+def _dallas_link(acct: str) -> str:
+    from dcad_county import dcad_link
+    return dcad_link(acct)
+
+
+def _tarrant_rows(boundary, data_dir):
+    import tad_city as tc
+    cfg = tc.TadCity(city="tarrantcounty", state="tx", load_boundary=lambda d: boundary,
+                     city_codes={}, counties=("Tarrant",))
+    return tc.tad_rows(cfg, boundary, data_dir)
+
+
+def _tarrant_link(acct: str) -> str:
+    from tad_city import tad_link
+    return tad_link(acct)
+
+
+def _harris_rows(boundary, data_dir):
+    from harris_county import hcad_rows
+    return hcad_rows(boundary, data_dir)
+
+
+def _harris_link(acct: str) -> str:
+    from harris_county import hcad_link
+    return hcad_link(acct)
+
+
+# ── DC region (finished frames: each adapter values, categorises and drops exempt itself) ──────
+
+def _dc_frame(data_dir):
+    import run_dc
+    return run_dc.build()
+
+
+def _dmv_frame(key):
+    def f(data_dir):
+        import run_dmv
+        return run_dmv.ADAPTERS[key](False)  # cached raw pulls under data/dmv/raw/
+    return f
+
+
+# Owner keywords for public land that appear county-wide (cities, ISDs, the county itself).
+# tx_common.PUBLIC_OWNER_KEYWORDS already carries the generic federal/state ones.
+_TX_PUBLIC = ("CITY OF", "TOWN OF", "INDEPENDENT SCHOOL", "ISD", "TEXAS DEPARTMENT OF TRANSPORTATION",
+              "STATE OF TEXAS", "UNITED STATES OF AMERICA", "NORTH TEXAS TOLLWAY AUTHORITY",
+              "NORTH TEXAS MUNICIPAL WATER", "DALLAS AREA RAPID TRANSIT", "HOUSING AUTHORITY")
+
+COUNTIES: dict[str, County] = {c.fips: c for c in [
+    County("48085", "Collin", "tx",
+           (Source("Collin", "Collin CAD", 2026, _collin_rows, _collin_link),),
+           view="v-collincounty",
+           public_names=_TX_PUBLIC + ("COLLIN COUNTY OF", "COUNTY OF COLLIN", "COLLIN COLLEGE",
+                                      "COLLIN COUNTY COMMUNITY COLLEGE")),
+    County("48121", "Denton", "tx",
+           (Source("Denton", "Denton CAD", 2026, _denton_rows, _denton_link,
+                   raw_dir="dentoncad",   # DENTON_DIR in denton_county.py
+                   raw_files={"denton-2026-certified.zip": "2026 CERTIFIED DATA - ALL PROPERTIES.zip",
+                              "nightly_geodatabase.gdb.zip": "nightly_geodatabase.gdb.zip"}),),
+           view="v-dentoncounty",
+           public_names=_TX_PUBLIC + ("DENTON COUNTY", "COUNTY OF DENTON", "UNIVERSITY OF NORTH TEXAS",
+                                      "TEXAS WOMAN'S UNIVERSITY", "NORTH CENTRAL TEXAS COLLEGE")),
+    County("48113", "Dallas", "tx",
+           (Source("Dallas", "Dallas CAD", 2026, _dallas_rows, _dallas_link,
+                   raw_dir="dcad",        # DCAD_DIR in dcad_county.py (dallascad.org: manual download)
+                   raw_files={"DCAD2026_CURRENT.zip": "DCAD2026_CURRENT.ZIP",  # as uploaded (blob names are case-sensitive)
+                              "PARCEL_GEOM.zip": "PARCEL_GEOM.zip"}),),
+           view="v-dallascounty",
+           public_names=_TX_PUBLIC + ("DALLAS COUNTY OF", "COUNTY OF DALLAS", "DALLAS COLLEGE",
+                                      "DALLAS CO COMMUNITY COLLEGE", "DALLAS COUNTY COMMUNITY COLLEGE",
+                                      "PARKLAND HEALTH", "PARKLAND MEMORIAL", "PARKLAND HOSPITAL",
+                                      "DALLAS COUNTY HOSPITAL", "UNIVERSITY OF TEXAS", "UNIV OF TEXAS",
+                                      "UNIVERSITY OF NORTH TEXAS", "DALLAS FORT WORTH INTERNATIONAL AIRPORT",
+                                      "DFW INTERNATIONAL AIRPORT", "TRINITY RIVER AUTHORITY",
+                                      "CARROLLTON FARMERS BRANCH", "WILMER HUTCHINS")),
+    County("48201", "Harris", "tx",
+           # HCAD bulk downloads (download.hcad.org is blocked from cloud builds: uploaded to the
+           # private raw-sources container). See harris_county.py.
+           (Source("Harris", "Harris Central Appraisal District", 2026, _harris_rows, _harris_link,
+                   raw_dir="hcad",
+                   raw_files={"Parcels.zip": "Parcels.zip", "Real_acct_owner.zip": "Real_acct_owner.zip"}),),
+           view="v-harriscounty",
+           # Houston's own groupings. The original GeoJSONs were supplied by hand for the legacy
+           # build and are not in the repo; these are the overlays derived from them
+           # (build_houston_overlays.py: ~5 m simplification, final region names), which is
+           # plenty for tagging parcels by representative point.
+           local_layers=(("council_district", "City Council District", "viz/public/houston-council_district-overlay.geojson"),
+                         ("super_neighborhood", "Super Neighborhood", "viz/public/houston-super_neighborhood-overlay.geojson"),
+                         ("civic_club", "Civic Club", "viz/public/houston-civic_club-overlay.geojson")),
+           public_names=_TX_PUBLIC + ("CITY OF HOUSTON", "HARRIS COUNTY", "HARRIS CO ", "HOUSTON ISD",
+                                      "HOUSTON IND SCH", "US GOVT", "METROPOLITAN TRANSIT",
+                                      "UNIVERSITY OF HOUSTON", "TEXAS DEPT", "PORT OF HOUSTON",
+                                      "HARRIS HEALTH", "HOUSTON COMMUNITY COLLEGE", "LONE STAR COLLEGE")),
+    County("48439", "Tarrant", "tx",
+           # Automated: the Fort Worth-hosted TAD layer + TAD's PropertyData export (tad_city.py).
+           (Source("Tarrant", "Tarrant Appraisal District", 2026, _tarrant_rows, _tarrant_link),),
+           view="v-tarrantcounty",
+           public_names=_TX_PUBLIC + ("TARRANT COUNTY OF", "COUNTY OF TARRANT", "TARRANT COUNTY COLLEGE",
+                                      "TARRANT REGIONAL WATER", "TRINITY METRO", "FORT WORTH TRANSPORTATION",
+                                      "HOUSING AUTHORITY OF FTW", "DALLAS FORT WORTH INTERNATIONAL AIRPORT",
+                                      "DFW INTERNATIONAL AIRPORT", "TRINITY RIVER AUTHORITY",
+                                      "UNIVERSITY OF TEXAS", "UNIV OF TEXAS")),
+    # ── DC region. Values are each jurisdiction's own (DC OTR, Maryland SDAT, Fairfax / Arlington /
+    # City of Fairfax assessors). Not yet in: Alexandria, Falls Church, Loudoun, Prince William
+    # (no values in their open GIS; see run_dmv.py).
+    County("11001", "District of Columbia", "dc",
+           (Source("DC", "DC Office of Tax and Revenue", 2026, frame=_dc_frame),),
+           view="v-dc", full_name="District of Columbia"),
+    County("24031", "Montgomery", "md",
+           (Source("MONT", "Maryland SDAT", 2026, frame=_dmv_frame("mont")),),
+           view="v-montgomerycounty"),
+    County("24033", "Prince George's", "md",
+           (Source("PRIN", "Maryland SDAT", 2026, frame=_dmv_frame("prin")),),
+           view="v-princegeorgescounty"),
+    County("51059", "Fairfax", "va",
+           (Source("FFX", "Fairfax County DTA", 2026, frame=_dmv_frame("ffx")),),
+           view="v-fairfaxcounty"),
+    County("51013", "Arlington", "va",
+           (Source("ARL", "Arlington County Real Estate Assessments", 2026, frame=_dmv_frame("arl")),),
+           view="v-arlingtoncounty"),
+    County("51600", "Fairfax city", "va",
+           (Source("FCITY", "City of Fairfax Real Estate Assessment", 2026, frame=_dmv_frame("fairfaxcity")),),
+           view="v-fairfaxcity", full_name="City of Fairfax"),
+]}
+
+BAKES: dict[str, Bake] = {b.key: b for b in [
+    # One bake for the metro, so no DFW city is split across bakes (Dallas spans Dallas, Collin and
+    # Denton; Fort Worth spans Tarrant and Denton). Replaced the Collin + Denton pilot `dfwnorth`.
+    # Not yet included: Ellis (Grand Prairie's south end), Rockwall/Kaufman (Dallas lake slivers),
+    # Parker/Wise/Johnson (Fort Worth edges): those regions show as partly loaded.
+    Bake("dfw", "tx", ("48113", "48439", "48085", "48121"), "Dallas–Fort Worth"),
+    # Harris alone for now; Fort Bend / Montgomery / Galveston etc. join when requested.
+    # Not "houston": that stem is the legacy city's blob (houston-tx-parcels.pmtiles).
+    # City ladder with r11 kept (fine cap above its 1.39M parcels) and r12 dropped (600k cap):
+    # r7 z0-6, r8 z7-8, r10 z9, r11 z10-12, the same hexes as the legacy `houston` city.
+    Bake("greaterhouston", "tx", ("48201",), "Harris County",
+         local_fields=("council_district", "super_neighborhood", "civic_club"),
+         hex_ladder="city", hex_fine_cap=2_000_000),
+    # DC + its inner Maryland and Virginia counties. Not "dmv": that stem is the legacy city's blob.
+    Bake("dcmetro", "dc", ("11001", "24031", "24033", "51059", "51013", "51600"), "Washington DC region"),
+]}
+
+
+def bake_for_county(fips: str) -> Bake | None:
+    """The bake a county belongs to (each county should be in exactly one)."""
+    hits = [b for b in BAKES.values() if fips in b.counties]
+    if len(hits) > 1:
+        raise ValueError(f"county {fips} is in several bakes: {[b.key for b in hits]}")
+    return hits[0] if hits else None

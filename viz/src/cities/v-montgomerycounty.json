@@ -1,0 +1,25 @@
+{
+  "notes": [
+    "View over the dcmetro county bake (DC + inner Maryland and Virginia; docs/county-primitive.md). Data fields come from src/bakes/dcmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod)."
+  ],
+  "displayName": "Montgomery County",
+  "state": "md",
+  "kind": "county",
+  "bake": "dcmetro",
+  "focus": {
+    "field": "county",
+    "value": "Montgomery County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "transitOverlay": {
+    "lines": "dmv-metro-lines.geojson",
+    "stations": "dmv-metro-stations.geojson",
+    "label": "Metro"
+  },
+  "coords": [
+    -77.2388,
+    39.1439
+  ]
+}

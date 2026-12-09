@@ -1,8 +1,11 @@
 ---
 name: add-city
 description: >-
-  Use when adding a new city/jurisdiction to CivicMapper (the geovizwiz-sb repo) —
-  parcel ETL, PMTiles bake, surface parking, and frontend registration. This captures
+  Use when adding a new city/jurisdiction to CivicMapper (the geovizwiz-sb repo), AND when
+  revisiting an existing one (new tax year, data fix, re-running its ETL, adding an
+  overlapping county/district) — parcel ETL, county bakes, PMTiles bake, surface parking,
+  and frontend registration. Section 0 decides whether the work goes through the county
+  model (docs/county-primitive.md). This captures
   the hard-won gotchas that are NOT in docs/add-city-playbook.md (the step-by-step
   procedure). Read both. Especially relevant for US county/appraisal-district parcel
   data, Texas SPTB cities, and anything involving dollar-value joins, H3 hex tiles,
@@ -14,6 +17,54 @@ description: >-
 `docs/add-city-playbook.md` is the canonical procedure. This file is the field notes:
 the non-obvious things that cost real time. Pair them. Recent worked examples to copy:
 `data/jurisidictions/run_dallas.py`, `run_sanantonio.py`, `run_bcs.py`.
+
+## 0. County first: new places, and legacy cities when you revisit them
+
+CivicMapper's data primitive is the **county** (or county-equivalent), not the city
+(`docs/county-primitive.md`). Cities, counties and districts are cheap **views** over a
+**county bake**. Most of the ~70 existing cities are still *legacy* single-city builds. They
+keep working indefinitely, and **we migrate them one at a time, only when someone touches
+them**. Never migrate cities you were not asked to work on.
+
+**Is this work a migration trigger?**
+
+| Trigger: migrate this city now | Not a trigger: leave it legacy |
+|---|---|
+| Re-running the city's ETL for new data (new tax year or roll) | Bulk re-bakes for tooling changes (`rebake_pmtiles_cities.py`, version bumps) |
+| Fixing its parcel data or changing its sources | Frontend-only edits, dictionary or label tweaks, `cities/<key>.json` config changes |
+| Adding a county, district or city that overlaps it | Non-US cities (no county analogue defined yet) |
+| It spans counties and needs any data fix | Places listed as "stay legacy" in docs/county-primitive.md's overlap register |
+
+**A new place is always county-first:** add its county or counties to
+`data/jurisidictions/county_registry.py`, not a new `run_<city>.py`.
+
+**Migrating a legacy city: the steps.** One city per PR; the legacy flip goes in a later PR.
+1. **Which counties:** the city's TIGER place polygon ∩ counties
+   (`region_tagging.region_polygons`). Note any sliver counties you'll leave out; the app shows
+   them as "partly loaded".
+2. **Which bake:**
+   - Use the metro bake the counties belong to: `county_registry.BAKES`, where
+     `bake_for_county()` enforces one bake per county.
+   - Otherwise create a metro bake. Never put a city's counties in two bakes.
+3. **Sources:** add `County(...)` entries.
+   - Reuse the city's existing row module where possible: most take any boundary, so pass the
+     county polygon. Watch for city-only assumptions, e.g. city taxable value or city codes.
+   - Manual downloads go to the private `civicmapper-raw-sources` container under
+     `<iso3166-1>/<iso3166-2>/<fips>-<name>/<year>/`, with the files named as the assessor
+     published them (`Source.raw_files`).
+4. **Build:** `python build_county.py <fips…>`, then
+   `python bake_cluster.py <bake> --mark-parking-lots --parking --tiles --version <v> --parking-version <v>`,
+   after running `parking_lot_extraction.py --overture-only --file <county parquet>` per county.
+5. **View:** `viz/src/cities/v-<key>.json` with `bake`, `focus`, `kind` and `stage: "dev"`.
+6. **Parity:** `compare_view_to_legacy.py <bake> jurisdiction=<Name> <legacy parquet>`.
+   - Targets: headline metrics within 1% and every category within 3%.
+   - A larger gap must be explained to the parcel, e.g. a left-out edge county. Investigate it,
+     don't round it away: parity caught three real regressions in the DFW bake.
+7. **Upload and PR:** upload the bake files to `parquets-dev` (new files; replacing one needs
+   a version bump), then a PR into `develop` with the parity table.
+8. **Flip (later, separate PR):** the deprecation plan in docs/county-primitive.md.
+
+Record the migration in the overlap register (docs/county-primitive.md) when a city moves.
 
 ## 1. Data sourcing
 
@@ -393,3 +444,115 @@ on every PMTiles city until 2026-10; issue #22.) The bake also aliases
 labels the canonical column. Otherwise the core label "Land *Assessed* Value" would show a
 *market* value, which is wrong in fractional-assessment states (Cook County 10/25%, GA 40%).
 Don't add data columns or re-bake for values you can compute client-side.
+
+## 10. Texas appraisal rolls & cloud-sandbox builds (learned on Arlington, 2026-11)
+
+- **Shared helpers live in `data/jurisidictions/tx_common.py`** (paginated ArcGIS pull,
+  `categorize_sptb`, stacked-footprint merge, account dedup, condo-stub merge). New Texas cities
+  import from it; `run_arlington.py` is the reference.
+- **Tarrant County (TAD):** the City of Fort Worth's `Parcels_Public_Vview` is a nightly copy of the
+  whole TAD roll (2026 values, SPTB class, LAND_ACRE). Its non-Tarrant rows are 2023 data.
+- **TAD's EXEMPTION_CODE is YES for homesteads too, and TAD almost never uses class X.** The full-
+  exemption signal is `CITY_TAXABLE_VALUE == 0` with `APPRAISED_VALUE > 0` on non-residential parcels
+  (763 of 768 city-owned). On homes it is mostly 100% disabled-veteran homesteads → keep them unless
+  the owner is institutional. Check this field in other Texas CAD layers before trusting an owner list.
+- **Stacked records on one polygon are partial values → SUM them** (`merge_stacked_footprints`):
+  condo units all mapped onto the complex (491 on one polygon), undivided-interest owners each
+  carrying a share, school/TIF boundary splits. Denominator = footprint area, not the unit's acres.
+- **Condo / townhome developments → merge onto their land (`merge_condo_stubs`).** Texas Tax
+  Code §23.18 values an association's common area at a nominal $1 ("COMMON AREA SECTION 23.18
+  NOMINAL VALUE") because its value sits in the units, so the units' land value IS the whole
+  development's land. Match the common-area parcel(s) by development NAME (legal prefix) within
+  200 m: they SURROUND the units (holes), so a containment test misses them. Without one, grow
+  the unit hull into unparcelled ground, never into another parcel or public road right-of-way
+  (Overture roads buffered by class, `road_row_polygons`). A development qualifies by unit stubs,
+  by having a common-area parcel, or as footprint-sized fee-simple townhome lots (median
+  < 1,500 sqft) with one; then EVERY unit merges (selecting by size split a building in two).
+  Condo = condo wording or a FRACTIONAL common-element share; "& PART OF COMMON AREA" on a real
+  0.2-acre lot is a planned-development lot, leave it. Drop leftover nominal common areas.
+- **Singularity policy (any city): `parcel_calculations.land_value_singularities`** flags land
+  $/sqft >= 4x the 300 m neighbourhood median AND in the city's top 10%. Fix artifacts at the
+  source (denominator, stacking, condo land), hide slivers, publish genuine appraiser values
+  (commercial frontage, small fee-simple lots), and write the classified list to
+  `<city>-<state>-singularities.csv` every run so the residue is reviewable. Relative to the
+  neighbours is the point: downtown at 10x the suburbs is normal; a needle at 5x its block is not.
+- **LAND_ACRE can hold square feet or junk fractions**: trust it only within 25% of the polygon.
+- **Tarrant cities share `tad_city.py`** (`run_arlington.py`, `run_fortworth.py` are configs).
+  The Fort Worth layer lacks the land/improvement split for ~12.7k Tarrant accounts (mostly class
+  O builder lots + downtown); TAD's own PropertyData export (tad.org data downloads, refreshed
+  weekly, pipe-delimited) fills them by account. Downloaded automatically on first run.
+- **SPTB class O is RESIDENTIAL INVENTORY (builder lots, real land), not personal property.**
+  The old categorizers lumped O with L/M/N/S and would drop whole new subdivisions (9.2k in
+  Fort Worth). Check any older Texas script (run_dallas/run_sanantonio/run_bcs) before re-running.
+- **Ag tracts can carry LAND_VAL = 0** with the market land value in AG_VAL / MARKET_VALUE: use
+  market - improvements (TAD's export confirms). Drop "POSSESSORY INTEREST" records (leaseholds on
+  public land, drawn as marker polygons).
+- **Multi-county layers: key accounts by county** (Denton and Parker both have R000112537), and a
+  county part drawn only inside a city layer can be CLIPPED: prorate value by drawn share when the
+  roll acreage exceeds the polygon (Walsh Ranches: 60.5 ac on the roll, 0.16 ac drawn).
+- **Big ArcGIS pulls: resolve the spatial filter to object IDs once, then fetch by ID chunks**
+  (`fetch_arcgis_geojson`, chunk-cached, resumable). Offset paging over a polygon query timed out
+  past ~60k rows; ID chunks pulled Fort Worth's 344k rows in one minute.
+- **Shared Texas pipeline: `tx_pipeline.process()`** runs everything after a roll is loaded
+  (exemptions, stacking, condos, area rules, export, sweep). Source modules only load + map
+  columns: `tad_city.py` (Tarrant roll), `pacs_city.py` (district GIS + PACS certified export).
+- **Prefer the district's own certified PACS export over GIS copies of the roll.** Many CADs
+  (Cameron, Travis, ...) publish `cad/exports/certified/<year>/...appraisal-export...zip` (Legacy
+  8.0.33 fixed-width; the layout workbook is inside). A GIS layer with `pyear` = next year is the
+  WORK-IN-PROGRESS roll, not certified values. Use certified records only (sup_num 0).
+- **PACS specifics:** land market = land hstd + non-hstd + ag_market + timber_market. Undivided
+  interests are one record per owner with values prorated by `ownership_pct` → SUM (repeated
+  100% records → take once). Total exemptions = the roll's EX flags (ex_exempt, EX-XV, EX-XG, ...).
+- **Placeholder values exist in certified rolls:** Cameron 2026 had market == prop_id on 50 new
+  builder lots. Check `value == id` before trusting a roll; Brownsville took those from the
+  district's GIS copy.
+- **Map local state codes through the district's own APPRAISAL_STATE_CODE table** (ships in the
+  PACS export; `pacs_city.load_state_codes`). Local codes differ: El Paso C2 = COLONIA lots
+  (statewide C2, residential - not "commercial vacant"), C10 = commercial vacant, X21-X23 = ranch
+  improvements on ag land (statewide D2, NOT exempt). Never classify on a local code's first letter.
+- **"As of Supplement" exports** carry each property's latest sup_num, not 0: keep the latest
+  supplement per property (pacs_city does).
+- **Condo legals vary by CAD.** `tx_common.development_key` handles Tarrant ("... BLOCK x LOT y &
+  .002 OF COMMON AREA"), El Paso ("... CONDO #1 SOUTH (1895 SQ FT) & 11.46 UND% IN COMMON AREA",
+  "UNT D32 BLD D PIAZZA ESCONDIDA ... PLUS 2.5 % INT IN COM AREA", "UND 1/50 INT IN COMMON AREA",
+  "... REPLAT A 30 ...", "SURV 12 TR 2-C-4"). Units are clustered spatially (150 m) per name, so a
+  repeated name never hulls distant units. Two separately drawn units are enough to merge.
+- **Fragment polygons:** when the drawn polygon is 1/1000-2/3 of the parcel's OWN roll acreage,
+  the polygon is a fragment - use the appraiser's area. But a parent tract's acreage repeated on
+  every lot of a subdivision (El Paso: 12.129 ac on 0.04-ac lots) is not the parcel's own: skip
+  acreages shared by >= 3 accounts that are mostly "fragments". Watch the sweep's neighbour medians:
+  a wrong denominator on many neighbours shows up as absurd ratios on the parcels next to them.
+- **A lot drawn both on its own polygon and on a shared one** (El Paso: lots 1/5/7/9 attached to
+  one polygon, lot 7 also drawn alone) - drop its shared row before stacking, or it double-counts.
+- **Manual-download CADs (browser challenge, e.g. epcad.org):** the user downloads the certified
+  export; Google Drive works if drive.google.com + drive.usercontent.google.com are allowlisted
+  (download by file id with `drive.usercontent.google.com/download?id=...&confirm=t`).
+- **Parking without Overpass: `parking_lot_extraction.py --overture-only`.** OSM parking comes from
+  Overture (`base/infrastructure` class=parking, OSM tags in `source_tags`), gas stations from
+  Overture places, buildings via pyarrow (`data/scripts/overture_source.py`; no DuckDB extensions).
+  Validated on Dallas: $2.51B vs $2.52B matched value against the Overpass build. A pruned
+  `OVERTURE_RELEASE` pin now falls back to the newest live release instead of failing.
+- **tippecanoe 2.49 (Ubuntu apt) collapses a layer to ONE feature per tile when features carry a
+  per-feature `tippecanoe: {minzoom, maxzoom}` member.** The Linux/macOS bake now runs one
+  tippecanoe pass per H3 band and tile-joins them. If hexes look empty, decode a tile
+  (`pmtiles tile` + mapbox_vector_tile) and count `parcels_low` features before blaming the frontend.
+- **tippecanoe < 2.55 gives features OTHER features' attribute values.** Its string pool compares
+  FNV-1a hashes as `(int)(a - b)`, so two distinct values sharing the low 32 bits of their hash
+  are stored as one (~100 per run at ~1M distinct values). Symptoms: a lone hex or parcel tower
+  (El Paso: a hex's $25,943.55 land became another hex's $414,333.41 improvement value), a flat
+  hex with 20,452 acres, a link that opens a different parcel. Ubuntu apt and WSL ship 2.49.
+  `parquet_to_pmtiles.py` now predicts the collisions before every tippecanoe run and nudges
+  one value of each pair by a few cents / 1e-6 acre (links get a trailing `#`); the bake log
+  prints `tippecanoe pool guard: ...`. After any bake, run
+  `python data/scripts/verify_pmtiles_attributes.py --city <c> --drop-remnants`, which decodes
+  the tiles and compares every parcel (by link) and r11 hex with the source. The old "round to
+  2 decimals to avoid pool overflow" note was this bug: rounding reduced it, never removed it.
+  PMTiles baked before 2026-11-14 may carry such swaps; re-bake to fix.
+- **A tower that shows only in hex form, never as a parcel:** besides the pool bug above,
+  check for parcels whose polygon has no usable area. The parcel layer can't draw them, but
+  the hex aggregate keeps their value against ~0 acres. `tx_pipeline` flags them `likely_remnant`.
+- **Vacant strips priced as whole lots** (DCAD flat-prices a 665 sqft strip, lot 9R.1, at the full
+  $55,000 lot price = $83/sqft): after the sweep, `tx_pipeline` hides parcels that are < 1,000 sqft,
+  vacant, non-condo, >= 4x their neighbourhood and < 1/4 of the median lot within 300 m (cause
+  "strip <1000 sqft with a lot-size value (hidden)"). Vacant townhome lots in a new PUD and built
+  small lots stay visible.
