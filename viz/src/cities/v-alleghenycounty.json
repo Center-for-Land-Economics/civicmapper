@@ -1,0 +1,23 @@
+{
+  "notes": [
+    "View over the greaterpittsburgh county bake (Allegheny County; docs/county-primitive.md). Data fields come from src/bakes/greaterpittsburgh.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod).",
+    "Values are the county's 2012 base-year fair market land and building figures (FAIRMARKETLAND / FAIRMARKETBUILDING), before homestead, abatement and Clean & Green reductions. The county says they are not current market values.",
+    "Condo units are merged onto their common-area lot; the county records no land value on those lots.",
+    "Every parcel is in one of the county's 130 municipalities (cities, boroughs, townships, home-rule municipalities), tagged from Census county subdivisions."
+  ],
+  "displayName": "Allegheny County",
+  "state": "pa",
+  "kind": "county",
+  "bake": "greaterpittsburgh",
+  "focus": {
+    "field": "county",
+    "value": "Allegheny County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -80.0256,
+    40.4354
+  ]
+}

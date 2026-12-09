@@ -410,7 +410,7 @@ Boston.
   to catch the outcome fast instead of waiting.
   If `overpass-api.de` is DOWN outright (curl to `/api/status` times out on both IPs — seen
   2026-09-28), point osmnx at a mirror: `OSMNX_OVERPASS_URL=https://maps.mail.ru/osm/tools/overpass/api`.
-- **PMTiles bake on Windows uses WSL**: `--wsl` (tippecanoe + pmtiles live in WSL). Verify a
+- **PMTiles bake on Windows uses WSL**: `--wsl` (tippecanoe + pmtiles live in WSL). tippecanoe **2.55.0 or newer** is preferred: `python data/scripts/install_tippecanoe.py` builds it. Ubuntu apt's 2.49.0 aliases distinct attribute strings (see the string-pool note below); the bake's pool guard makes 2.49 safe, so it is not refused. Verify a
   city's PMTiles contains all three expected layers with
   `wsl bash -c "pmtiles show --metadata <file>"` (expect `parcels` z13-14, `parcels_low` z0-12,
   and `parcels_under` z2-14). Note `wsl pmtiles show /mnt/c/...` from Git-bash mangles the path —
