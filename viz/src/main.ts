@@ -3347,6 +3347,7 @@ function renderColorLegend(
   stripWrap.style.cssText = 'position:relative;';   // hosts the swatch strip + the drag value tooltip
 
   const swatches = document.createElement('div');
+  swatches.className = 'legend-strip';
   swatches.style.cssText = `position:relative; display:flex; height:${interactive ? 20 : 12}px; border-radius:3px; overflow:hidden; border:1px solid rgba(255,255,255,0.25);` + (interactive ? ' cursor:ew-resize;' : '');
   const cells: HTMLDivElement[] = [];
   for (let i = 0; i < ramp.length; i++) {
@@ -3373,6 +3374,7 @@ function renderColorLegend(
     const GAP = 0.015; // min spacing between adjacent handles
     for (let i = 0; i < need; i++) {
       const h = document.createElement('div');
+      h.className = 'legend-handle';
       h.style.cssText = `position:absolute; top:-2px; bottom:-2px; width:9px; margin-left:-4.5px; left:${fr[i] * 100}%; background:rgba(255,255,255,0.9); border:1px solid rgba(15,23,42,0.55); border-radius:2px; cursor:ew-resize; box-shadow:0 1px 3px rgba(0,0,0,0.4);`;
       h.title = 'Drag to move this colour boundary';
       const idx = i;
@@ -3853,7 +3855,13 @@ rampSelect.addEventListener('change', () => {
 const heroAdvanced = document.getElementById('heroAdvanced') as HTMLDetailsElement | null;
 if (heroAdvanced) {
   try { heroAdvanced.open = localStorage.getItem('cm.heroAdvanced') === '1'; } catch { /* private mode */ }
+  // The legend's draggable colour-boundary handles are an advanced control too: hidden (and the
+  // strip read-only) while the fold is closed. A class on #legend, so re-renders keep it.
+  const syncLegendLock = () =>
+    document.getElementById('legend')?.classList.toggle('legend-locked', !heroAdvanced.open);
+  syncLegendLock();
   heroAdvanced.addEventListener('toggle', () => {
+    syncLegendLock();
     try { localStorage.setItem('cm.heroAdvanced', heroAdvanced.open ? '1' : '0'); } catch { /* ignore */ }
   });
 }
