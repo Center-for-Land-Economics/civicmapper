@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the laredometro county bake (Webb County; docs/county-primitive.md). Data fields come from src/bakes/laredometro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'laredo' city is untouched.",
+    "Values are Webb CAD's 2026 certified export (All Entities, exported 2026-08-06), joined on PROP_ID to TxGIO StratMap 2026 land parcels for Webb County (webb_county.py)."
+  ],
+  "displayName": "Webb County",
+  "state": "tx",
+  "kind": "county",
+  "bake": "laredometro",
+  "focus": {
+    "field": "county",
+    "value": "Webb County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -99.3,
+    27.75
+  ]
+}
