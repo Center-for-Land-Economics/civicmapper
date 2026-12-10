@@ -394,6 +394,9 @@ function updateSmoothToggleStateFromField(field: string | null) {
 function updateMapDescriptionText(config: Record<string, any> | null) {
   if (!mapDescription) return;
   let text = 'Map values reflect assessor valuations. By default this map shows land value per square foot. Use Settings to switch to full assessed value or improvements, and to adjust the color ramp and units.';
+  // Combined-value city (no land/building split in the source): never describe the map as land value.
+  if ((CITIES[SELECTED_CITY] as any)?.combinedValueOnly)
+    text = 'Map values reflect the total assessed value of each property, land and buildings together, per square meter of land. The source publishes no separate land value.';
   if (config?.smoothLandField) {
     text += ' Smoothed land values blend a distance-weighted average of the 10 nearest parcels (75%) with each parcel\'s assessed land ppsf (25%).';
   }
@@ -2323,7 +2326,9 @@ function landBlurbHtml(): string {
 
 function updateLandBlurb() {
   // Metric picker hover tooltip describes the selected field (runs on every field change + load).
-  fieldSelect.title = (currentField && FIELD_TOOLTIPS[currentField]) || '';
+  fieldSelect.title = COMBINED_VALUE_ONLY
+    ? 'The total assessed value of each parcel (land and buildings together) divided by the land area of the parcel'
+    : (currentField && FIELD_TOOLTIPS[currentField]) || '';
   const el = document.getElementById('land-value-blurb');
   if (!el) return;
   const html = landBlurbHtml();

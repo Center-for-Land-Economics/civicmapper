@@ -198,6 +198,12 @@ CITY_PARQUETS: dict[str, CityParquet] = {
         city="copenhagen", state="hovedstaden", country="dk",
         legacy_filename="copenhagen-hovedstaden-dk-parcels.parquet",
     ),
+    # Third non-US city. state = Oslo (the city is its own county), country = no (Norway).
+    # Total property value from the municipal property-tax list (see run_oslo.py).
+    "oslo": CityParquet(
+        city="oslo", state="oslo", country="no",
+        legacy_filename="oslo-oslo-no-parcels.parquet",
+    ),
 }
 
 

@@ -53,7 +53,7 @@ first-class, and every county still comes out the same shape.
 | Very large counties | Harris (~1.4M), LA, Cook, Maricopa | profile first (below). If needed, split into sub-county bakes along city lines; views don't care |
 | Region partly outside the bake | a congressional district reaching into an unbaked county | marked ◐ in the list and a notice under the name; **pinned** (see below) |
 | Boundary churn | annexations, redistricting | TIGER vintage is pinned (`TIGER2025`); bump it deliberately and re-bake |
-| Non-US | Tallinn, Copenhagen, Vancouver | stay legacy for now; the analogue (maakond, kommune, regional district) slots into the same model later |
+| Non-US | Tallinn, Copenhagen, Oslo, Vancouver | stay legacy for now; the analogue (maakond, kommune, regional district) slots into the same model later |
 
 ## The B2 trade-off, stated plainly
 
@@ -230,7 +230,7 @@ Corpus Christi (Nueces + 2), Tulsa (Tulsa + 2), Amarillo (Potter, Randall), Grea
 (Suffolk, Middlesex, Norfolk), St. Louis (City + County).
 
 **Single county, no overlap** (lowest priority): every other US city. Non-US cities
-(Tallinn, Copenhagen) stay legacy until a county analogue is defined.
+(Tallinn, Copenhagen, Oslo) stay legacy until a county analogue is defined.
 
 ### Adopting a legacy whole-county build
 
