@@ -26,6 +26,7 @@ import pandas as pd
 
 from county_registry import COUNTIES, County, bake_for_county
 from region_tagging import STANDARD_FIELDS, county_boundary, tag_local, tag_regions, tiger
+from region_tagging import places as rt_places
 from tx_common import log
 
 HERE = Path(__file__).resolve().parent
@@ -43,7 +44,7 @@ def parquet_path(c: County) -> Path:
 def source_areas(c: County, boundary) -> dict[str, object]:
     """Assessment area per source key: city assessors get their place polygon (within the
     county); the county-wide source gets what is left."""
-    places = tiger("jurisdiction", c.fips[:2])
+    places = rt_places(c.fips[:2])   # Census places, also in COUSUB states (MI, PA)
     areas, carved = {}, []
     for s in c.sources:
         if s.covers:

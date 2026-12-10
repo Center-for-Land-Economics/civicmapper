@@ -87,8 +87,9 @@ USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA", "42": "PA", "08": "CO", 
 # Pennsylvania townships are general-purpose governments but not places, so tagging from
 # PLACE would file ~40 Allegheny townships as "Unincorporated". There is no unincorporated
 # land there: every parcel is in a city, borough, township or home-rule municipality, and
-# COUSUB has all of them. Add NJ, New England, NY, MI, WI ... here when counties there arrive.
-JURISDICTION_FROM_COUSUB = {"42"}
+# COUSUB has all of them. Michigan likewise (cities and townships). Add NJ, New England, NY,
+# WI ... here when counties there arrive.
+JURISDICTION_FROM_COUSUB = {"42", "26"}   # PA; MI (cities, townships, charter townships)
 
 
 def log(msg: str) -> None:
@@ -114,6 +115,12 @@ def tiger(field: str, state_fips: str) -> gpd.GeoDataFrame:
         return _school_layer(field, state_fips)
     folder, suffix, _ = LAYERS[field]
     return _tiger_file(field, folder, suffix, state_fips)
+
+
+def places(state_fips: str) -> gpd.GeoDataFrame:
+    """Incorporated Census places for one state, even where jurisdictions come from COUSUB.
+    Source.covers names a place GEOID (Detroit 2622000), so build_county reads this."""
+    return _tiger_file("place", "PLACE", "{st}_place", state_fips)
 
 
 def _school_layer(field: str, state_fips: str) -> gpd.GeoDataFrame:
@@ -183,10 +190,13 @@ def _names(field: str, g: gpd.GeoDataFrame, state_fips: str) -> pd.Series:
         # active government; 'F' is a subdivision coextensive with an incorporated place
         # (Pittsburgh city, every borough). "Township" is kept in the name: a county can have a
         # borough and a township of the same name (Elizabeth, Baldwin, Springdale in Allegheny).
+        # Michigan: LSAD 44 township, 49 charter township, both named "<X> Township" (Northville
+        # and Plymouth are each a city and a charter township in Wayne). MI villages are places
+        # inside a township, not subdivisions, so their parcels file under the township.
         ok = g["FUNCSTAT"].isin(["A", "F"])
-        name = g["NAME"].where(g["LSAD"].ne("44"), g["NAME"] + " Township")
+        name = g["NAME"].where(~g["LSAD"].isin(["44", "49"]), g["NAME"] + " Township")
         return name.where(ok)
-    if field == "jurisdiction":
+    if field in ("jurisdiction", "place"):
         # Incorporated places only: FUNCSTAT 'A' = active government. CDPs ('S') are statistical
         # areas with no city government, so their parcels count as unincorporated.
         # DC's one place, Washington, is FUNCSTAT 'N' (the District itself is the government).

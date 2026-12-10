@@ -555,8 +555,8 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            view="v-ramseycounty"),
     # Michigan assesses by city/township. Wayne: the City of Detroit's own build (current city
     # geometry + 2026 roll) covers the Detroit place; Wayne County Equalization's 2026 roll
-    # (BS&A export) joined to the county's 2018 parcel polygons covers the other 42 units
-    # (run_wayne.py; ~21% of those records have no 2018 polygon). Genesee's county layer
+    # (BS&A export) joined on parcel number to the county's live Parcels_AssessmentData polygons
+    # (edited 2026-10) covers the other 42 units (run_wayne.py; 96% of records matched). Genesee's county layer
     # (GC_Parcels) has SEV but no land value; run_flint county mode can use it, but 77% of
     # parcels would have no land value, so the bake uses Flint's city source only.
     # Genesee has no county view yet: the county index points at the Flint city view.
@@ -567,8 +567,7 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    frame=lambda d: __import__("run_wayne").build(county=True, write=False),
                    raw_dir="wayne",
                    raw_files={"2026-wayne-county-assessments-names-addresses-legal.zip":
-                              "2026-wayne-county-assessments-names-addresses-legal.zip",
-                              "wayne_county_all.zip": "wayne_county_all.zip"})),
+                              "2026-wayne-county-assessments-names-addresses-legal.zip"})),
            view="v-waynecounty"),
     County("26049", "Genesee", "mi",
            (Source("FLINT", "City of Flint Assessor", 2025, frame=lambda d: __import__("run_flint").build(county=False, write=False)),),

@@ -6,14 +6,14 @@
  "state": "mi",
  "filename": "detroitmetro-mi-parcels.parquet",
  "pmtilesFilename": "detroitmetro-mi-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-wayne2026",
  "parkingFilename": "detroitmetro-mi-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-wayne2026",
  "counties": [
   {
    "fips": "26163",
    "name": "Wayne County",
-   "view": "v-detroit"
+   "view": "v-waynecounty"
   }
  ],
  "sources": [
@@ -36,7 +36,7 @@
   },
   {
    "field": "jurisdiction",
-   "label": "City / Town",
+   "label": "Municipality",
    "overlayUrl": "detroitmetro-jurisdiction-overlay.geojson"
   },
   {
@@ -63,6 +63,7 @@
  "partial": {
   "county": [],
   "jurisdiction": [
+   "Flat Rock",
    "Northville",
    "Village of Grosse Pointe Shores"
   ],
@@ -123,6 +124,18 @@
     -83.4724,
     42.2139
    ],
+   "Brownstown Township": [
+    -83.306,
+    42.0279,
+    -83.1354,
+    42.1844
+   ],
+   "Canton Township": [
+    -83.5476,
+    42.2625,
+    -83.4265,
+    42.3525
+   ],
    "Dearborn": [
     -83.2871,
     42.2772,
@@ -164,6 +177,12 @@
     42.0778,
     -83.1792,
     42.1127
+   ],
+   "Grosse Ile Township": [
+    -83.1857,
+    42.0726,
+    -83.1217,
+    42.2029
    ],
    "Grosse Pointe": [
     -82.9224,
@@ -207,6 +226,12 @@
     -83.0738,
     42.4182
    ],
+   "Huron Township": [
+    -83.4232,
+    42.0936,
+    -83.3039,
+    42.1813
+   ],
    "Inkster": [
     -83.3399,
     42.2749,
@@ -237,11 +262,29 @@
     -83.4722,
     42.4376
    ],
+   "Northville Township": [
+    -83.5519,
+    42.3926,
+    -83.4318,
+    42.4389
+   ],
    "Plymouth": [
     -83.4869,
     42.3585,
     -83.4455,
     42.3845
+   ],
+   "Plymouth Township": [
+    -83.5497,
+    42.3492,
+    -83.43,
+    42.3961
+   ],
+   "Redford Township": [
+    -83.3168,
+    42.3552,
+    -83.266,
+    42.4427
    ],
    "River Rouge": [
     -83.153,
@@ -273,6 +316,12 @@
     -83.1796,
     42.228
    ],
+   "Sumpter Township": [
+    -83.5421,
+    42.0856,
+    -83.4206,
+    42.1767
+   ],
    "Taylor": [
     -83.309,
     42.1813,
@@ -284,6 +333,12 @@
     42.1119,
     -83.1648,
     42.1709
+   ],
+   "Van Buren Township": [
+    -83.5444,
+    42.1743,
+    -83.4231,
+    42.2653
    ],
    "Village of Grosse Pointe Shores": [
     -82.89,
@@ -314,12 +369,6 @@
     42.185,
     -83.1283,
     42.2349
-   ],
-   "Unincorporated Wayne County": [
-    -83.5519,
-    42.0279,
-    -83.1217,
-    42.4427
    ]
   },
   "congressional_district": {
