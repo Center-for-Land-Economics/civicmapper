@@ -538,6 +538,16 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("06037", "Los Angeles", "ca",
            (Source("LOSANGELES", "Los Angeles County Assessor", 2026, frame=lambda d: __import__("run_culvercity").build(county=True, write=False)),),
            view="v-lacounty"),
+    # Minneapolis has its own assessor and a newer roll (2026) than Hennepin's county layer (2025),
+    # so the city's own build covers the Minneapolis place and Hennepin covers the rest.
+    County("27053", "Hennepin", "mn",
+           (Source("MINNEAPOLIS", "City of Minneapolis Assessor", 2026, covers="2743000",
+                   frame=lambda d: __import__("run_minneapolis").build(county=False, write=False)),
+            Source("HENNEPIN", "Hennepin County Assessor", 2025, frame=lambda d: __import__("run_minneapolis").build(county=True, write=False))),
+           view="v-hennepincounty"),
+    County("27123", "Ramsey", "mn",
+           (Source("RAMSEY", "Ramsey County Assessor", 2026, frame=lambda d: __import__("run_stpaul").build(county=True, write=False)),),
+           view="v-ramseycounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -608,6 +618,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("spokanemetro", "wa", ("53063",), "Spokane County", hex_fine_cap=50_000),
     Bake("portlandmetro", "or", ("41051",), "Multnomah County"),
     Bake("lacounty", "ca", ("06037",), "Los Angeles County", hex_fine_cap=500_000),
+    Bake("twincities", "mn", ("27053", "27123"), "Twin Cities", hex_fine_cap=500_000),
 ]}
 
 
