@@ -274,7 +274,9 @@ is `run_oslo.build(write=False)`, the same ETL as the legacy city, so parity is 
 parcels, 2,561.1 bn kr, 112,393 acres, every category 0.0%. `district` is re-tagged from the
 bydel overlay by representative point, which moves a handful of parcels on bydel lines (one
 Marka-edge parcel falls outside every bydel and reads "(None)"). The legacy `oslo` city is
-untouched; flip it later like any other.
+untouched; flip it later like any other. Baked with `bake_cluster.py oslometro --tiles --hex-plus`,
+so the Detail control (manual hex size, `oslometro-no-hexplus.pmtiles` + `.json`) works as on
+`columbusmetro`.
 
 ### Adopting a legacy whole-county build
 
