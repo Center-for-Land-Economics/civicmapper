@@ -303,6 +303,30 @@ def _legacy_frame(city_key):
     return f
 
 
+def _ct_region_frame(fips):
+    def f(data_dir):
+        import subprocess
+        import sys
+        import geopandas as gpd
+        here = Path(__file__).resolve().parent
+        out = here / "data" / "hartfordmetro" / f"county{fips}-ct-parcels.parquet"
+        if not out.exists():
+            subprocess.run([sys.executable, str(here / "run_hartfordmetro.py"), "--county", fips], check=True)
+        return gpd.read_parquet(out)
+    return f
+
+
+def _nj_mercer_frame(data_dir):
+    import subprocess
+    import sys
+    import geopandas as gpd
+    here = Path(__file__).resolve().parent
+    out = here / "data" / "mercer" / "mercer-nj-parcels.parquet"
+    if not out.exists():
+        subprocess.run([sys.executable, str(here / "run_somerset.py"), "--county", "mercer"], check=True)
+    return gpd.read_parquet(out)
+
+
 def _sanantonio_frame(data_dir):
     import run_sanantonio
     return run_sanantonio.build(county=True, write=False)
@@ -443,11 +467,12 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            (Source("MASSGIS_NORFOLK", "MassGIS tax parcels (town assessors)", 2026,
                    frame=lambda d: __import__("run_boston").build_county("25021")),),
            view="v-norfolkcounty"),
-    # Hartford: the legacy hartfordmetro build (12 core towns of the statewide CT CAMA layer). Its
-    # exemptions come from owner names, so it is not widened to the whole planning region (that
-    # would mean requesting owner fields); the region's other towns stay empty.
+    # Hartford: every town of the Capitol Planning Region from the statewide CT CAMA layer
+    # (run_hartfordmetro.py --county 09110, the legacy metro build widened). Exemption is the
+    # legacy owner-keyword heuristic (the layer has no use codes): the Owner field is read for
+    # that test only and never written out (an agreed exception to "no owner fields").
     County("09110", "Capitol Planning Region", "ct",
-           (Source("HARTFORD", "CT CAMA and Parcel Layer (town assessors)", 2024, frame=_legacy_frame("hartfordmetro")),),
+           (Source("CAPITOL", "CT CAMA and Parcel Layer (town assessors)", 2024, frame=_ct_region_frame("09110")),),
            view="v-capitolregion", full_name="Capitol Planning Region"),
     # Providence: the city's own roll only (no county-wide Rhode Island source); the county's
     # other towns stay empty.
@@ -459,6 +484,11 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("34035", "Somerset", "nj",
            (Source("SOMERSET", "NJ MOD-IV (Somerset County Board of Taxation)", 2025, frame=_legacy_frame("somerset")),),
            view="v-somerset"),
+    # Mercer (Princeton): the same MOD-IV composite, all 12 municipalities (run_somerset.py
+    # --county mercer; 2025 Mercer equalization ratios).
+    County("34021", "Mercer", "nj",
+           (Source("MERCER", "NJ MOD-IV (Mercer County Board of Taxation)", 2025, frame=_nj_mercer_frame),),
+           view="v-mercercounty"),
     County("51680", "Lynchburg city", "va",
            (Source("LYNCH", "City of Lynchburg Assessor", 2026, frame=_legacy_frame("lynchburg")),),
            view="v-lynchburg", full_name="Lynchburg city"),
@@ -701,7 +731,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("bostonmetro", "ma", ("25025", "25017", "25021"), "Greater Boston"),
     Bake("hartfordregion", "ct", ("09110",), "Capitol Planning Region"),
     Bake("providencemetro", "ri", ("44007",), "Providence"),
-    Bake("centralnj", "nj", ("34035",), "Central New Jersey"),
+    Bake("centralnj", "nj", ("34035", "34021"), "Central New Jersey"),
     # Bexar alone for now (Comal/Guadalupe slivers of San Antonio not yet included).
     # Not "sanantonio": that stem is the legacy city's blob.
     Bake("sanantoniometro", "tx", ("48029",), "San Antonio region"),

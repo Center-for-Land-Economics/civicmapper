@@ -276,9 +276,51 @@ def tag_regions(parcels: gpd.GeoDataFrame, county_fips: str,
         hit = hit[~hit.index.duplicated(keep="first")]["name"]
         fill = f"Unincorporated {cname}" if f == "jurisdiction" else NONE
         parcels[f] = hit.reindex(parcels.index).fillna(fill).astype(str)
+        _fold_strays(parcels, f, layer, county_boundary(county_fips))
         vc = parcels[f].value_counts()
         log(f"  {f}: {len(vc)} regions; top {vc.head(4).to_dict()}")
     return parcels
+
+
+# A region is a STRAY when the county's loaded data barely touches it: a few edge parcels of a
+# city-only source whose centers sit just over a town line (Providence parcels in Cranston). Listing
+# such a region would suggest it is loaded. Both tests must hold, so a region that is simply half
+# outside the loaded data (a congressional district beyond a city-only source) is never folded.
+STRAY_COVERAGE = 0.02   # loaded parcel area / the region's land inside the county
+STRAY_SHARE = 0.01      # the region's share of the county's parcels
+EQUAL_AREA = 5070       # CONUS Albers
+
+
+def _fold_strays(parcels: gpd.GeoDataFrame, field: str, layer: gpd.GeoDataFrame, boundary) -> None:
+    """Give a stray region's parcels to the loaded (non-stray) region each overlaps most, else the
+    nearest one. In place. Trading parcels across a line between two loaded regions is left alone."""
+    named = parcels[field].isin(layer["name"])
+    if not named.any():
+        return
+    geo = parcels.geometry.to_crs(EQUAL_AREA)
+    area = geo.area
+    reg = layer[layer["name"].isin(parcels.loc[named, field].unique())][["name", "geometry"]].copy()
+    reg["geometry"] = reg.geometry.intersection(boundary)
+    reg = reg.to_crs(EQUAL_AREA).dissolve(by="name")
+    cover = area[named].groupby(parcels.loc[named, field]).sum() / reg.geometry.area
+    share = parcels.loc[named, field].value_counts() / len(parcels)
+    stray = sorted(set(cover.index[cover < STRAY_COVERAGE]) & set(share.index[share < STRAY_SHARE]))
+    keep = reg.drop(index=stray, errors="ignore")
+    if not stray or keep.empty:
+        return
+    idx = parcels.index[parcels[field].isin(stray)]
+    sub = gpd.GeoDataFrame(geometry=geo.loc[idx], crs=EQUAL_AREA)
+    ov = gpd.overlay(sub.reset_index(names="pid"), keep.reset_index(), how="intersection", keep_geom_type=True)
+    best = (ov.assign(a=ov.area).sort_values("a").drop_duplicates("pid", keep="last")
+            .set_index("pid")["name"]) if len(ov) else pd.Series(dtype=object)
+    rest = idx.difference(best.index)
+    if len(rest):
+        near = gpd.sjoin_nearest(gpd.GeoDataFrame(geometry=sub.loc[rest].representative_point(), crs=EQUAL_AREA),
+                                 keep.reset_index()[["name", "geometry"]], how="left")
+        best = pd.concat([best, near[~near.index.duplicated()]["name"]])
+    moved = parcels.loc[idx, field].value_counts().to_dict()
+    parcels.loc[best.index, field] = best.astype(str).values
+    log(f"  {field}: folded {len(idx):,} parcels of near-empty regions {moved} into loaded neighbours")
 
 
 def tag_local(parcels: gpd.GeoDataFrame, layers) -> gpd.GeoDataFrame:

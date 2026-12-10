@@ -1,7 +1,7 @@
 {
   "notes": [
     "View over the hartfordregion county bake (docs/county-primitive.md). Data fields come from src/bakes/hartfordregion.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'hartfordmetro' city there (cities.ts replacementFor).",
-    "Source: legacy hartfordmetro build (Connecticut CAMA and Parcel Layer, 12 core towns: Hartford, West Hartford, East Hartford, Newington, Wethersfield, Bloomfield, Windsor, Manchester, South Windsor, Rocky Hill, Glastonbury, Farmington); appraised land + building, each town's revaluation year. The region's other towns have no data loaded."
+    "Source: Connecticut CAMA and Parcel Layer (statewide, town assessors), every town of the Capitol Planning Region (run_hartfordmetro.py --county 09110); appraised land + building, each town's revaluation year; exemption by the legacy owner-keyword heuristic (no use codes in the layer)."
   ],
   "displayName": "Capitol Planning Region",
   "state": "ct",
