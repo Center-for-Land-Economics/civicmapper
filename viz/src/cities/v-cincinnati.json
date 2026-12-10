@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the cincinnatimetro county bake (Hamilton County; docs/county-primitive.md). Data fields come from src/bakes/cincinnatimetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'cincinnati' city is untouched.",
+    "Source: Hamilton County Auditor parcel polygons (CAGIS Parcel_Polygons, MKTLND/MKTIMP), condo units collapsed by GRPPCLID. County mode keeps CLASS as a code (the legacy build summed it across a group), so publicly owned groups (CLASS 6xx: stadiums, hospitals, schools) are dropped as the script intends; the published city file kept about 2,900 of them ($3.3B market).",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Cincinnati",
+  "state": "oh",
+  "kind": "city",
+  "bake": "cincinnatimetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Cincinnati"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -84.512,
+    39.1031
+  ]
+}

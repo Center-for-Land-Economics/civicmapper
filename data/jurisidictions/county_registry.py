@@ -115,6 +115,10 @@ class Bake:
     # "city", hex_fine_cap raises H3_FINE_CAP_PARCELS so a bake over 1M parcels keeps r11.
     hex_ladder: str = "county"
     hex_fine_cap: int | None = None
+    # Frozen: an earlier bake whose published files (blobs, src/bakes/<key>.json) must stay as
+    # they are, superseded by a bigger bake. bake_cluster.py refuses to re-bake it, and it is
+    # skipped by bake_for_county() and the county index, so its counties can join the new bake.
+    frozen: bool = False
 
 
 # ── Texas sources (lazy: the CAD modules pull in geopandas + network helpers) ────────────────
@@ -522,6 +526,18 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("39035", "Cuyahoga", "oh",
            (Source("CUYAHOGA", "Cuyahoga County Fiscal Officer", 2026, frame=lambda d: __import__("run_cleveland").build(county=True, write=False)),),
            view="v-cuyahogacounty"),
+    County("39061", "Hamilton", "oh",
+           (Source("HAMILTON", "Hamilton County Auditor (CAGIS)", 2026, frame=lambda d: __import__("run_cincinnati").build(county=True, write=False)),),
+           view="v-hamiltoncounty"),
+    County("53063", "Spokane", "wa",
+           (Source("SPOKANE", "Spokane County Assessor", 2026, frame=lambda d: __import__("run_spokane").build(county=True, write=False)),),
+           view="v-spokanecounty"),
+    County("41051", "Multnomah", "or",
+           (Source("MULTNOMAH", "Multnomah County Assessment & Taxation", 2026, frame=lambda d: __import__("run_portland").build(county=True, write=False)),),
+           view="v-multnomahcounty"),
+    County("06037", "Los Angeles", "ca",
+           (Source("LOSANGELES", "Los Angeles County Assessor", 2026, frame=lambda d: __import__("run_culvercity").build(county=True, write=False)),),
+           view="v-lacounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -545,7 +561,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # legacy stems (richmond-va-parcels...).
     Bake("richmondmetro", "va", ("51760",), "Richmond"),
     Bake("baltimoremetro", "md", ("24510",), "Baltimore"),
-    Bake("denvermetro", "co", ("08031",), "Denver"),
+    # Frozen: its blobs are on the release path. Denver's v- views use denverregion instead.
+    Bake("denvermetro", "co", ("08031",), "Denver", frozen=True),
     Bake("neworleansmetro", "la", ("22071",), "New Orleans"),
     Bake("charlottesvillemetro", "va", ("51540",), "Charlottesville"),
     Bake("harrisonburgmetro", "va", ("51660",), "Harrisonburg"),
@@ -577,8 +594,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # Its own bake so it can land later without re-uploading pugetsound.
     Bake("olympiametro", "wa", ("53067",), "Thurston County"),
     Bake("clarkcountywa", "wa", ("53011",), "Clark County"),
-    # Jefferson stays out of denvermetro for now: adding it would overwrite the live denvermetro blobs.
-    Bake("jeffcometro", "co", ("08059",), "Jefferson County", hex_fine_cap=50_000),
+    # Denver + Jefferson (Lakewood). A new stem so the frozen denvermetro blobs stay untouched.
+    Bake("denverregion", "co", ("08031", "08059"), "Denver region"),
     Bake("pueblometro", "co", ("08101",), "Pueblo County", hex_fine_cap=50_000),
     Bake("larimermetro", "co", ("08069",), "Larimer County", hex_fine_cap=50_000),
     Bake("provometro", "ut", ("49049",), "Utah County", hex_fine_cap=50_000),
@@ -587,12 +604,16 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("gwinnettmetro", "ga", ("13135",), "Gwinnett County"),
     Bake("albuquerquemetro", "nm", ("35001",), "Bernalillo County"),
     Bake("clevelandmetro", "oh", ("39035",), "Cuyahoga County"),
+    Bake("cincinnatimetro", "oh", ("39061",), "Hamilton County"),
+    Bake("spokanemetro", "wa", ("53063",), "Spokane County", hex_fine_cap=50_000),
+    Bake("portlandmetro", "or", ("41051",), "Multnomah County"),
+    Bake("lacounty", "ca", ("06037",), "Los Angeles County", hex_fine_cap=500_000),
 ]}
 
 
 def bake_for_county(fips: str) -> Bake | None:
     """The bake a county belongs to (each county should be in exactly one)."""
-    hits = [b for b in BAKES.values() if fips in b.counties]
+    hits = [b for b in BAKES.values() if fips in b.counties and not b.frozen]
     if len(hits) > 1:
         raise ValueError(f"county {fips} is in several bakes: {[b.key for b in hits]}")
     return hits[0] if hits else None
