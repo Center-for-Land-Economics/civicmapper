@@ -15,7 +15,7 @@ import { PerRangeUrlSource } from './pmtiles-source';
 import { formatCityLabel, CITY_COORDS } from './cities';
 
 // Local imports
-import { BASEMAP_STYLES, SOURCE_ID, LAYER_ID, LAYER_ID_LOW, ERROR_LAYER_ID, HEIGHT_CAP_METERS, HEIGHT_PCTL, COLOR_RAMPS, DEFAULT_RAMP_KEY, LEGACY_DEFAULT_RAMP_KEY, UNIT_TO_METERS, DEV_CATEGORY_FIELD, UNDERUTILIZED_DEFAULTS, ORIG_CATEGORY_FIELD, DEFAULT_DATASET_URL, LOCAL_DATASET_PATH, resolveLocalFirst, HEIGHT_CAPS, getPmtilesUrl, SELECTED_CITY, PARKING_ENABLED, REPORT_ENABLED, PARKING_BASEMAP_STYLE, UNDERUTILIZED_ENABLED, HIDE_REMNANTS, TRANSIT_OVERLAY, METRIC_UNITS } from './config';
+import { BASEMAP_STYLES, SOURCE_ID, LAYER_ID, LAYER_ID_LOW, ERROR_LAYER_ID, HEIGHT_CAP_METERS, HEIGHT_PCTL, COLOR_RAMPS, DEFAULT_RAMP_KEY, UNIT_TO_METERS, DEV_CATEGORY_FIELD, UNDERUTILIZED_DEFAULTS, ORIG_CATEGORY_FIELD, DEFAULT_DATASET_URL, LOCAL_DATASET_PATH, resolveLocalFirst, HEIGHT_CAPS, getPmtilesUrl, SELECTED_CITY, PARKING_ENABLED, REPORT_ENABLED, PARKING_BASEMAP_STYLE, UNDERUTILIZED_ENABLED, HIDE_REMNANTS, TRANSIT_OVERLAY, METRIC_UNITS } from './config';
 import { setupTransitOverlay } from './transit';
 import { enableFirefoxCtrlDrag } from './ctrl-drag-firefox';
 import { FIELD_LABELS, FIELD_TOOLTIPS, ALL_FIELDS, DROPDOWN_FIELDS, loadDataDictionary, getCityConfig, cityUsesPmtiles, isCoreField } from './utils.dictionary';
@@ -564,7 +564,6 @@ views.buildBreadcrumb();
 
 function normalizeRampKey(key: string | null | undefined): string {
   if (!key) return DEFAULT_RAMP_KEY;
-  if (key === LEGACY_DEFAULT_RAMP_KEY) return DEFAULT_RAMP_KEY;
   return COLOR_RAMPS[key] ? key : DEFAULT_RAMP_KEY;
 }
 
@@ -798,7 +797,6 @@ function saveSettings(tab: TabKey) {
     smoothThreshold: heightSmoothingThreshold,
     colorMode,
     colorModeV: COLOR_MODE_SETTINGS_VERSION,
-    rampV: RAMP_SETTINGS_VERSION,
     colorInvert,                 // "Invert colors" toggle (distinct from `invert` = invertHeights)
     manualFractions,             // Manual scaling handle positions (fractions of the colour domain)
     scaleFiltered: !!scaleFiltered?.checked
@@ -813,13 +811,7 @@ function loadSettings(tab: TabKey) {
   try {
     const obj = JSON.parse(raw);
     if (obj.field) { fieldSelect.value = obj.field; currentField = obj.field; }
-    if (obj.ramp) {
-      // v2 made 'Viridis sweep' the default. Settings saved before that stored the old default
-      // 'Viridis' for nearly everyone, so move those to the new default (an explicit pick saved
-      // after v2 is kept).
-      const oldDefault = obj.rampV !== RAMP_SETTINGS_VERSION && obj.ramp === 'Viridis';
-      rampSelect.value = oldDefault ? DEFAULT_RAMP_KEY : normalizeRampKey(obj.ramp);
-    }
+    if (obj.ramp) rampSelect.value = normalizeRampKey(obj.ramp);  // retired keys -> default
     if (obj.mult) multInput.value = obj.mult;
     if (obj.units) unitsSelect.value = obj.units;
     // Opacity intentionally NOT restored — it always defaults to 100% (full). Anything < 100
@@ -878,7 +870,6 @@ const colorScaleSelect = document.getElementById('colorScale') as HTMLSelectElem
 
 // Color ramp choices
 for (const key of Object.keys(COLOR_RAMPS)) {
-  if (key === LEGACY_DEFAULT_RAMP_KEY) continue;
   const opt = document.createElement('option'); opt.value = key; opt.textContent = key; rampSelect.appendChild(opt);
 }
 rampSelect.value = DEFAULT_RAMP_KEY;
@@ -886,10 +877,9 @@ rampSelect.value = DEFAULT_RAMP_KEY;
 // Populate ratio ramp selects
 if (ratioRampSelect) {
   for (const key of Object.keys(COLOR_RAMPS)) {
-    if (key === LEGACY_DEFAULT_RAMP_KEY) continue;
-    const opt = document.createElement('option'); opt.value = key; opt.textContent = key; ratioRampSelect.appendChild(opt);
+      const opt = document.createElement('option'); opt.value = key; opt.textContent = key; ratioRampSelect.appendChild(opt);
   }
-  ratioRampSelect.value = COLOR_RAMPS['Reds'] ? 'Reds' : 'Magma';
+  ratioRampSelect.value = DEFAULT_RAMP_KEY;
 }
 
 
@@ -918,7 +908,6 @@ const COLOR_MODES: readonly ColorMode[] = ['auto', 'equalShare', 'linear', 'quan
 let colorMode: ColorMode = 'auto';   // default
 // Bumped when the stored scaling default changes; see loadSettings' migration.
 const COLOR_MODE_SETTINGS_VERSION = 2;
-const RAMP_SETTINGS_VERSION = 2;
 
 // 0–100 % share fields: Auto shows these linear on a FIXED 0–100 domain (not fitted to the data).
 const PCT_SHARE_FIELDS = new Set(['LAND_PCT_TOTAL', 'IMPR_PCT_TOTAL']);
@@ -2221,7 +2210,6 @@ function setTab(tab: TabKey) {
     syncMapView(map, mapRatio);
     if (categoryFieldset) categoryFieldset.style.display = 'none';
     reverseColors = true;            // darkest = tallest when inverted
-    if (COLOR_RAMPS['Reds']) rampSelect.value = 'Reds';
     setParcelLayerFilter(map, null);
     computeAndApplyAutoMultiplier('auto', HEIGHT_CAPS.main, HEIGHT_PCTL);
     applyExtrusion();
@@ -2665,7 +2653,7 @@ function getUnderFilteredFeatureCollection(selectedCategories: string[], origVal
 
 function buildUnderCategoryColorExpression(field: string, filteredFc?: GeoJSON.FeatureCollection): Expression {
   const fieldExpr: Expression = ['coalesce', ['to-number', ['get', field]], 0] as any;
-  const fallbackRamp = COLOR_RAMPS.YlOrRd ?? ['#fff7bc', '#fec44f', '#fe9929', '#d95f0e'];
+  const fallbackRamp = ['#FFFFB2', '#FECC5C', '#FD8D3C', '#F03B20', '#BD0026']; // YlOrRd (category fallback, not a user ramp)
   const categories = ['Vacant', 'Parking Lot', 'Underdeveloped'].filter((category) => availableUnderCategories.includes(category));
   // A `match` needs input + ≥1 label/output pair + fallback. When the city has none of the
   // under-categories (e.g. a source with no vacant/underdeveloped signal), a bare
@@ -2849,7 +2837,7 @@ function renderRatioNow() {
     ratioField,
     'asis',
     /*invert*/ !!(ratioInvertHeights?.checked),
-    ratioRampSelect?.value || 'Reds',
+    ratioRampSelect?.value || DEFAULT_RAMP_KEY,
     /*reverse*/ true,
     (parseInt(ratioOpacityInput?.value || '0') / 100),
     (parseFloat(ratioMultInput?.value || '1') || 1) * heightFactorRatio,
