@@ -6,9 +6,9 @@
  "state": "ok",
  "filename": "tulsametro-ok-parcels.parquet",
  "pmtilesFilename": "tulsametro-ok-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-schools",
  "parkingFilename": "tulsametro-ok-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-schools",
  "counties": [
   {
    "fips": "40143",
@@ -98,6 +98,7 @@
    "Broken Arrow Public Schools",
    "Collinsville Public Schools",
    "Jenks Public Schools",
+   "Keystone Public School",
    "Liberty Public Schools",
    "Owasso Public Schools",
    "Sand Springs Public Schools",
@@ -459,6 +460,12 @@
     35.9809,
     -95.8772,
     36.0754
+   ],
+   "Keystone Public School": [
+    -96.2979,
+    36.0757,
+    -96.2165,
+    36.1623
    ],
    "Liberty Public Schools": [
     -96.0333,
