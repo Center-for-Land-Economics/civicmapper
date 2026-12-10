@@ -571,7 +571,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # Group D. New stems, not the legacy city blobs (seattle-wa-parcels...). Big rural/mountain
     # counties cap fine hexes (no r11) like laredometro: Pueblo alone tiled 2M r11 hexes and the
     # tile step was OOM-killed.
-    Bake("pugetsound", "wa", ("53033", "53053"), "Puget Sound"),
+    # ~900k parcels: under the 1M default fine cap, and r11 (2.4M hexes) OOM-killed the tile step.
+    Bake("pugetsound", "wa", ("53033", "53053"), "Puget Sound", hex_fine_cap=500_000),
     # Thurston: tconline.co.thurston.wa.us resets connections from the build host (Dec 2026).
     # Its own bake so it can land later without re-uploading pugetsound.
     Bake("olympiametro", "wa", ("53067",), "Thurston County"),
