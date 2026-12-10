@@ -239,7 +239,7 @@ export function viewsInBake(bake: string): CityKey[] {
 
 /** Full state names keyed by the two-letter code used in CityDef.state. */
 export const STATE_NAMES: Record<string, string> = {
-  ca: 'California', co: 'Colorado', ct: 'Connecticut', dc: 'District of Columbia', ga: 'Georgia', il: 'Illinois', in: 'Indiana',
+  ca: 'California', co: 'Colorado', ct: 'Connecticut', dc: 'District of Columbia', ga: 'Georgia', il: 'Illinois', in: 'Indiana', la: 'Louisiana',
   ma: 'Massachusetts', md: 'Maryland', mi: 'Michigan',
   mn: 'Minnesota', mo: 'Missouri', ne: 'Nebraska', nj: 'New Jersey', nm: 'New Mexico', ny: 'New York', oh: 'Ohio', ok: 'Oklahoma',
   or: 'Oregon', pa: 'Pennsylvania', ri: 'Rhode Island', tx: 'Texas', ut: 'Utah', va: 'Virginia', wa: 'Washington', wv: 'West Virginia',
