@@ -761,8 +761,9 @@ H3_CATEGORICAL_FIELDS = ["jurisdiction", "council_district", "super_neighborhood
 # county parquet carries. Applied ONLY to county bakes (marked by a `county_fips` column) so a
 # legacy city parquet that happens to have e.g. a `county` column re-bakes exactly as before.
 # Keep this list short: each field adds a dominant-value id to every hex.
+# school_district_secondary is opt-in per bake (Illinois); it is skipped where the column is absent.
 COUNTY_BAKE_FIELDS = ["county", "congressional_district", "state_senate", "state_house",
-                      "school_district"]
+                      "school_district", "school_district_secondary"]
 
 
 def categorical_fields(columns) -> list[str]:
