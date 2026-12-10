@@ -559,6 +559,12 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("26049", "Genesee", "mi",
            (Source("FLINT", "City of Flint Assessor", 2025, frame=lambda d: __import__("run_flint").build(county=False, write=False)),),
            view="v-flint"),
+    County("39049", "Franklin", "oh",
+           (Source("FRANKLIN", "Franklin County Auditor (via City of Columbus GIS)", 2026, frame=lambda d: __import__("run_columbus").build(county=True, write=False)),),
+           view="v-franklincounty"),
+    County("40143", "Tulsa", "ok",
+           (Source("TULSA", "Tulsa County Assessor (INCOG)", 2026, frame=lambda d: __import__("run_tulsa").build(county=True, write=False)),),
+           view="v-tulsacounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -632,6 +638,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("twincities", "mn", ("27053", "27123"), "Twin Cities", hex_fine_cap=500_000),
     Bake("detroitmetro", "mi", ("26163",), "Detroit"),
     Bake("flintmetro", "mi", ("26049",), "Flint"),
+    Bake("columbusmetro", "oh", ("39049",), "Franklin County"),
+    Bake("tulsametro", "ok", ("40143",), "Tulsa County"),
 ]}
 
 
