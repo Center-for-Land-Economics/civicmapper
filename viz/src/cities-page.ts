@@ -17,8 +17,11 @@ import { CITIES, CITY_KEYS, CITY_COORDS, STATE_NAMES, cityAvailable, type CityKe
 // Stage-'dev' views (county-bake previews) are listed on localhost + the dev deployment only, in
 // their own "Preview" group and WITHOUT a map dot: they sit on top of the legacy city they will
 // replace (two "Plano" dots would be confusing), and the group makes clear what they are.
-const PICKER_KEYS = CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly && !CITIES[k].stage);
-const PREVIEW_KEYS = CITY_KEYS.filter((k) => CITIES[k].stage === 'dev' && cityAvailable(k));
+// A stage-'dev' city that is NOT a bake view (a new legacy city such as Oslo) has nothing under
+// it, so it keeps its dot and its country/state group, on localhost + dev only.
+const PICKER_KEYS = CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly
+  && (!CITIES[k].stage || (!CITIES[k].bake && cityAvailable(k))));
+const PREVIEW_KEYS = CITY_KEYS.filter((k) => CITIES[k].stage === 'dev' && !!CITIES[k].bake && cityAvailable(k));
 
 interface PickerCity {
   key: CityKey;
