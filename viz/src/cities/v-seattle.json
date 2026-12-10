@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the pugetsound county bake (King County; docs/county-primitive.md). Data fields come from src/bakes/pugetsound.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'seattle' city is untouched.",
+    "Values are the King County Assessor parcel layer (run_seattle.build(county=True)). King County hydrography polygons (\u2026HYDR ids) that the legacy Seattle build counted as land are outside the assessment area here.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Seattle",
+  "state": "wa",
+  "kind": "city",
+  "bake": "pugetsound",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Seattle"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -122.3321,
+    47.6062
+  ]
+}

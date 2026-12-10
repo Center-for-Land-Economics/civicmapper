@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the pugetsound county bake (Pierce County; docs/county-primitive.md). Data fields come from src/bakes/pugetsound.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'tacoma' city is untouched.",
+    "Values are the Pierce County Assessor-Treasurer tax parcels (run_tacoma.build(county=True)).",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Tacoma",
+  "state": "wa",
+  "kind": "city",
+  "bake": "pugetsound",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Tacoma"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -122.4443,
+    47.2529
+  ]
+}
