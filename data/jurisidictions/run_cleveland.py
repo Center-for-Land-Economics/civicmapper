@@ -32,8 +32,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from data.parcel_calculations import add_improvement_ratio_fields, geodesic_area_sqft, is_parking_structure_label
 
 
-QUERY_URL = "https://gis.cuyahogacounty.us/server/rest/services/MyPLACE/Parcels_WMA_GJOIN_WGS84/MapServer/2/query"
-CITY_WHERE = "UPPER(par_city) = 'CLEVELAND'"
+# Cuyahoga moved its GIS to gis.cuyahogacounty.gov (Dec 2026); the old .us MyPLACE service is
+# "not started". This layer is the Fiscal Officer's parcel fabric + CAMA, updated daily
+# (AGOL item ffaaa1651d5540419469375d680f3245; ~521k parcels countywide). It renames a few
+# fields: SOURCE_RENAME maps them back to the names the rest of this script uses.
+QUERY_URL = ("https://gis.cuyahogacounty.gov/server/rest/services/CCFO/"
+             "Parcel_Fabric_Taxparcels/FeatureServer/0/query")
+SOURCE_RENAME = {"ObjectID": "objectid", "parcel_city": "par_city", "parcel_acreage": "total_acreage"}
+CITY_WHERE = "UPPER(parcel_city) = 'CLEVELAND'"
 COUNTY_WHERE = "1=1"  # county mode: all of Cuyahoga (~59 municipalities); county builder clips/tags by Census geography
 PAGE_SIZE = 1000
 OUTPUT_DIR = Path("data/jurisidictions/data/cleveland")
@@ -65,6 +71,11 @@ RAW_FIELDS = [
     "total_square_ft",
     "total_acreage",
 ]
+# Fields to request: RAW_FIELDS under the source's names. PARCEL_PK and total_square_ft are
+# not on the new layer (they come back as NaN; area is computed from geometry anyway).
+_ABSENT = {"PARCEL_PK", "total_square_ft"}
+_TO_SOURCE = {v: k for k, v in SOURCE_RENAME.items()}
+SOURCE_FIELDS = [_TO_SOURCE.get(f, f) for f in RAW_FIELDS if f not in _ABSENT]
 EXEMPT_CLASS_CODES = {"E", "CE", "RE", "IE"}
 RESIDENTIAL_HINTS = [
     "1-FAMILY",
@@ -112,14 +123,16 @@ def fetch_page(offset: int, where: str = CITY_WHERE) -> gpd.GeoDataFrame:
         {
             "f": "geojson",
             "where": where,
-            "outFields": ",".join(RAW_FIELDS),
+            "outFields": ",".join(SOURCE_FIELDS),
             "returnGeometry": "true",
             "outSR": 4326,
             "resultOffset": offset,
             "resultRecordCount": PAGE_SIZE,
+            "orderByFields": "ObjectID",  # stable paging on the hosted FeatureServer
         }
     )
     gdf = gpd.GeoDataFrame.from_features(payload["features"], crs="EPSG:4326")
+    gdf = gdf.rename(columns=SOURCE_RENAME)
     for field in RAW_FIELDS:
         if field not in gdf.columns:
             gdf[field] = np.nan
