@@ -3,13 +3,10 @@
 Build the City of Bellingham, WA canonical parcel parquet, and Whatcom County (FIPS 53073)
 whole-county in county mode.
 
-!! UNVERIFIED AGAINST THE SOURCE. Written 2026-12-10 without a single successful request to the
-!! Whatcom County GIS server: gis.whatcomcounty.us accepted the proxy tunnel but every TLS
-!! handshake was reset after ~11 s, and wcgis.whatcomcounty.us (the URL the county's own ArcGIS
-!! Online item "Tax Parcels" points to) is refused by this environment's proxy. The layer's
-!! field names are therefore RESOLVED AT RUN TIME from its ?f=json schema (FIELD_CANDIDATES);
-!! the run logs the layer's fields and the mapping it chose, and stops if land / improvement /
-!! parcel id cannot be resolved. Pin any wrong guess in FIELD_OVERRIDES after the first run.
+Source: wcgis.whatcomcounty.us (gis.whatcomcounty.us resets every TLS handshake from here).
+Field names are resolved at run time from the layer's ?f=json schema (FIELD_CANDIDATES); the
+run logs the layer's fields and the mapping it chose. FIELD_OVERRIDES pins what the resolver
+missed (verified against the live layer 2026-12-10).
 
 There was no build script: the published bellingham-wa-parcels.parquet predates this repo (see
 ATTRIBUTION.md, "reconstructed"). Its shape, which this script reproduces:
@@ -23,7 +20,7 @@ ATTRIBUTION.md, "reconstructed"). Its shape, which this script reproduces:
 
 Sources:
 - Parcels: Whatcom County Assessor via Whatcom County GIS, "Tax Parcels":
-  https://gis.whatcomcounty.us/arcgis/rest/services/EnterprisePublishing/WhatcomCo_Property/MapServer/1
+  https://wcgis.whatcomcounty.us/arcgis/rest/services/EnterprisePublishing/WhatcomCo_Property/MapServer/1
   (ATTRIBUTION.md; the county's AGOL item lists the same service at wcgis.whatcomcounty.us; set
   WHATCOM_GIS_BASE to switch). WA assesses at 100% of market value (RCW 84.40.030), so the
   assessed land / improvement values are market values.
@@ -81,7 +78,7 @@ NBHD_CACHE = DATA_DIR / "bellingham-neighborhoods.geojson"
 CITY_STEM = "bellingham-wa-parcels"
 COUNTY_STEM = "whatcom-wa-county-parcels"
 
-WHATCOM_GIS_BASE = os.environ.get("WHATCOM_GIS_BASE", "https://gis.whatcomcounty.us").rstrip("/")
+WHATCOM_GIS_BASE = os.environ.get("WHATCOM_GIS_BASE", "https://wcgis.whatcomcounty.us").rstrip("/")
 PARCELS_LAYER = f"{WHATCOM_GIS_BASE}/arcgis/rest/services/EnterprisePublishing/WhatcomCo_Property/MapServer/1"
 CITY_LIMITS_URL = ("https://services1.arcgis.com/6jEyBm2OMIBxuM1E/arcgis/rest/services/"
                    "City_Limits_Public/FeatureServer/0/query")
@@ -109,7 +106,10 @@ FIELD_CANDIDATES = {
                 r"PRIMARY_?USE"],
     "tax": [r"(CURRENT_?|CURR_?|TOTAL_?)?TAX(ES)?(_?(AMT|AMOUNT|DUE|BILLED|LEVIED))?", r"TAXAMT"],
 }
-FIELD_OVERRIDES: dict[str, str] = {}   # e.g. {"land": "LandValue"} once the schema is known
+# Pinned after the first run against wcgis.whatcomcounty.us (2026-12-10): the resolver found no
+# taxable field. Exempt = taxable_val_total <= 0 (exmpt_type_cd EX / U500 carry taxable 0;
+# SNR/DSBL is a partial senior/disability exemption and stays).
+FIELD_OVERRIDES: dict[str, str] = {"taxable": "taxable_val_total"}
 
 # WA DOR two-digit land-use code -> published Bellingham vocabulary (run_spokane's mapping).
 DOR_CATEGORY = {
