@@ -568,14 +568,19 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("corpuschristimetro", "tx", ("48355", "48409"), "Corpus Christi region"),
     # Not "bcs": that stem is the legacy Bryan-College Station blob.
     Bake("brazosvalley", "tx", ("48041",), "Brazos County"),
-    # Group D. New stems, not the legacy city blobs (seattle-wa-parcels...).
-    Bake("pugetsound", "wa", ("53033", "53053", "53067"), "Puget Sound"),
+    # Group D. New stems, not the legacy city blobs (seattle-wa-parcels...). Big rural/mountain
+    # counties cap fine hexes (no r11) like laredometro: Pueblo alone tiled 2M r11 hexes and the
+    # tile step was OOM-killed.
+    Bake("pugetsound", "wa", ("53033", "53053"), "Puget Sound"),
+    # Thurston: tconline.co.thurston.wa.us resets connections from the build host (Dec 2026).
+    # Its own bake so it can land later without re-uploading pugetsound.
+    Bake("olympiametro", "wa", ("53067",), "Thurston County"),
     Bake("clarkcountywa", "wa", ("53011",), "Clark County"),
     # Jefferson stays out of denvermetro for now: adding it would overwrite the live denvermetro blobs.
-    Bake("jeffcometro", "co", ("08059",), "Jefferson County"),
-    Bake("pueblometro", "co", ("08101",), "Pueblo County"),
-    Bake("larimermetro", "co", ("08069",), "Larimer County"),
-    Bake("provometro", "ut", ("49049",), "Utah County"),
+    Bake("jeffcometro", "co", ("08059",), "Jefferson County", hex_fine_cap=50_000),
+    Bake("pueblometro", "co", ("08101",), "Pueblo County", hex_fine_cap=50_000),
+    Bake("larimermetro", "co", ("08069",), "Larimer County", hex_fine_cap=50_000),
+    Bake("provometro", "ut", ("49049",), "Utah County", hex_fine_cap=50_000),
     Bake("omahametro", "ne", ("31055",), "Douglas County"),
     Bake("lincolnmetro", "ne", ("31109",), "Lancaster County"),
     Bake("gwinnettmetro", "ga", ("13135",), "Gwinnett County"),
