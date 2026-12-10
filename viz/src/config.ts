@@ -139,12 +139,24 @@ export const HEIGHT_CAPS = {
 } as const;
 export const HEIGHT_PCTL = 99;
 
-// Color ramps. Default is Viridis (perceptually uniform, colorblind-safe). The old green→red→
-// purple palette ("default"/"GreenRedPurple") was removed; LEGACY_DEFAULT_RAMP_KEY is kept only so
-// old saved settings that stored it migrate cleanly to the new default (see normalizeRampKey).
-export const DEFAULT_RAMP_KEY = 'Viridis';
+// Color ramps. The default and the three after it are "chunked": 4 named colours x 2 shades.
+// Under Equal share each shade holds 12.5% of total value, each named colour 25%, and the dark
+// bottom half vs the light top half 50% each ("all the yellow is worth as much as all the green").
+// Lightness rises dark half -> light half with a big jump in the middle; within a colour the
+// lighter shade is ~0.12 OKLCH L lighter with a small hue drift. Colorblind-safe swaps in hues
+// that stay apart under red-green colour blindness. Grayscale is even lightness steps with a
+// faint blue tint on the dark half and a faint amber tint on the light half (blue/amber reads the
+// same with any colour vision); its chunks show only through the legend, not by colour. The old green->red->purple palette
+// ("default"/"GreenRedPurple") was removed; LEGACY_DEFAULT_RAMP_KEY is kept only so old saved
+// settings that stored it migrate cleanly to the new default (see normalizeRampKey).
+export const DEFAULT_RAMP_KEY = 'Viridis sweep';
 export const LEGACY_DEFAULT_RAMP_KEY = 'GreenRedPurple';
 export const COLOR_RAMPS: Record<string, string[]> = {
+  'Viridis sweep':   ['#2C004C','#4A1C84','#0E4786','#196EA9','#3AA85B','#73CC5F','#E5CE38','#FFF78B'], // purple · blue | green · yellow
+  'Magma sweep':     ['#1D0255','#441B8C','#7A1162','#B22578','#E1642D','#FF9246','#F7C532','#FFF388'], // indigo · magenta | orange · yellow
+  'Ocean to sun':    ['#031254','#003B7F','#00555B','#007C77','#DA6C1E','#F89845','#F5C632','#FFF489'], // navy · teal | orange · yellow
+  'Colorblind-safe': ['#041557','#043C89','#740417','#AF2C1F','#32A6AC','#72D0CD','#DCBC33','#FFF291'], // navy · red | aqua · yellow
+  'Grayscale':       ['#071221','#1D2A3A','#364355','#505F71','#A38F74','#C2AE92','#E3CDB1','#FFEED1'], // slate (cool) | sand (warm), even lightness steps
   Viridis: ['#440154','#46327E','#365C8D','#277F8E','#1FA187','#4AC16D','#A0DA39','#FDE725'],
   Magma:   ['#000004','#1B0C41','#4F0A6D','#7A1E6C','#A52C60','#CF4446','#ED6925','#FB9F06','#F7D13D','#FCFDBF'],
   Plasma:  ['#0D0887','#5B02A3','#9A179B','#CB4679','#ED7953','#FB9F3A','#F0F921'],
