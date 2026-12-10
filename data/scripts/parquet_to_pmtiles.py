@@ -157,6 +157,7 @@ RENDER_PERCENTILE_FIELDS = [
     "land_value_per_sqft",
     "improvement_value_per_sqft",
     "full_market_value_per_sqft",
+    "land_value_per_sqm",          # metric cities (Oslo's county bake); absent elsewhere
 ]
 
 
@@ -203,6 +204,7 @@ SHARE_WEIGHT_COLUMNS = {
     "REALIMPROV_per_sqft": _IMPR_COLS,
     "full_market_value_per_sqft": _MARKET_COLS,
     "TLLDIMPROV_per_sqft": _MARKET_COLS,
+    "land_value_per_sqm": _LAND_COLS,
 }
 # Mirror of viz/src/main.ts PER_SQFT_SRC: these rates aren't baked into the tiles — the frontend
 # computes value / (land_area_acres*43560), falling back to the stored column when there is no
@@ -211,6 +213,7 @@ PER_SQFT_SRC = {
     "land_value_per_sqft": "current_full_land_value",
     "improvement_value_per_sqft": "improvement_value",
     "full_market_value_per_sqft": "full_market_value",
+    "land_value_per_sqm": "current_full_land_value",   # per m²: value / (acres * 4046.86)
 }
 
 
@@ -246,7 +249,8 @@ def _render_values(gdf: pd.DataFrame, field: str) -> pd.Series | None:
     stored = pd.to_numeric(gdf[field], errors="coerce") if field in gdf.columns else None
     src = PER_SQFT_SRC.get(field)
     if src and src in gdf.columns and "land_area_acres" in gdf.columns:
-        sqft = pd.to_numeric(gdf["land_area_acres"], errors="coerce") * 43560
+        per_acre = 4046.8564224 if field.endswith("_per_sqm") else 43560
+        sqft = pd.to_numeric(gdf["land_area_acres"], errors="coerce") * per_acre
         rate = pd.to_numeric(gdf[src], errors="coerce") / sqft.where(sqft > 0)
         return rate.fillna(stored) if stored is not None else rate
     return stored
@@ -762,8 +766,9 @@ H3_CATEGORICAL_FIELDS = ["jurisdiction", "council_district", "super_neighborhood
 # legacy city parquet that happens to have e.g. a `county` column re-bakes exactly as before.
 # Keep this list short: each field adds a dominant-value id to every hex.
 # school_district_secondary is opt-in per bake (Illinois); it is skipped where the column is absent.
+# `district` is Oslo's bydel (the first non-US county bake: regions_intl.py).
 COUNTY_BAKE_FIELDS = ["county", "congressional_district", "state_senate", "state_house",
-                      "school_district", "school_district_secondary"]
+                      "school_district", "school_district_secondary", "district"]
 
 
 def categorical_fields(columns) -> list[str]:
@@ -1672,7 +1677,8 @@ def main() -> None:
         # Per-sqft rates are computed client-side from value + land_area_acres, so they're NOT
         # written to the parcel/under tiles (kept in `gdf` above only for compute_metadata's
         # stats/breaks + the hex Σ apportioning). Dropping these continuous floats is the win.
-        DROP_FROM_TILES = ["land_value_per_sqft", "improvement_value_per_sqft", "full_market_value_per_sqft"]
+        DROP_FROM_TILES = ["land_value_per_sqft", "improvement_value_per_sqft", "full_market_value_per_sqft",
+                           "land_value_per_sqm"]  # metric cities (main.ts derives it per m²)
         slim = lambda g: g.drop(columns=[c for c in DROP_FROM_TILES if c in g.columns])
 
         # Convert parquet to GeoJSON

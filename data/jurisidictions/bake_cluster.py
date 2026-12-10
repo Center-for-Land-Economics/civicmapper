@@ -20,7 +20,8 @@ Outputs:
   data/bakes/<key>-<state>-parcels.parquet         the concatenated bake (input to the tile bake)
   viz/public/<key>-<field>-overlay.geojson         region outlines per group, clipped to the bake
   viz/public/county-index.geojson                  every county in every bake (the "jump to a
-                                                   neighbouring county" layer), with its view key
+                                                   neighbouring county" layer), with its view key;
+                                                   this bake's entries are refreshed, others kept
   viz/src/bakes/<key>.json                         bake registry the views read: tiles file +
                                                    version, groups, source credits, region bounds,
                                                    which regions are only partly loaded
@@ -43,7 +44,9 @@ import geopandas as gpd
 import pandas as pd
 
 from county_registry import BAKES, COUNTIES, Bake
-from region_tagging import GROUP_LABELS, NONE, group_label, local_polygons, log, region_polygons, tag_local, tiger
+from county_registry import COUNTRY_DISPLAY
+from region_tagging import (GROUP_LABELS, NONE, county_boundary, group_label, local_polygons, log,
+                            region_polygons, tag_local)
 
 
 def local_layer(b: Bake, field: str) -> tuple[str, str]:
@@ -184,6 +187,9 @@ def write_frontend(b: Bake, version: str | None, parking_version: str | None = N
                   "not this file (pmtilesVersion is kept across re-runs unless --version is passed)."],
         "label": b.label,
         "state": b.state,
+        # Outside the US: country, currency, units and value wording for every view of the bake.
+        **({"country": b.country, **COUNTRY_DISPLAY.get(b.country, {})} if b.country != "us" else {}),
+        **({"combinedValueOnly": True} if b.combined_value_only else {}),
         "filename": f"{stem(b)}.parquet",
         "pmtilesFilename": f"{stem(b)}.pmtiles",
         "pmtilesVersion": version or prev.get("pmtilesVersion") or f"{date.today()}-initial",
@@ -233,22 +239,26 @@ def write_frontend(b: Bake, version: str | None, parking_version: str | None = N
         log(f"Wrote {dict_path}")
 
 
-def write_county_index() -> None:
-    """All counties of all bakes, so the map can offer 'jump to <neighbouring county>'."""
-    rows = []
-    for b in BAKES.values():
-        if b.frozen:
-            continue
-        for fips in b.counties:
-            c = COUNTIES[fips]
-            g = tiger("county", fips[:2])
-            geom = g.loc[g["GEOID"] == fips].geometry.iloc[0]
-            rows.append({"name": c.label, "fips": fips, "view": c.view, "bake": b.key, "geometry": geom})
-    gdf = gpd.GeoDataFrame(rows, crs=4326)
-    gdf["geometry"] = gdf.to_crs(3857).simplify(60).to_crs(4326)
+def write_county_index(b: Bake) -> None:
+    """All counties of all bakes, so the map can offer 'jump to <neighbouring county>'.
+
+    Refreshes this bake's counties and keeps every other bake's entries from the committed file
+    (dropping bakes that are gone or frozen), so a bake needs only its own boundary files: one
+    bake no longer pulls every state's TIGER layer."""
     path = PUBLIC / "county-index.geojson"
+    live = {k for k, x in BAKES.items() if not x.frozen}
+    keep = gpd.read_file(path) if path.exists() else gpd.GeoDataFrame(
+        {"name": [], "fips": [], "view": [], "bake": []}, geometry=[], crs=4326)
+    keep = keep[keep["bake"].isin(live - {b.key}) & ~keep["fips"].isin(b.counties)]
+    rows = [{"name": COUNTIES[f].label, "fips": f, "view": COUNTIES[f].view, "bake": b.key,
+             "geometry": county_boundary(f)}  # TIGER, or regions_intl outside the US
+            for f in b.counties]
+    new = gpd.GeoDataFrame(rows, crs=4326)
+    new["geometry"] = new.to_crs(3857).simplify(60).to_crs(4326)
+    gdf = gpd.GeoDataFrame(pd.concat([keep.to_crs(4326), new], ignore_index=True)[
+        ["name", "fips", "view", "bake", "geometry"]], geometry="geometry", crs=4326)
     path.write_text(gdf.to_json(drop_id=True))
-    log(f"Wrote {path} ({len(gdf)} counties)")
+    log(f"Wrote {path} ({len(gdf)} counties; {len(new)} refreshed for {b.key})")
 
 
 def main() -> None:
@@ -274,7 +284,7 @@ def main() -> None:
     if args.parking:
         bake_parking(b)
     write_frontend(b, args.version, args.parking_version)
-    write_county_index()
+    write_county_index(b)
     if args.tiles and path is not None:
         cmd = [sys.executable, str(ROOT / "data" / "scripts" / "parquet_to_pmtiles.py"),
                "--file", str(path), "--drop-remnants", *passthrough]

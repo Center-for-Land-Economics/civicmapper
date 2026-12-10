@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build one county's canonical parcel parquet: python build_county.py 48085
 
-  1. Boundary = the Census TIGER 2025 county polygon (region_tagging.county_boundary).
+  1. Boundary = the Census TIGER 2025 county polygon (region_tagging.county_boundary); outside
+     the US, the country's local unit (regions_intl.py: python build_county.py no-0301).
   2. Each Source in county_registry fills its own assessment area: the whole county minus any
      area a city assessor `covers`, or exactly that city's place polygon. Rows are kept by
      representative point, so every parcel lands in exactly one source.
@@ -44,10 +45,10 @@ def parquet_path(c: County) -> Path:
 def source_areas(c: County, boundary) -> dict[str, object]:
     """Assessment area per source key: city assessors get their place polygon (within the
     county); the county-wide source gets what is left."""
-    places = rt_places(c.fips[:2])   # Census places, also in COUSUB states (MI, PA)
     areas, carved = {}, []
     for s in c.sources:
         if s.covers:
+            places = rt_places(c.fips[:2])  # US only: `covers` is a Census place GEOID (also in COUSUB states: MI, PA)
             hit = places[places["GEOID"] == s.covers]
             if hit.empty:
                 raise SystemExit(f"{s.label}: place GEOID {s.covers} not found")
@@ -135,7 +136,9 @@ def _tag_and_write(c: County, parcels: gpd.GeoDataFrame, data_dir: Path) -> Path
     log(f"=== Region tagging ({len(parcels):,} parcels) ===")
     bake = bake_for_county(c.fips)
     extra = tuple(f for f in (bake.region_fields if bake else ()) if f not in STANDARD_FIELDS)
-    tag_regions(parcels, c.fips, fields=STANDARD_FIELDS + extra)
+    # Non-US units have only `county` (regions_intl.py); the other standard fields are TIGER's.
+    fields = STANDARD_FIELDS + extra if c.country == "us" else ("county",)
+    tag_regions(parcels, c.fips, fields=fields)
     tag_local(parcels, c.local_layers)
     parcels["county_fips"] = c.fips
     parcels.to_parquet(out, index=False)
@@ -160,7 +163,7 @@ def _coverage_report(c: County, raw: gpd.GeoDataFrame, boundary) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("fips", nargs="+", help="county FIPS code(s), e.g. 48085 48121")
+    ap.add_argument("fips", nargs="+", help="county FIPS code(s), e.g. 48085 48121; non-US ids like no-0301")
     args = ap.parse_args()
     for f in args.fips:
         if f not in COUNTIES:

@@ -16,7 +16,7 @@ city limits. Every new overlapping request would add another copy.
 
 | Layer | Unit | Built by | Count grows with |
 |---|---|---|---|
-| **County** (geography) | one parquet per county or county-equivalent, keyed by 5-digit FIPS, covering exactly the Census county polygon, every parcel tagged with every region it falls in | `build_county.py <fips>` | counties we cover |
+| **County** (geography) | one parquet per county or county-equivalent, keyed by 5-digit FIPS (outside the US, `<iso3166-1>-<local id>`: [Outside the US](#outside-the-us)), covering exactly the county polygon, every parcel tagged with every region it falls in | `build_county.py <fips>` | counties we cover |
 | **Bake** (serving) | a set of counties concatenated into ONE PMTiles archive | `bake_cluster.py <bake>` | metros we cover |
 | **View** (what people open) | `viz/src/cities/<key>.json` with `bake` + `focus` (+ `kind`) | hand-written, ~15 lines | requests (free) |
 
@@ -53,7 +53,7 @@ first-class, and every county still comes out the same shape.
 | Very large counties | Harris (~1.4M), LA, Cook, Maricopa | profile first (below). If needed, split into sub-county bakes along city lines; views don't care |
 | Region partly outside the bake | a congressional district reaching into an unbaked county | marked ◐ in the list and a notice under the name; **pinned** (see below) |
 | Boundary churn | annexations, redistricting | TIGER vintage is pinned (`TIGER2025`); bump it deliberately and re-bake |
-| Non-US | Tallinn, Copenhagen, Oslo, Vancouver | stay legacy for now; the analogue (maakond, kommune, regional district) slots into the same model later |
+| Non-US | Oslo (pilot, `oslometro`); Tallinn, Copenhagen, Vancouver still legacy | the unit is the country's municipality, keyed `<iso3166-1>-<local id>` (`no-0301`); see [Outside the US](#outside-the-us) |
 
 ## The B2 trade-off, stated plainly
 
@@ -232,8 +232,52 @@ Austin (Travis, Williamson, Hays), Chicago (Cook, DuPage), Columbus (Franklin, D
 Corpus Christi (Nueces + 2), Tulsa (Tulsa + 2), Amarillo (Potter, Randall), Greater Boston
 (Suffolk, Middlesex, Norfolk), St. Louis (City + County).
 
-**Single county, no overlap** (lowest priority): every other US city. Non-US cities
-(Tallinn, Copenhagen, Oslo) stay legacy until a county analogue is defined.
+**Single county, no overlap** (lowest priority): every other US city. Non-US cities migrate
+when revisited, like any other legacy city ([Outside the US](#outside-the-us)): Oslo is the
+pilot (`oslometro`, view `v-oslo`); Tallinn and Copenhagen need a `regions_intl` provider
+(Estonian EHAK, Danish kommune codes) first.
+
+## Outside the US
+
+The model doesn't change outside the US; only the unit does. A non-US "county" is the country's
+lowest general-purpose government that publishes one assessment roll, usually the
+municipality: Oslo kommune, a Danish kommune, an Estonian omavalitsus.
+
+- **Id:** `<iso3166-1>-<the country's own unit code>`, e.g. `no-0301`. A bare 5-digit id is a
+  US FIPS code (`regions_intl.unit_country`), so the two can never collide. `County.state`
+  holds the ISO 3166-2 subdivision (`03` for Oslo fylke), so `region_code` is `no-03` and
+  `raw_prefix` is `no/no-03/0301-oslo/`. `County.label` is the unit's own name ("Oslo"), not
+  "Oslo County".
+- **Boundaries:** `regions_intl.py` stands in for TIGER. One `PROVIDERS` entry per country: a
+  national file with one polygon per unit, its id and name columns, and the group label
+  ("Municipality (kommune)"). Norway uses Kartverket's municipality layer (CC BY 4.0).
+  `region_tagging.county_boundary` / `county_name` / `region_polygons("county")` dispatch on
+  the id, so `build_county.py no-0301` and the bake's county index need no special cases.
+- **Region fields:** only `county` (value: the unit's own name). Jurisdiction, congressional,
+  legislative and school districts are US layers; a non-US bake sets `region_fields=("county",)`
+  and the registry refuses anything else. City districts and neighbourhoods come in as
+  `local_layers` like Houston's (Oslo: the 17 bydeler as `district`).
+- **Display:** a non-US `Bake` sets `country` (and `combined_value_only` where the roll has
+  only total value). `bake_cluster.py` writes `country`, `displayRegion`, `currencySymbol`,
+  `unitSystem` (from `COUNTRY_DISPLAY`) and `combinedValueOnly` into `src/bakes/<key>.json`,
+  and `normalizeView()` hands them to every view of the bake. A bake's counties must share
+  one country.
+- **Metric on PMTiles:** `land_value_per_sqm` is dropped from the tiles and derived in the
+  browser as value / (land_area_acres × 4,046.86), the same way as the per-ft² rates; the bake
+  writes its percentiles and colour curves.
+- **Write the dictionary by hand.** `bake_cluster.py` only creates `dictionaries/<bake>.json`
+  when it is missing, with US labels; a non-US bake needs its own labels (copy the legacy
+  city's) and its `_config` pointing at the bake's PMTiles.
+
+**Oslo (pilot, 2026-12-10).** County `no-0301`, bake `oslometro` (not `oslo`: that stem is the
+legacy city's blob), view `v-oslo` (focus `county=Oslo`, `kind: city`, `stage: dev`). The source
+is `run_oslo.build(write=False)`, the same ETL as the legacy city, so parity is exact: 63,717
+parcels, 2,561.1 bn kr, 112,393 acres, every category 0.0%. `district` is re-tagged from the
+bydel overlay by representative point, which moves a handful of parcels on bydel lines (one
+Marka-edge parcel falls outside every bydel and reads "(None)"). The legacy `oslo` city is
+untouched; flip it later like any other. Baked with `bake_cluster.py oslometro --tiles --hex-plus`,
+so the Detail control (manual hex size, `oslometro-no-hexplus.pmtiles` + `.json`) works as on
+`columbusmetro`.
 
 ### Adopting a legacy whole-county build
 
@@ -281,7 +325,8 @@ civicmapper-raw-sources/
   the full **ISO 3166-2** subdivision code, lower-cased (`us-tx`, `ee/ee-37` Harju,
   `dk/dk-84` Capital Region), so a folder name is self-describing on its own.
 - The local unit id is the country's own code for the unit: US county FIPS, Estonian EHAK,
-  Danish kommune code.
+  Danish or Norwegian kommune code (`no/no-03/0301-oslo/`; `County.local_id` drops the
+  `no-` prefix).
 - The year folder means a new roll never overwrites the last one.
 - Sources fetched live (Collin CAD's ArcGIS layer) have no files here.
 
