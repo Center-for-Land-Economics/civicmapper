@@ -104,6 +104,17 @@ def parse_args() -> argparse.Namespace:
             "layer matches the filtered detail layer."
         ),
     )
+    parser.add_argument(
+        "--hex-plus",
+        action="store_true",
+        help=(
+            "PROTOTYPE: also write <base>-hexplus.pmtiles + <base>-hexplus.json, the opt-in archive "
+            "behind the viewer's manual hex-size control. One source-layer per resolution "
+            "(hex_r<res>), each starting up to HEX_PLUS_MAX_LEAD (default 2) zooms before Auto "
+            "shows it, trimmed so its heaviest tile stays under HEX_PLUS_TILE_BUDGET_KB (default "
+            "5120, gzipped), and kept up to the parcel handoff. Linux/macOS only."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -792,7 +803,8 @@ def _hex_props(row: pd.Series) -> dict:
             for k, v in row.items() if k != "geometry"}
 
 
-def write_h3_layer(gdf: gpd.GeoDataFrame, h3_plan: dict, hex_path: Path) -> bool:
+def write_h3_layer(gdf: gpd.GeoDataFrame, h3_plan: dict, hex_path: Path,
+                   plus_dir: Path | None = None) -> bool:
     """Write every H3 band into ONE 'parcels_low' GeoJSON, each feature gated to its zoom band
     by a per-feature `tippecanoe` member. Returns False when every band is empty.
 
@@ -844,22 +856,95 @@ def write_h3_layer(gdf: gpd.GeoDataFrame, h3_plan: dict, hex_path: Path) -> bool
     gc.collect()
 
     # Pass 2: stream the FeatureCollection, same separators as json.dump of the whole thing.
+    # With plus_dir (--hex-plus), each band is ALSO written to its own plus_r<res>.geojson
+    # (same nudged properties, no zoom gate) for build_hex_plus.
     with open(hex_path, "w") as f:
         f.write('{"type": "FeatureCollection", "features": [')
         first = True
-        for _, mn, mx, hex_gdf in bands:
+        for res, mn, mx, hex_gdf in bands:
+            pf = open(plus_dir / f"plus_r{res}.geojson", "w") if plus_dir else None
+            if pf:
+                pf.write('{"type": "FeatureCollection", "features": [')
+            pfirst = True
             for _, row in hex_gdf.iterrows():
                 pr = _hex_props(row)
                 for c, m in fixes.items():
                     v = pr.get(c)
                     if isinstance(v, float) and v in m:
                         pr[c] = m[v]
+                geom = mapping(row.geometry)
                 feat = {"type": "Feature", "tippecanoe": {"minzoom": mn, "maxzoom": mx},
-                        "properties": pr, "geometry": mapping(row.geometry)}
+                        "properties": pr, "geometry": geom}
                 f.write(("" if first else ", ") + json.dumps(feat))
                 first = False
+                if pf:
+                    pf.write(("" if pfirst else ", ") + json.dumps(
+                        {"type": "Feature", "properties": pr, "geometry": geom}))
+                    pfirst = False
+            if pf:
+                pf.write("]}")
+                pf.close()
         f.write("]}")
+    if plus_dir:
+        h3_plan["auto_bands"] = {r: (mn, mx) for r, mn, mx, _ in bands}
     return True
+
+
+def build_hex_plus(h3_plan: dict, plus_dir: Path, out_pmtiles: Path, out_json: Path,
+                   tippecanoe_bin: str = "tippecanoe", pmtiles_bin: str = "pmtiles",
+                   tile_join_bin: str = "tile-join") -> dict:
+    """PROTOTYPE opt-in archive for the viewer's manual hex-size control (see --hex-plus).
+
+    One tippecanoe run per resolution into its own source-layer `hex_r<res>`, from up to
+    HEX_PLUS_MAX_LEAD zooms before Auto's band start through the parcel handoff. Then the low
+    end is trimmed: the earliest zooms whose heaviest (gzipped) tile is over
+    HEX_PLUS_TILE_BUDGET_KB are deleted, so picking a fine size early never loads a huge tile.
+    Writes a JSON sidecar with each layer's [minzoom, maxzoom], Auto's bands and hex areas."""
+    import sqlite3
+    max_lead = int(os.environ.get("HEX_PLUS_MAX_LEAD", "2"))
+    budget = int(os.environ.get("HEX_PLUS_TILE_BUDGET_KB", "5120")) * 1024
+    top = h3_plan["hex_maxzoom"]
+    auto = h3_plan["auto_bands"]
+    layers: dict[str, list[int]] = {}
+    join = []
+    for res, (mn, _mx) in sorted(auto.items()):
+        src = plus_dir / f"plus_r{res}.geojson"
+        mb = plus_dir / f"plus_r{res}.mbtiles"
+        lo = max(0, mn - max_lead)
+        subprocess.run([tippecanoe_bin, "-q", "-f", "-o", str(mb), "-t", str(plus_dir), f"-Z{lo}",
+                        f"-z{top}", "--no-tile-size-limit", "--no-feature-limit",
+                        "-l", f"hex_r{res}", str(src)], check=True)
+        con = sqlite3.connect(mb)
+        heavy = dict(con.execute(
+            "select zoom_level, max(length(tile_data)) from tiles group by zoom_level"))
+        first = lo
+        while first < mn and heavy.get(first, 0) > budget:
+            first += 1
+        if first > lo:
+            # tippecanoe's `tiles` is a view over map + images; trim the map rows (orphaned
+            # images are never read by tile-join).
+            con.execute("delete from map where zoom_level < ?", (first,))
+            con.execute("update metadata set value=? where name='minzoom'", (str(first),))
+            con.commit()
+        con.close()
+        layers[str(res)] = [first, top]
+        kb = {z: round(heavy[z] / 1024) for z in sorted(heavy) if z >= first}
+        print(f"  hexplus r{res}: z{first}-{top} (Auto z{mn}-{_mx}); heaviest tile KB by zoom {kb}")
+        join.append(str(mb))
+    cmb = plus_dir / "plus.mbtiles"
+    subprocess.run([tile_join_bin, "-q", "-f", "-pk", "-o", str(cmb), *join], check=True)
+    subprocess.run([pmtiles_bin, "convert", str(cmb), str(out_pmtiles)], check=True,
+                   capture_output=True)
+    side = {
+        "file": out_pmtiles.name,
+        "layers": layers,
+        "autoBands": {str(r): list(b) for r, b in sorted(auto.items())},
+        "hexAcres": {str(r): h3_plan["hex_m2"][r] / 4046.8564224 for r in sorted(auto)},
+        "parcelMinZoom": h3_plan["parcel_minzoom"],
+    }
+    out_json.write_text(json.dumps(side, indent=1))
+    print(f"✅ Hex-plus archive: {out_pmtiles} ({out_pmtiles.stat().st_size / 1e6:.1f} MB) + {out_json.name}")
+    return side
 
 def build_h3_aggregate(gdf: gpd.GeoDataFrame, resolution: int) -> gpd.GeoDataFrame:
     """Aggregate parcels into H3 hexagons at the given resolution.
@@ -1481,7 +1566,10 @@ def main() -> None:
             # the right resolution renders at each zoom. The viz keeps a single
             # low-zoom layer and hands off to real parcels at parcelMinZoom.
             hex_path = tmp / "parcels_low.geojson"
-            if write_h3_layer(gdf, h3_plan, hex_path):
+            plus_dir = (tmp / "hexplus") if args.hex_plus else None
+            if plus_dir:
+                plus_dir.mkdir()
+            if write_h3_layer(gdf, h3_plan, hex_path, plus_dir=plus_dir):
                 layer_specs.append(("parcels_low", hex_path))
                 aggregate_count = 1
         else:
@@ -1532,6 +1620,12 @@ def main() -> None:
         else:
             create_mbtiles(geojson_path, mbtiles_path, args.tippecanoe, layer_specs=layer_specs, use_wsl=False)
             convert_mbtiles_to_pmtiles(mbtiles_path, pmtiles_path, args.pmtiles, use_wsl=False)
+
+        if args.h3 and args.hex_plus and aggregate_count:
+            stem = pmtiles_filename[:-len(".pmtiles")].removesuffix("-parcels")
+            build_hex_plus(h3_plan, plus_dir, parquet_path.parent / f"{stem}-hexplus.pmtiles",
+                           parquet_path.parent / f"{stem}-hexplus.json",
+                           args.tippecanoe, args.pmtiles)
 
     print(f"✅ PMTiles created: {pmtiles_path}")
     tighten_pmtiles_header_bounds(pmtiles_path, metadata.get("bounds"), args.pmtiles)
