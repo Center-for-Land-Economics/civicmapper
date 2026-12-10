@@ -1768,15 +1768,21 @@ function showPopup(m: maplibregl.Map, props: Record<string, any>, lngLat: maplib
 // Per-sqft metrics are no longer baked into the tiles (dropped to shrink them) — compute them from
 // the raw value field ÷ the carried land_area_acres denominator. The SAME expression works on
 // parcels (raw value + parcel area) and hexes (Σvalue + Σarea), giving Σvalue/Σarea per hex.
+// Metric cities on PMTiles (Oslo's county bake) get land_value_per_sqm the same way, per m².
 const PER_SQFT_SRC: Record<string, string> = {
   land_value_per_sqft: 'current_full_land_value',
   improvement_value_per_sqft: 'improvement_value',
   full_market_value_per_sqft: 'full_market_value',
+  land_value_per_sqm: 'current_full_land_value',
 };
+// Area units per acre for a derived rate: ft² unless the rate is per m².
+function unitsPerAcre(field: string): number {
+  return field.endsWith('_per_sqm') ? 4046.8564224 : 43560;
+}
 function perSqftExpr(field: string): Expression | null {
   const raw = PER_SQFT_SRC[field];
   if (!raw) return null;
-  const sqft: Expression = ['*', ['to-number', ['get', 'land_area_acres']], 43560] as any;
+  const sqft: Expression = ['*', ['to-number', ['get', 'land_area_acres']], unitsPerAcre(field)] as any;
   // Some GeoParquet cities (Charlottesville, Rockville, Spokane) never carried a lot-area column
   // at all — their ETLs export only the PRE-COMPUTED per-sqft columns. Dividing by a missing
   // denominator yields to-number(null) -> 0, i.e. every parcel painted flat zero while the legend
@@ -2954,7 +2960,7 @@ function computeDisplayedMetricFromProps(props: Record<string, any>): number | n
     const acres = numOrNull(props.land_area_acres);
     // Mirror perSqftExpr: no lot-area denominator -> use the baked per-sqft column.
     base = (v != null && acres != null && acres > 0)
-      ? v / (acres * 43560)
+      ? v / (acres * unitsPerAcre(currentField))
       : numOrNull(props[currentField]);
   } else {
     base = numOrNull(props[currentField]);
@@ -3659,7 +3665,7 @@ function withDerivedRates(props: Record<string, any>): Record<string, any> {
   for (const [rate, src] of Object.entries(PER_SQFT_SRC)) {
     if (numFromKeys(props, withAliases(rate)) != null) continue;
     const v = numFromKeys(props, withAliases(src));
-    if (v != null) out[rate] = v / (acres * 43560);
+    if (v != null) out[rate] = v / (acres * unitsPerAcre(rate));
   }
   return out;
 }
@@ -3764,7 +3770,9 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
     const printable = decoded ?? ((typeof v === 'number') ? fmt(v) : (v ?? '—'));
     let html = rowHtml(label, printable);
     if (LAND_VALUE_KEYS.includes(k) && landSize != null)
-      html += rowHtml('Land Size', `${fmt(Math.round(landSize))} sq ft`);
+      html += rowHtml('Land Size', METRIC_UNITS
+        ? `${fmt(Math.round(landSize / SQFT_PER_SQM))} m²`
+        : `${fmt(Math.round(landSize))} sq ft`);
     return html;
   }).join('');
 
@@ -4252,7 +4260,8 @@ async function loadPmtilesMetadata(): Promise<PmtilesMetadata | null> {
     // doesn't emit it, so synthesize its statistics from IMPR_PCT_TOTAL's — the PMTiles color/scale
     // machinery + the dropdown allowlist both key off metadata.statistics, so this enables the field
     // without a re-bake. (Value/legend are still computed from the raw REALLANDVA/REALIMPROV tiles.)
-    if (metadata.statistics && !metadata.statistics.LAND_PCT_TOTAL) {
+    // Not for a combined-value city (no land/building split: the share would read 100% everywhere).
+    if (metadata.statistics && !metadata.statistics.LAND_PCT_TOTAL && !COMBINED_VALUE_ONLY) {
       const impr = metadata.statistics.IMPR_PCT_TOTAL;
       metadata.statistics.LAND_PCT_TOTAL = impr
         ? { min: Math.max(0, 100 - impr.max), max: Math.min(100, 100 - impr.min) }
@@ -4579,15 +4588,25 @@ async function loadPmtilesDataset() {
       availableFields = availableFields.filter(f => denverFields.includes(f));
       console.log('[PMTiles] Filtered fields for Denver:', availableFields);
     }
+    // Combined-value cities (Oslo) have no land/building split, so no split metrics.
+    if (COMBINED_VALUE_ONLY) {
+      availableFields = availableFields.filter(f =>
+        !['IMPR_LAND_RATIO', 'IMPR_LAND_PCT', 'IMPR_PCT_TOTAL', 'LAND_PCT_TOTAL'].includes(f));
+    }
+    // Metric cities (Oslo's county bake): per-m² metrics only, as on the GeoParquet path.
+    if (METRIC_UNITS) {
+      availableFields = availableFields.filter(f => !/_per_sqft$/.test(f) && f !== 'current_tax_per_sqft');
+    }
     
     // Populate field dropdown first (needed for loadSettings validation)
     populateFieldDropdownFromList(availableFields);
     
     // Always auto-select land price per square foot (override saved settings)
     // Check for both naming conventions: land_value_per_sqft and REALLANDVA_per_sqft
-    const landPricePerSqftField = availableFields.find(f => 
-      f === 'land_value_per_sqft' || f === 'REALLANDVA_per_sqft'
-    ) || availableFields.find(f => f.includes('land') && f.includes('per_sqft'));
+    const landPricePerSqftField =
+      (METRIC_UNITS ? availableFields.find(f => f === 'land_value_per_sqm') : undefined)
+      || availableFields.find(f => f === 'land_value_per_sqft' || f === 'REALLANDVA_per_sqft')
+      || availableFields.find(f => f.includes('land') && f.includes('per_sqft'));
     preferredLandValuePpsfField = landPricePerSqftField || null;
     if (landPricePerSqftField) {
       currentField = landPricePerSqftField;

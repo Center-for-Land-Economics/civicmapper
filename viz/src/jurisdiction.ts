@@ -157,6 +157,9 @@ function escapeHtml(s: string) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;
 /** Create an independent region widget instance (own state + callbacks). */
 export function createJurisdiction() {
   const S: State = { active: false, groups: [], activeIdx: 0 };
+  // id -> name for EVERY int-encoded group field, including groups configure() skips for having a
+  // single region (a one-county bake's `county`): the popup still has to print "Oslo", not "0".
+  let idNames = new Map<string, string[]>();
   let onChange: () => void = () => {};          // visibility changed → re-filter the map
   let onOverlaysChange: () => void = () => {};  // overlay set / labels changed → re-draw overlays
   let labelsOn = false;                         // overlay region-name labels (the "Aa" toggle)
@@ -196,8 +199,11 @@ export function createJurisdiction() {
    *  int-encoded tiles (tiles store id i, ids[i]=name), or null when `field` isn't a group /
    *  isn't int-encoded / the id is unknown. Lets the popup show "West Hartford", not "0". */
   function nameForId(field: string, value: any): string | null {
+    if (typeof value !== 'number') return null;
+    const ids = idNames.get(field);
+    if (ids) return ids[value] ?? null;
     const g = S.groups.find(x => x.field === field);
-    if (!g || !g.nameToId || typeof value !== 'number') return null;
+    if (!g || !g.nameToId) return null;
     for (const [name, id] of g.nameToId) if (id === value) return name;
     return null;
   }
@@ -245,6 +251,7 @@ export function createJurisdiction() {
         ? [{ field: opts.field, label: 'Region', primary: opts.primary,
              defaultMode: opts.primary ? 'primaryOnly' : 'all', counts: opts.counts }]
         : [];
+    idNames = new Map(defs.filter(d => d.ids && d.ids.length).map(d => [d.field, d.ids!] as [string, string[]]));
     if (!defs.length) { S.active = false; return false; }
 
     const built: GroupState[] = [];

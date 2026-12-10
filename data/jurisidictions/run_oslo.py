@@ -363,22 +363,21 @@ def classify(p: pd.DataFrame) -> pd.Series:
     return pd.Series(cat, index=p.index)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--tax-xlsx", default=None, help="Eiendomsskattelisten (XLSX). Downloaded if omitted.")
-    ap.add_argument("--exempt-xlsx", default=None, help="Fritakslisten (XLSX). Downloaded if omitted.")
-    ap.add_argument("--gdb", default=None, help="Extracted Eiendomskart Teig .gdb. Downloaded if omitted.")
-    ap.add_argument("--no-overlay", action="store_true", help="Don't rewrite viz/public/oslo-district-overlay.geojson.")
-    args = ap.parse_args()
+def build(tax_xlsx: str | None = None, exempt_xlsx: str | None = None, gdb: str | None = None,
+          overlay: bool = True, write: bool = True) -> gpd.GeoDataFrame:
+    """Build Oslo's canonical parcel frame (EPSG:4326).
 
+    write=True also saves the legacy parquet; the review CSVs (unmapped rows, singularities) are
+    written either way. The county build (county_registry "no-0301") calls build(write=False).
+    """
     data_dir = os.path.join(HERE, "data", "oslo")
     cache = os.path.join(data_dir, "cache")
     os.makedirs(cache, exist_ok=True)
     slug = "oslo-oslo-no"
 
-    tax_path = args.tax_xlsx or fetch(TAX_LIST_URL, os.path.join(cache, f"eiendomsskattelisten-{TAX_YEAR}.xlsx"))
-    ex_path = args.exempt_xlsx or fetch(EXEMPT_LIST_URL, os.path.join(cache, f"fritakslisten-{TAX_YEAR}.xlsx"))
-    gdb = resolve_gdb(args.gdb, cache)
+    tax_path = tax_xlsx or fetch(TAX_LIST_URL, os.path.join(cache, f"eiendomsskattelisten-{TAX_YEAR}.xlsx"))
+    ex_path = exempt_xlsx or fetch(EXEMPT_LIST_URL, os.path.join(cache, f"fritakslisten-{TAX_YEAR}.xlsx"))
+    gdb = resolve_gdb(gdb, cache)
 
     # ── 1. values: unit rows -> properties ───────────────────────────────────────────────
     rows = load_tax(tax_path, ex_path)
@@ -453,8 +452,8 @@ def main() -> None:
     p["parcel_id"] = first.map(fmt_k3)
     p["matrikkel_numbers"] = p["members"].map(lambda ks: ", ".join(fmt_k3(k) for k in ks))
     p["link"] = "https://seeiendom.kartverket.no/eiendom/0301/" + first + "/0"
-    p["district"] = districts(p, None if args.no_overlay else
-                              os.path.join(HERE, "..", "..", "viz", "public", "oslo-district-overlay.geojson"))
+    p["district"] = districts(p, os.path.join(HERE, "..", "..", "viz", "public", "oslo-district-overlay.geojson")
+                              if overlay else None)
 
     keep = ["geometry", "parcel_id", "matrikkel_numbers", "address", "district",
             "property_land_use_category", "property_land_use_refined", "value_basis", "tax_exemption",
@@ -482,10 +481,13 @@ def main() -> None:
      .sort_values("ratio", ascending=False).to_csv(sing_path, index=False))
     print(f"singularities (>= 4x the 300 m neighbourhood, top 10% citywide): {len(sing):,} -> {sing_path}")
 
-    path = os.path.join(data_dir, f"{slug}-parcels.parquet")
-    out.to_parquet(path, index=False)
     v = out["current_full_land_value"]
-    print(f"\n✅ {len(out):,} parcels -> {path}")
+    if write:
+        path = os.path.join(data_dir, f"{slug}-parcels.parquet")
+        out.to_parquet(path, index=False)
+        print(f"\n✅ {len(out):,} parcels -> {path}")
+    else:
+        print(f"\n✅ {len(out):,} parcels (not written)")
     print(f"   valued: {int((v > 0).sum()):,}; total value {v.sum()/1e9:,.1f} bn kr; "
           f"tax base {out['tax_base'].sum()/1e9:,.1f} bn kr; tax {out['property_tax'].sum()/1e9:,.2f} bn kr")
     print(f"   remnants (< {REMNANT_SQM:.0f} m², valued): {int(out['likely_remnant'].sum()):,}")
@@ -500,6 +502,17 @@ def main() -> None:
     print(out["value_basis"].value_counts(dropna=False).to_string())
     print(out["property_land_use_refined"].value_counts(dropna=False).to_string())
     print(f"bounds: {out.total_bounds.round(4)}")
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--tax-xlsx", default=None, help="Eiendomsskattelisten (XLSX). Downloaded if omitted.")
+    ap.add_argument("--exempt-xlsx", default=None, help="Fritakslisten (XLSX). Downloaded if omitted.")
+    ap.add_argument("--gdb", default=None, help="Extracted Eiendomskart Teig .gdb. Downloaded if omitted.")
+    ap.add_argument("--no-overlay", action="store_true", help="Don't rewrite viz/public/oslo-district-overlay.geojson.")
+    args = ap.parse_args()
+    build(args.tax_xlsx, args.exempt_xlsx, args.gdb, overlay=not args.no_overlay)
 
 
 if __name__ == "__main__":

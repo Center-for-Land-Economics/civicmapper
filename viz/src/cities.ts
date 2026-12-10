@@ -124,6 +124,13 @@ type CityFile = CityDef & { coords: [number, number] };
 export interface BakeDef {
   label: string;
   state: string;
+  /** Outside the US (bake_cluster.py COUNTRY_DISPLAY): the counties' ISO 3166-1 code and how
+   *  its views show values and areas. Each fills the view field of the same name. */
+  country?: string;
+  displayRegion?: string;
+  currencySymbol?: string;
+  unitSystem?: 'imperial' | 'metric';
+  combinedValueOnly?: boolean;
   filename: string;
   pmtilesFilename: string;
   pmtilesVersion: string;
@@ -170,6 +177,10 @@ function normalizeView(key: string, def: CityDef): CityDef {
     parkingFilename: def.parkingFilename ?? bake.parkingFilename,
     parkingVersion: def.parkingVersion ?? bake.parkingVersion,
     dictionaryKey: def.dictionaryKey ?? def.bake,
+    displayRegion: def.displayRegion ?? bake.displayRegion,
+    currencySymbol: def.currencySymbol ?? bake.currencySymbol,
+    unitSystem: def.unitSystem ?? bake.unitSystem,
+    combinedValueOnly: def.combinedValueOnly ?? bake.combinedValueOnly,
     devCategoryField: def.devCategoryField ?? 'property_land_use_refined',
     origCategoryField: def.origCategoryField ?? 'property_land_use_category',
     jurisdictionGroups: def.jurisdictionGroups ?? groups.map(g => ({
@@ -232,7 +243,7 @@ export const STATE_NAMES: Record<string, string> = {
   ma: 'Massachusetts', md: 'Maryland', mi: 'Michigan',
   mn: 'Minnesota', mo: 'Missouri', ne: 'Nebraska', nj: 'New Jersey', nm: 'New Mexico', ny: 'New York', oh: 'Ohio', ok: 'Oklahoma',
   or: 'Oregon', pa: 'Pennsylvania', ri: 'Rhode Island', tx: 'Texas', ut: 'Utah', va: 'Virginia', wa: 'Washington', wv: 'West Virginia',
-  ee: 'Estonia', dk: 'Denmark'
+  ee: 'Estonia', dk: 'Denmark', no: 'Norway'
 };
 
 /** All valid city keys. */
