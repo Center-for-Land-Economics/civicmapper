@@ -550,6 +550,11 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("39061", "Hamilton", "oh",
            (Source("HAMILTON", "Hamilton County Auditor (CAGIS)", 2026, frame=lambda d: __import__("run_cincinnati").build(county=True, write=False)),),
            view="v-hamiltoncounty"),
+    County("53073", "Whatcom", "wa",
+           (Source("WHATCOM", "Whatcom County Assessor", 2026, frame=lambda d: __import__("run_bellingham").build(county=True, write=False)),),
+           # The City of Bellingham's 25 neighborhoods (augment_bellingham_regions.py overlay).
+           local_layers=(("neighborhood", "Neighborhood", "viz/public/bellingham-neighborhood-overlay.geojson"),),
+           view="v-whatcomcounty"),
     County("53063", "Spokane", "wa",
            (Source("SPOKANE", "Spokane County Assessor", 2026, frame=lambda d: __import__("run_spokane").build(county=True, write=False)),),
            view="v-spokanecounty"),
@@ -571,8 +576,8 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            view="v-ramseycounty"),
     # Michigan assesses by city/township. Wayne: the City of Detroit's own build (current city
     # geometry + 2026 roll) covers the Detroit place; Wayne County Equalization's 2026 roll
-    # (BS&A export) joined to the county's 2018 parcel polygons covers the other 42 units
-    # (run_wayne.py; ~21% of those records have no 2018 polygon). Genesee's county layer
+    # (BS&A export) joined on parcel number to the county's live Parcels_AssessmentData polygons
+    # (edited 2026-10) covers the other 42 units (run_wayne.py; 96% of records matched). Genesee's county layer
     # (GC_Parcels) has SEV but no land value; run_flint county mode can use it, but 77% of
     # parcels would have no land value, so the bake uses Flint's city source only.
     # Genesee has no county view yet: the county index points at the Flint city view.
@@ -583,8 +588,7 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    frame=lambda d: __import__("run_wayne").build(county=True, write=False),
                    raw_dir="wayne",
                    raw_files={"2026-wayne-county-assessments-names-addresses-legal.zip":
-                              "2026-wayne-county-assessments-names-addresses-legal.zip",
-                              "wayne_county_all.zip": "wayne_county_all.zip"})),
+                              "2026-wayne-county-assessments-names-addresses-legal.zip"})),
            view="v-waynecounty"),
     County("26049", "Genesee", "mi",
            (Source("FLINT", "City of Flint Assessor", 2025, frame=lambda d: __import__("run_flint").build(county=False, write=False)),),
@@ -606,9 +610,8 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            (Source("MONONGALIA", "Monongalia County Assessor", 2026, frame=lambda d: __import__("run_morgantown").build(county=True, write=False)),),
            view="v-monongaliacounty"),
     # Cook IL: assessed values / class level of assessment (10/20/25%), newest certified year
-    # per PIN (one triad reassessed a year). Geometry is the 2021 parcel snapshot (77tz-riq7),
-    # still the newest parcel polygon layer on datacatalog.cookcountyil.gov (checked 2026-12-10);
-    # newer ones are only on Cook County's ArcGIS hosts (hub-cookcountyil.opendata.arcgis.com).
+    # per PIN (one triad reassessed a year). Geometry is the Assessor's current parcel layer
+    # (CookViewer3_Parcel on services2.arcgis.com, CUR='Y'); the Socrata portal only has 2021.
     County("17031", "Cook", "il",
            (Source("COOK", "Cook County Assessor", 2025, frame=lambda d: __import__("run_chicago").build(county=True, write=False)),),
            view="v-cookcounty"),
@@ -688,8 +691,13 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("clevelandmetro", "oh", ("39035",), "Cuyahoga County"),
     Bake("cincinnatimetro", "oh", ("39061",), "Hamilton County"),
     Bake("spokanemetro", "wa", ("53063",), "Spokane County", hex_fine_cap=50_000),
+    Bake("bellinghammetro", "wa", ("53073",), "Whatcom County", hex_fine_cap=50_000,
+         local_fields=("neighborhood",)),
     Bake("portlandmetro", "or", ("41051",), "Multnomah County"),
-    Bake("lacounty", "ca", ("06037",), "Los Angeles County", hex_fine_cap=500_000),
+    # California splits many areas into elementary + high-school districts (like Illinois).
+    Bake("lacounty", "ca", ("06037",), "Los Angeles County", hex_fine_cap=500_000,
+         region_fields=("county", "jurisdiction", "congressional_district", "state_senate",
+                        "state_house", "school_district", "school_district_secondary")),
     Bake("twincities", "mn", ("27053", "27123"), "Twin Cities", hex_fine_cap=500_000),
     Bake("detroitmetro", "mi", ("26163",), "Wayne County"),
     Bake("flintmetro", "mi", ("26049",), "Flint"),

@@ -15,11 +15,13 @@ civicmapper-raw-sources/us/us-mi/26163-wayne/2026/ when missing), read from data
     VALUES.TXT  (2,004 chars/record, 926,241 records: real AND personal property, every unit)
     NAMES.TXT   owner names + mailing addresses. NOT READ.
     LEGALS.TXT  legal descriptions. NOT READ.
-- wayne_county_all.zip: Wayne_County_Parcel_Shape_File.shp, the county parcel file last
-  edited 2018-08 (768,119 polygons, EPSG:4326). Only `packedParc` and the geometry are read;
-  its owner name and situs address columns are never loaded.
-Personal data stays out: nothing from NAMES.TXT / LEGALS.TXT / the shapefile's owner fields
-is read, so none of it can reach the output.
+Geometry (live, not a manual download): Wayne County's hosted "Parcels_AssessmentData" layer
+(POLYGONS_URL; data last edited 2026-10-26, 812,735 polygons, all 43 units). Only `pnum` (the
+packed parcel number, the roll's key) and the geometry are requested for the 42 non-Detroit
+units; the layer's owner name and address fields are never requested. Cached in data/wayne/.
+(The 2018 county shapefile, wayne_county_all.zip, matched only 79% of the records.)
+Personal data stays out: nothing from NAMES.TXT / LEGALS.TXT / the layer's owner fields is
+read, so none of it can reach the output.
 
 VALUES.TXT has no layout file in the zip. The fields used were located empirically
 (2026-12, column occupancy + cross-checks against Detroit's own 2026 roll on 308k taxable
@@ -71,7 +73,6 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
-import pyogrio
 from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -80,8 +81,10 @@ from parcel_calculations import add_improvement_ratio_fields, classify_property_
 
 DATA_DIR = ROOT / "data" / "jurisidictions" / "data" / "wayne"
 ROLL_ZIP = DATA_DIR / "2026-wayne-county-assessments-names-addresses-legal.zip"
-SHAPE_ZIP = DATA_DIR / "wayne_county_all.zip"
-SHAPE_MEMBER = "Wayne_County_Parcel_Shape_File.shp"
+POLYGONS_URL = ("https://services1.arcgis.com/b6rkZNtCd6Mx2gvB/arcgis/rest/services/"
+                "Parcels_AssessmentData/FeatureServer/0")
+POLYGON_CACHE = DATA_DIR / "wayne-mi-parcel-polygons.parquet"
+HEADERS = {"User-Agent": "civicmapper-etl/1.0"}
 STEM = "wayne-mi-county-parcels"
 DETROIT_UNIT = "01"
 SQFT_PER_ACRE = 43560.0
@@ -140,19 +143,56 @@ def read_roll(path: Path = ROLL_ZIP) -> pd.DataFrame:
     return roll
 
 
-def read_polygons(path: Path = SHAPE_ZIP) -> gpd.GeoDataFrame:
-    """Polygons keyed by packed parcel number (owner/address columns never loaded)."""
-    g = pyogrio.read_dataframe(f"/vsizip/{path}/{SHAPE_MEMBER}", columns=["packedParc"])
-    g = g.rename(columns={"packedParc": "packed"})
+def _fetch_polygons() -> gpd.GeoDataFrame:
+    """The 42 non-Detroit units from the county layer: pnum + geometry only, paged by OBJECTID."""
+    import requests
+    from concurrent.futures import ThreadPoolExecutor
+    q = f"{POLYGONS_URL}/query"
+    where = "Muni <> 'Detroit' OR Muni IS NULL"
+
+    def get(params, tries=5):
+        for i in range(tries):
+            try:
+                r = requests.post(q, data=params, headers=HEADERS, timeout=180)  # id lists exceed GET limits
+                r.raise_for_status()
+                d = r.json()
+                if "error" in d:
+                    raise RuntimeError(d["error"])
+                return d
+            except Exception:
+                if i == tries - 1:
+                    raise
+                time.sleep(3 * (i + 1))
+
+    ids = sorted(get({"where": where, "returnIdsOnly": "true", "f": "json"})["objectIds"])
+    log(f"Polygon layer: {len(ids):,} non-Detroit polygons; fetching pnum + geometry ...")
+    chunks = [ids[i:i + 1000] for i in range(0, len(ids), 1000)]
+
+    def page(chunk):
+        d = get({"objectIds": ",".join(map(str, chunk)), "outFields": "pnum",
+                 "returnGeometry": "true", "outSR": "4326", "f": "geojson"})
+        return gpd.GeoDataFrame.from_features(d["features"], crs=4326)
+
+    with ThreadPoolExecutor(6) as ex:
+        parts = list(ex.map(page, chunks))
+    g = pd.concat(parts, ignore_index=True)
+    g = gpd.GeoDataFrame(g[["pnum", "geometry"]], geometry="geometry", crs=4326)
+    g.to_parquet(POLYGON_CACHE, index=False)
+    log(f"  cached -> {POLYGON_CACHE.name} ({len(g):,} rows)")
+    return g
+
+
+def read_polygons() -> gpd.GeoDataFrame:
+    """Polygons keyed by packed parcel number (owner/address fields never requested)."""
+    g = gpd.read_parquet(POLYGON_CACHE) if POLYGON_CACHE.exists() else _fetch_polygons()
+    g = g.rename(columns={"pnum": "packed"})
     g["packed"] = g["packed"].astype("string").str.strip().str.upper()
+    # Dearborn's layer numbers are 82 + 10 digits; the roll's are 32 + the same 10 + "00".
     dearborn = g["packed"].str.fullmatch(r"82\d{10}", na=False)
     g.loc[dearborn, "packed"] = "32" + g.loc[dearborn, "packed"].str[2:] + "00"
     log(f"Polygons: {len(g):,} ({int(g['packed'].isna().sum()):,} without a parcel number, "
         f"{int(dearborn.sum()):,} Dearborn numbers remapped)")
-    g = g[g["packed"].notna() & g.geometry.notna()].copy()
-    if g.crs is None:
-        g = g.set_crs(4326)
-    return g
+    return g[g["packed"].notna() & g.geometry.notna()].copy()
 
 
 def categorize(cls: pd.Series) -> pd.Series:
@@ -206,7 +246,7 @@ def build(county: bool = True, write: bool = False, detroit: bool = False) -> gp
     by = r.assign(m=m).groupby("unit").agg(records=("m", "size"), matched=("m", "mean"))
     low = by[by["matched"] < 0.8].sort_values("records", ascending=False)
     if len(low):
-        log("  units under 80% matched (2018 polygon file gaps): "
+        log("  units under 80% matched (polygon layer gaps): "
             + ", ".join(f"{u} {row.matched:.0%} of {row.records:,}" for u, row in low.iterrows()))
     unm = r.loc[~m, "property_class"].value_counts().head(6).to_dict()
     log(f"  unmatched by class: {unm}")

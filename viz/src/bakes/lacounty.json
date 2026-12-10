@@ -6,7 +6,7 @@
  "state": "ca",
  "filename": "lacounty-ca-parcels.parquet",
  "pmtilesFilename": "lacounty-ca-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-schools",
  "parkingFilename": "lacounty-ca-parking-lots.parquet",
  "parkingVersion": "2026-12-10-initial",
  "counties": [
@@ -53,6 +53,11 @@
    "field": "school_district",
    "label": "School District",
    "overlayUrl": "lacounty-school_district-overlay.geojson"
+  },
+  {
+   "field": "school_district_secondary",
+   "label": "High School District",
+   "overlayUrl": "lacounty-school_district_secondary-overlay.geojson"
   }
  ],
  "partial": {
@@ -87,6 +92,14 @@
    "06 Assembly District 67"
   ],
   "school_district": [
+   "Las Virgenes Unified School District",
+   "Lowell Joint Elementary School District",
+   "Mount Baldy Joint Elementary School District",
+   "Snowline Joint Unified School District"
+  ],
+  "school_district_secondary": [
+   "Chaffey Joint Union High School District",
+   "Fullerton Joint Union High School District",
    "Las Virgenes Unified School District",
    "Snowline Joint Unified School District"
   ]
@@ -1033,6 +1046,12 @@
     -118.28,
     34.2216
    ],
+   "Castaic Union School District": [
+    -118.7967,
+    34.4027,
+    -118.5185,
+    34.6181
+   ],
    "Charter Oak Unified School District": [
     -117.8724,
     34.0755,
@@ -1075,6 +1094,24 @@
     -117.9248,
     34.2236
    ],
+   "East Whittier City Elementary School District": [
+    -118.0518,
+    33.9167,
+    -117.9755,
+    33.9897
+   ],
+   "Eastside Union Elementary School District": [
+    -118.095,
+    34.6311,
+    -117.6671,
+    34.8233
+   ],
+   "El Monte City School District": [
+    -118.0731,
+    34.0444,
+    -117.9809,
+    34.1131
+   ],
    "El Rancho Unified School District": [
     -118.1228,
     33.9503,
@@ -1086,6 +1123,482 @@
     33.8872,
     -118.3959,
     33.9313
+   ],
+   "Garvey Elementary School District": [
+    -118.1169,
+    34.0407,
+    -118.0709,
+    34.0802
+   ],
+   "Glendale Unified School District": [
+    -118.3078,
+    34.1188,
+    -118.1816,
+    34.2672
+   ],
+   "Glendora Unified School District": [
+    -117.8901,
+    34.1187,
+    -117.8114,
+    34.2232
+   ],
+   "Gorman Elementary School District": [
+    -118.8946,
+    34.6166,
+    -118.6252,
+    34.8181
+   ],
+   "Hacienda La Puente Unified School District": [
+    -118.0172,
+    33.9725,
+    -117.915,
+    34.0509
+   ],
+   "Hawthorne Elementary School District": [
+    -118.3657,
+    33.9019,
+    -118.3265,
+    33.9309
+   ],
+   "Hermosa Beach City Elementary School District": [
+    -118.4554,
+    33.8431,
+    -118.3847,
+    33.8778
+   ],
+   "Hughes-Elizabeth Lakes Union Elementary School District": [
+    -118.6253,
+    34.6018,
+    -118.3061,
+    34.7309
+   ],
+   "Inglewood Unified School District": [
+    -118.391,
+    33.9237,
+    -118.3177,
+    33.9997
+   ],
+   "Keppel Union Elementary School District": [
+    -118.0797,
+    34.3805,
+    -117.6552,
+    34.6315
+   ],
+   "La Ca\u00f1ada Unified School District": [
+    -118.2221,
+    34.1766,
+    -117.8712,
+    34.3819
+   ],
+   "Lancaster Elementary School District": [
+    -118.2195,
+    34.6311,
+    -118.0412,
+    34.822
+   ],
+   "Las Virgenes Unified School District": [
+    -118.8707,
+    34.0601,
+    -118.6058,
+    34.2058
+   ],
+   "Lawndale Elementary School District": [
+    -118.3705,
+    33.8728,
+    -118.3265,
+    33.9056
+   ],
+   "Lennox Elementary School District": [
+    -118.3701,
+    33.9309,
+    -118.3439,
+    33.9502
+   ],
+   "Little Lake City Elementary School District": [
+    -118.1088,
+    33.9171,
+    -118.0604,
+    33.9571
+   ],
+   "Long Beach Unified School District": [
+    -118.6682,
+    33.2481,
+    -118.0718,
+    33.8855
+   ],
+   "Los Angeles Unified School District": [
+    -118.6786,
+    32.75,
+    -118.1427,
+    34.3524
+   ],
+   "Los Nietos Elementary School District": [
+    -118.0895,
+    33.9462,
+    -118.0424,
+    33.9805
+   ],
+   "Lowell Joint Elementary School District": [
+    -117.9945,
+    33.9173,
+    -117.9164,
+    33.9765
+   ],
+   "Lynwood Unified School District": [
+    -118.2269,
+    33.9039,
+    -118.176,
+    33.9454
+   ],
+   "Manhattan Beach Unified School District": [
+    -118.475,
+    33.861,
+    -118.3787,
+    33.9061
+   ],
+   "Monrovia Unified School District": [
+    -118.0214,
+    34.1093,
+    -117.9754,
+    34.2091
+   ],
+   "Montebello Unified School District": [
+    -118.1773,
+    33.954,
+    -118.0709,
+    34.0519
+   ],
+   "Mount Baldy Joint Elementary School District": [
+    -117.6634,
+    34.2306,
+    -117.6616,
+    34.2331
+   ],
+   "Mountain View Elementary School District": [
+    -118.0556,
+    34.0368,
+    -117.9985,
+    34.08
+   ],
+   "Newhall Elementary School District": [
+    -118.6914,
+    34.3211,
+    -118.4484,
+    34.4354
+   ],
+   "Norwalk-La Mirada Unified School District": [
+    -118.1115,
+    33.8804,
+    -117.9766,
+    33.9277
+   ],
+   "Palmdale Elementary School District": [
+    -118.1853,
+    34.5235,
+    -117.9869,
+    34.6459
+   ],
+   "Palos Verdes Peninsula Unified School District": [
+    -118.4878,
+    33.6666,
+    -118.3152,
+    33.8044
+   ],
+   "Paramount Unified School District": [
+    -118.19,
+    33.8543,
+    -118.1424,
+    33.9254
+   ],
+   "Pasadena Unified School District": [
+    -118.191,
+    34.1171,
+    -117.9774,
+    34.2671
+   ],
+   "Pomona Unified School District": [
+    -117.8454,
+    34.004,
+    -117.7112,
+    34.1078
+   ],
+   "Redondo Beach Unified School District": [
+    -118.4703,
+    33.8146,
+    -118.3525,
+    33.8946
+   ],
+   "Rosemead Elementary School District": [
+    -118.0909,
+    34.0627,
+    -118.0527,
+    34.0919
+   ],
+   "Rowland Unified School District": [
+    -117.9379,
+    33.9457,
+    -117.8496,
+    34.0483
+   ],
+   "San Gabriel Unified School District": [
+    -118.1211,
+    34.077,
+    -118.0733,
+    34.1251
+   ],
+   "San Marino Unified School District": [
+    -118.1419,
+    34.105,
+    -118.0804,
+    34.1374
+   ],
+   "Santa Monica-Malibu Unified School District": [
+    -118.9517,
+    33.9469,
+    -118.4435,
+    34.118
+   ],
+   "Saugus Union Elementary School District": [
+    -118.6078,
+    34.3941,
+    -118.3756,
+    34.6024
+   ],
+   "Snowline Joint Unified School District": [
+    -117.8729,
+    34.3384,
+    -117.6505,
+    34.3972
+   ],
+   "South Pasadena Unified School District": [
+    -118.1784,
+    34.0986,
+    -118.1347,
+    34.1257
+   ],
+   "South Whittier Elementary School District": [
+    -118.0615,
+    33.9169,
+    -118.0239,
+    33.9589
+   ],
+   "Sulphur Springs Union Elementary School District": [
+    -118.4943,
+    34.3371,
+    -118.325,
+    34.5399
+   ],
+   "Temple City Unified School District": [
+    -118.0823,
+    34.0882,
+    -118.0489,
+    34.1308
+   ],
+   "Torrance Unified School District": [
+    -118.4832,
+    33.7805,
+    -118.3083,
+    33.8874
+   ],
+   "Valle Lindo Elementary School District": [
+    -118.082,
+    34.0199,
+    -118.0292,
+    34.0483
+   ],
+   "Walnut Valley Unified School District": [
+    -117.8752,
+    33.9463,
+    -117.7831,
+    34.0644
+   ],
+   "West Covina Unified School District": [
+    -117.966,
+    34.0403,
+    -117.8816,
+    34.0924
+   ],
+   "Westside Union Elementary School District": [
+    -118.6912,
+    34.5581,
+    -118.1477,
+    34.8206
+   ],
+   "Whittier City Elementary School District": [
+    -118.0819,
+    33.9607,
+    -117.9934,
+    34.0425
+   ],
+   "Wilsona Elementary School District": [
+    -117.8809,
+    34.5577,
+    -117.6669,
+    34.6906
+   ],
+   "Wiseburn Unified School District": [
+    -118.3963,
+    33.8946,
+    -118.3612,
+    33.9309
+   ]
+  },
+  "school_district_secondary": {
+   "ABC Unified School District": [
+    -118.1086,
+    33.8154,
+    -118.0114,
+    33.8985
+   ],
+   "Acton-Agua Dulce Unified School District": [
+    -118.3797,
+    34.352,
+    -118.0284,
+    34.5587
+   ],
+   "Alhambra Unified School District": [
+    -118.1693,
+    34.0366,
+    -118.1082,
+    34.1112
+   ],
+   "Alhambra Unified School District (9-12)": [
+    -118.1169,
+    34.0407,
+    -118.0709,
+    34.0802
+   ],
+   "Antelope Valley Union Joint High School District": [
+    -118.8946,
+    34.3805,
+    -117.6552,
+    34.8233
+   ],
+   "Arcadia Unified School District": [
+    -118.0679,
+    34.0965,
+    -118.0061,
+    34.2092
+   ],
+   "Azusa Unified School District": [
+    -117.979,
+    34.0994,
+    -117.647,
+    34.339
+   ],
+   "Baldwin Park Unified School District": [
+    -118.002,
+    34.0608,
+    -117.9427,
+    34.1316
+   ],
+   "Bassett Unified School District": [
+    -118.0095,
+    34.0322,
+    -117.9493,
+    34.0669
+   ],
+   "Bellflower Unified School District": [
+    -118.143,
+    33.8533,
+    -118.1017,
+    33.9098
+   ],
+   "Beverly Hills Unified School District": [
+    -118.4305,
+    34.0531,
+    -118.372,
+    34.1197
+   ],
+   "Bonita Unified School District": [
+    -117.8398,
+    34.0638,
+    -117.7501,
+    34.2232
+   ],
+   "Burbank Unified School District": [
+    -118.3703,
+    34.1426,
+    -118.28,
+    34.2216
+   ],
+   "Centinela Valley Union High School District": [
+    -118.3705,
+    33.8728,
+    -118.3265,
+    33.9502
+   ],
+   "Chaffey Joint Union High School District": [
+    -117.6634,
+    34.2306,
+    -117.6616,
+    34.2331
+   ],
+   "Charter Oak Unified School District": [
+    -117.8724,
+    34.0755,
+    -117.8363,
+    34.1215
+   ],
+   "Claremont Unified School District": [
+    -117.7562,
+    34.0795,
+    -117.6464,
+    34.2971
+   ],
+   "Compton Unified School District": [
+    -118.274,
+    33.8576,
+    -118.1777,
+    33.9295
+   ],
+   "Covina-Valley Unified School District": [
+    -117.943,
+    34.0449,
+    -117.827,
+    34.1139
+   ],
+   "Culver City Unified School District": [
+    -118.4485,
+    33.9785,
+    -118.3696,
+    34.0351
+   ],
+   "Downey Unified School District": [
+    -118.1782,
+    33.9025,
+    -118.0938,
+    33.9734
+   ],
+   "Duarte Unified School District": [
+    -118.0045,
+    34.1067,
+    -117.9248,
+    34.2236
+   ],
+   "El Monte Union High School District": [
+    -118.0909,
+    34.0199,
+    -117.9809,
+    34.1131
+   ],
+   "El Rancho Unified School District": [
+    -118.1228,
+    33.9503,
+    -118.057,
+    34.0215
+   ],
+   "El Segundo Unified School District": [
+    -118.4989,
+    33.8872,
+    -118.3959,
+    33.9313
+   ],
+   "Fullerton Joint Union High School District": [
+    -117.9945,
+    33.9173,
+    -117.9164,
+    33.9765
    ],
    "Glendale Unified School District": [
     -118.3078,
@@ -1254,6 +1767,18 @@
     34.0403,
     -117.8816,
     34.0924
+   ],
+   "Whittier Union High School District": [
+    -118.1088,
+    33.9167,
+    -117.9755,
+    34.0425
+   ],
+   "William S. Hart Union High School District": [
+    -118.7967,
+    34.3211,
+    -118.325,
+    34.6181
    ],
    "Wiseburn Unified School District": [
     -118.3963,

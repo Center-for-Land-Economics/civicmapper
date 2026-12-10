@@ -437,25 +437,26 @@ def gis_area_sqft(geom):
 
 
 
-def graft_published_condos(final: gpd.GeoDataFrame, ex: pd.DataFrame) -> gpd.GeoDataFrame:
-    """County mode: replace each Duluth condo common-area parcel (PROPCLAS 122/322, $0 on layer 7)
-    with the published city row that already carries its merged units' values.
+def graft_published_condos(final: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+    """County mode: replace each Duluth condo shell parcel (near-$0 on layer 7) with the
+    published city row that already carries its merged units' values.
 
     The published duluth-ga-parcels.parquet (2026-09-11) merged 749 unit records into 31
     developments from the per-unit Tax Master, which Gwinnett has since removed. Matching is
-    spatial: a common-area parcel takes the published row whose polygon holds its
-    representative point, and only when that row is worth more. Condo units outside Duluth
-    stay unvalued (the county view notes say so)."""
+    spatial: a layer-7 parcel takes the published row whose polygon holds its representative
+    point when it is worth under 5% of that row. The shells are not only 122/322 common areas:
+    some carry a token $1,000-$2,000 or are classed vacant land. Ordinary reassessment moves
+    (an industrial parcel -25%) are far above 5% and are left alone. Condo units outside
+    Duluth stay unvalued (the county view notes say so)."""
     import legacy_frames
     pub = legacy_frames.fetch(PUBLISHED_CITY)
     pub = pub[pd.to_numeric(pub["full_market_value"], errors="coerce") > 0]
-    common = pd.to_numeric(ex["PROPCLAS"], errors="coerce").isin([122, 322]).to_numpy()
-    cand = final[common].copy()
+    cand = final.copy()
     cand["geometry"] = cand.geometry.representative_point()
     hit = gpd.sjoin(cand[["geometry", "full_market_value"]], pub.reset_index(drop=True),
                     predicate="within", how="inner", lsuffix="c", rsuffix="p")
-    hit = hit[pd.to_numeric(hit["full_market_value_p"], errors="coerce")
-              > pd.to_numeric(hit["full_market_value_c"], errors="coerce").fillna(0)]
+    hit = hit[pd.to_numeric(hit["full_market_value_c"], errors="coerce").fillna(0)
+              < 0.05 * pd.to_numeric(hit["full_market_value_p"], errors="coerce")]
     hit = hit[~hit.index.duplicated()]
     cols = [c for c in final.columns if c != "geometry"]
     before = final.loc[hit.index, ["current_full_land_value", "full_market_value"]].sum()
@@ -806,7 +807,7 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
     if final.crs is None or final.crs.to_epsg() != 4326:
         final = final.to_crs("EPSG:4326")
     if county:
-        final = graft_published_condos(final, ex)
+        final = graft_published_condos(final)
     if write:
         # County mode writes under a county name so the shipped city parquet is untouched.
         stem = "gwinnett-ga-county-parcels" if county else "duluth-ga-parcels"
