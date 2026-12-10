@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the flintmetro county bake (Genesee County; docs/county-primitive.md). Data fields come from src/bakes/flintmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'flint' city is untouched.",
+    "Source: City of Flint parcel layer (roll year not stated; last edited 2025-11). Genesee County publishes a county-wide layer, but with SEV only and no land value, so this bake covers Flint only for now; the rest of Genesee is empty.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Flint",
+  "state": "mi",
+  "kind": "city",
+  "bake": "flintmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Flint"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -83.6875,
+    43.0125
+  ]
+}
