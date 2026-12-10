@@ -416,6 +416,15 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("51660", "Harrisonburg city", "va",
            (Source("HBURG", "City of Harrisonburg Assessor", 2026, frame=_legacy_frame("harrisonburg")),),
            view="v-harrisonburg", full_name="Harrisonburg city"),
+    # St. Louis: the independent City (29510) and St. Louis County (29189) share one legacy build
+    # (run_stlouis.py, appraised = market values); each county keeps its own part of that frame
+    # (build_county clips a source to its county). Not the legacy stem "stlouis".
+    County("29510", "St. Louis city", "mo",
+           (Source("STLCITY", "City of St. Louis Assessor", 2026, frame=_legacy_frame("stlouis")),),
+           view="v-stlouis", full_name="St. Louis city"),
+    County("29189", "St. Louis", "mo",
+           (Source("STLCO", "St. Louis County Assessor", 2026, frame=_legacy_frame("stlouis")),),
+           view="v-stlouiscounty"),
     County("51680", "Lynchburg city", "va",
            (Source("LYNCH", "City of Lynchburg Assessor", 2026, frame=_legacy_frame("lynchburg")),),
            view="v-lynchburg", full_name="Lynchburg city"),
@@ -653,6 +662,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("harrisonburgmetro", "va", ("51660",), "Harrisonburg"),
     Bake("lynchburgmetro", "va", ("51680",), "Lynchburg"),
     Bake("newportnewsmetro", "va", ("51700",), "Newport News"),
+    Bake("stlouismetro", "mo", ("29510", "29189"), "St. Louis"),
     # Bexar alone for now (Comal/Guadalupe slivers of San Antonio not yet included).
     # Not "sanantonio": that stem is the legacy city's blob.
     Bake("sanantoniometro", "tx", ("48029",), "San Antonio region"),
