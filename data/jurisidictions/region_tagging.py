@@ -44,6 +44,9 @@ import geopandas as gpd
 import pandas as pd
 import shapely
 
+import regions_intl
+from regions_intl import is_us, unit_country
+
 HERE = Path(__file__).resolve().parent
 TIGER_DIR = HERE / "data" / "tiger"
 TIGER_BASE = "https://www2.census.gov/geo/tiger/TIGER2025"
@@ -75,7 +78,13 @@ SCHOOL_PARTS = {
 
 def group_label(field: str, county_fips) -> str:
     """Region group label for a bake. "Municipality" where municipalities come from county
-    subdivisions (PA has boroughs and townships, not "city / town")."""
+    subdivisions (PA has boroughs and townships, not "city / town"). A non-US bake's `county`
+    is its country's local unit (regions_intl: "Municipality (kommune)")."""
+    countries = {unit_country(f) for f in county_fips}
+    if countries and "us" not in countries:
+        if field != "county":
+            raise KeyError(f"{field} is a US region field")
+        return regions_intl.group_label(next(iter(countries)))
     states = {f[:2] for f in county_fips}
     if field == "jurisdiction" and states and states <= JURISDICTION_FROM_COUSUB:
         return "Municipality"
@@ -210,7 +219,9 @@ def _names(field: str, g: gpd.GeoDataFrame, state_fips: str) -> pd.Series:
 
 
 def county_boundary(fips: str):
-    """The county polygon (shapely, EPSG:4326)."""
+    """The county polygon (shapely, EPSG:4326). Non-US ids ("no-0301") come from regions_intl."""
+    if not is_us(fips):
+        return regions_intl.unit_row(fips).geometry
     g = tiger("county", fips[:2])
     row = g[g["GEOID"] == fips]
     if row.empty:
@@ -219,6 +230,8 @@ def county_boundary(fips: str):
 
 
 def county_name(fips: str) -> str:
+    if not is_us(fips):
+        return str(regions_intl.unit_row(fips)["name"])
     g = tiger("county", fips[:2])
     return str(g.loc[g["GEOID"] == fips, "name"].iloc[0])
 
@@ -278,8 +291,11 @@ def local_polygons(path: str, county_fips: list[str]) -> gpd.GeoDataFrame:
 
 
 def _counties(county_fips: list[str]) -> gpd.GeoDataFrame:
-    """The bake's county polygons, across however many states they span."""
-    g = pd.concat([tiger("county", st) for st in sorted({f[:2] for f in county_fips})], ignore_index=True)
+    """The bake's county polygons, across however many states (or countries) they span."""
+    us = [f for f in county_fips if is_us(f)]
+    parts = [tiger("county", st) for st in sorted({f[:2] for f in us})]
+    parts += [regions_intl.units(c) for c in sorted({unit_country(f) for f in county_fips} - {"us"})]
+    g = pd.concat(parts, ignore_index=True)
     g = gpd.GeoDataFrame(g, geometry="geometry", crs=4326)
     return g[g["GEOID"].isin(county_fips)]
 
@@ -293,6 +309,8 @@ def region_polygons(field: str, county_fips: list[str], simplify_m: float = 15.0
     if field == "county":
         out = counties[["name", "geometry"]].copy()
         out["partial"] = False
+    elif not all(is_us(f) for f in county_fips):
+        raise KeyError(f"{field} is a US region field; non-US bakes carry only `county`")
     else:
         # A bake can span states (the DC region): one TIGER layer per state, stacked.
         layer = pd.concat([tiger(field, st) for st in sorted({f[:2] for f in county_fips})], ignore_index=True)

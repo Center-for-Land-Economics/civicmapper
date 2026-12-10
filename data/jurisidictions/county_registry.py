@@ -3,7 +3,9 @@
 Three layers, each with one job:
 
   COUNTY  (geography)  one parquet per county or county-equivalent, keyed by 5-digit FIPS,
-                       covering exactly the Census county polygon. Every parcel is tagged with
+                       covering exactly the Census county polygon. Outside the US the unit is
+                       the country's local government, keyed "<iso3166-1>-<local id>"
+                       ("no-0301" = Oslo kommune; regions_intl.py). Every parcel is tagged with
                        every region it falls in (region_tagging.py). Built by build_county.py.
   SOURCE  (assessment) the assessment dataset(s) that fill a county. Usually one (the county
                        appraisal district / assessor). When a city assesses itself, the county
@@ -61,9 +63,9 @@ class Source:
 
 @dataclass(frozen=True)
 class County:
-    fips: str                    # 5-digit state+county FIPS, e.g. "48085"
+    fips: str                    # 5-digit state+county FIPS, e.g. "48085"; non-US "no-0301"
     name: str                    # "Collin"
-    state: str                   # two-letter, lower-case
+    state: str                   # two-letter, lower-case (non-US: the ISO 3166-2 subdivision, "03")
     sources: tuple[Source, ...]
     view: str                    # frontend view key for this county (viz/src/cities/<view>.json)
     public_names: tuple[str, ...] = ()   # extra public-owner keywords (tx_common has the generic ones)
@@ -89,7 +91,12 @@ class County:
         """Where this county's raw source files live in the private `civicmapper-raw-sources`
         Azure container: <iso3166-1>/<iso3166-2>/<local unit id>-<name>/, then one folder per tax
         year. The country level keeps the top of the container short and browsable."""
-        return f"{self.country}/{self.region_code}/{self.fips}-{self.name.lower().replace(' ', '')}/"
+        return f"{self.country}/{self.region_code}/{self.local_id}-{self.name.lower().replace(' ', '')}/"
+
+    @property
+    def local_id(self) -> str:
+        """The unit's own id without the country prefix: "48085", "0301"."""
+        return self.fips.split("-", 1)[1] if "-" in self.fips else self.fips
 
     @property
     def slug(self) -> str:
@@ -97,7 +104,10 @@ class County:
 
     @property
     def label(self) -> str:
-        return self.full_name or f"{self.name} County"
+        if self.full_name:
+            return self.full_name
+        # Outside the US the unit is named as it is ("Oslo"), not "<name> County".
+        return f"{self.name} County" if self.country == "us" else self.name
 
 
 @dataclass(frozen=True)
@@ -119,6 +129,17 @@ class Bake:
     # they are, superseded by a bigger bake. bake_cluster.py refuses to re-bake it, and it is
     # skipped by bake_for_county() and the county index, so its counties can join the new bake.
     frozen: bool = False
+    # Outside the US: the counties' country, and whether its value is TOTAL property value only
+    # (no land/building split; the views then say "value", never "land value"). Both reach the
+    # views through viz/src/bakes/<key>.json (COUNTRY_DISPLAY adds currency + units).
+    country: str = "us"
+    combined_value_only: bool = False
+
+
+# Display defaults a non-US bake hands its views (cities.ts normalizeView).
+COUNTRY_DISPLAY = {
+    "no": {"displayRegion": "Norway", "currencySymbol": "kr ", "unitSystem": "metric"},
+}
 
 
 # ── Texas sources (lazy: the CAD modules pull in geopandas + network helpers) ────────────────
@@ -591,6 +612,14 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("17031", "Cook", "il",
            (Source("COOK", "Cook County Assessor", 2025, frame=lambda d: __import__("run_chicago").build(county=True, write=False)),),
            view="v-cookcounty"),
+    # ── Outside the US (regions_intl.py): the unit is the country's municipality. Oslo kommune is
+    # also its own county (fylke 03), like Denver. Values: the 2026 property-tax list, TOTAL value
+    # at market basis (run_oslo.py), so the bake is combined_value_only.
+    County("no-0301", "Oslo", "03",
+           (Source("OSLO", "Oslo kommune, eiendomsskattelisten", 2026,
+                   frame=lambda d: __import__("run_oslo").build(overlay=False, write=False)),),
+           view="v-oslo", country="no",
+           local_layers=(("district", "City district (bydel)", "viz/public/oslo-district-overlay.geojson"),)),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -674,7 +703,23 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("chicagometro", "il", ("17031",), "Cook County",
          region_fields=("county", "jurisdiction", "congressional_district", "state_senate",
                         "state_house", "school_district", "school_district_secondary")),
+    # The first non-US bake. Not "oslo": that stem is the legacy city's blob (oslo-oslo-no-...).
+    # Only `county` from the region fields (the rest are US layers) plus Oslo's bydeler.
+    Bake("oslometro", "no", ("no-0301",), "Oslo", region_fields=("county",),
+         local_fields=("district",), hex_ladder="city", country="no", combined_value_only=True),
 ]}
+
+
+def _check() -> None:
+    for b in BAKES.values():
+        countries = {COUNTIES[f].country for f in b.counties}
+        if countries != {b.country}:
+            raise ValueError(f"bake {b.key}: counties are in {sorted(countries)}, bake says {b.country!r}")
+        if b.country != "us" and set(b.region_fields) - {"county"}:
+            raise ValueError(f"bake {b.key}: non-US bakes carry only the `county` region field")
+
+
+_check()
 
 
 def bake_for_county(fips: str) -> Bake | None:

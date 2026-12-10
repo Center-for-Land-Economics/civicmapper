@@ -32,11 +32,19 @@ them**. Never migrate cities you were not asked to work on.
 |---|---|
 | Re-running the city's ETL for new data (new tax year or roll) | Bulk re-bakes for tooling changes (`rebake_pmtiles_cities.py`, version bumps) |
 | Fixing its parcel data or changing its sources | Frontend-only edits, dictionary or label tweaks, `cities/<key>.json` config changes |
-| Adding a county, district or city that overlaps it | Non-US cities (no county analogue defined yet) |
+| Adding a county, district or city that overlaps it | |
 | It spans counties and needs any data fix | Places listed as "stay legacy" in docs/county-primitive.md's overlap register |
 
 **A new place is always county-first:** add its county or counties to
 `data/jurisidictions/county_registry.py`, not a new `run_<city>.py`.
+
+**Outside the US the "county" is the municipality** (docs/county-primitive.md, "Outside the
+US"; pilot: Oslo, `no-0301` / bake `oslometro` / view `v-oslo`). Id `<iso3166-1>-<unit code>`,
+boundaries from a `regions_intl.PROVIDERS` entry (add one for a new country: Kartverket-style
+national municipality file), `region_fields=("county",)` plus local layers, and the bake's
+`country` / `combined_value_only` drive currency, metric units and value wording. Write the
+bake's dictionary by hand (the generated one has US labels). A country with no provider yet
+(Estonia, Denmark) needs the provider before its city can migrate.
 
 **Migrating a legacy city: the steps.** One city per PR; the legacy flip goes in a later PR.
 1. **Which counties:** the city's TIGER place polygon ∩ counties
