@@ -526,6 +526,18 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("39035", "Cuyahoga", "oh",
            (Source("CUYAHOGA", "Cuyahoga County Fiscal Officer", 2026, frame=lambda d: __import__("run_cleveland").build(county=True, write=False)),),
            view="v-cuyahogacounty"),
+    County("39061", "Hamilton", "oh",
+           (Source("HAMILTON", "Hamilton County Auditor (CAGIS)", 2026, frame=lambda d: __import__("run_cincinnati").build(county=True, write=False)),),
+           view="v-hamiltoncounty"),
+    County("53063", "Spokane", "wa",
+           (Source("SPOKANE", "Spokane County Assessor", 2026, frame=lambda d: __import__("run_spokane").build(county=True, write=False)),),
+           view="v-spokanecounty"),
+    County("41051", "Multnomah", "or",
+           (Source("MULTNOMAH", "Multnomah County Assessment & Taxation", 2026, frame=lambda d: __import__("run_portland").build(county=True, write=False)),),
+           view="v-multnomahcounty"),
+    County("06037", "Los Angeles", "ca",
+           (Source("LOSANGELES", "Los Angeles County Assessor", 2026, frame=lambda d: __import__("run_culvercity").build(county=True, write=False)),),
+           view="v-lacounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -592,6 +604,10 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("gwinnettmetro", "ga", ("13135",), "Gwinnett County"),
     Bake("albuquerquemetro", "nm", ("35001",), "Bernalillo County"),
     Bake("clevelandmetro", "oh", ("39035",), "Cuyahoga County"),
+    Bake("cincinnatimetro", "oh", ("39061",), "Hamilton County"),
+    Bake("spokanemetro", "wa", ("53063",), "Spokane County", hex_fine_cap=50_000),
+    Bake("portlandmetro", "or", ("41051",), "Multnomah County"),
+    Bake("lacounty", "ca", ("06037",), "Los Angeles County", hex_fine_cap=500_000),
 ]}
 
 
