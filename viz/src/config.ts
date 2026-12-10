@@ -1,5 +1,5 @@
 import { API_BASE as ENV_API_BASE } from './env';
-import { CITIES, resolveCityKey, cityAvailable } from './cities';
+import { CITIES, resolveCityKey, cityAvailable, replacementFor } from './cities';
 
 // Repo migrated to Center-for-Land-Economics/civicmapper (2026-07-07).
 
@@ -177,10 +177,20 @@ export const UNDERUTILIZED_DEFAULTS = ['Vacant', 'Parking Lot', 'Underdeveloped'
 function getCityFromUrl() {
   try {
     const u = new URL(window.location.href);
-    const key = resolveCityKey(u.searchParams.get('city'));
+    let key = resolveCityKey(u.searchParams.get('city'));
     // Dev-only cities (e.g. 'harris') load on localhost only; stage-'dev' views (county-bake
     // previews) also on the dev deployment. Anywhere else even ?city= falls back to the default.
-    if (!cityAvailable(key)) return 'southbend' as const;
+    if (!cityAvailable(key)) key = 'southbend';
+    // A legacy city with a county-bake view that may load here opens as that view (and the URL
+    // says so). ?legacy=1 keeps the legacy city, for side-by-side checks.
+    const view = u.searchParams.get('legacy') === '1' ? null : replacementFor(key);
+    if (view) {
+      key = view;
+      if (u.searchParams.has('city')) {
+        u.searchParams.set('city', view);
+        history.replaceState(history.state, '', u.toString());
+      }
+    }
     return key;
   } catch {
     return 'southbend' as const;

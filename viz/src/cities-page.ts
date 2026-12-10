@@ -10,7 +10,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import './maplibre-worker';
-import { CITIES, CITY_KEYS, CITY_COORDS, STATE_NAMES, cityAvailable, type CityKey } from './cities';
+import { CITIES, CITY_KEYS, CITY_COORDS, STATE_NAMES, cityAvailable, replacementFor, type CityKey } from './cities';
 
 // The IBX dataset is an alternate NYC layer that overlaps the nyc dot — keep it out of the picker.
 // devOnly cities (e.g. 'harris') are never listed; they're reachable only via ?city= on localhost.
@@ -19,9 +19,15 @@ import { CITIES, CITY_KEYS, CITY_COORDS, STATE_NAMES, cityAvailable, type CityKe
 // replace (two "Plano" dots would be confusing), and the group makes clear what they are.
 // A stage-'dev' city that is NOT a bake view (a new legacy city such as Oslo) has nothing under
 // it, so it keeps its dot and its country/state group, on localhost + dev only.
-const PICKER_KEYS = CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly
-  && (!CITIES[k].stage || (!CITIES[k].bake && cityAvailable(k))));
-const PREVIEW_KEYS = CITY_KEYS.filter((k) => CITIES[k].stage === 'dev' && !!CITIES[k].bake && cityAvailable(k));
+// Where a legacy city has a county-bake view that may load here (replacementFor), the view takes
+// its place: the legacy city is left out, and the view gets the dot and the state-group row.
+// So on localhost + dev, Plano is the v-plano view; prod still lists the legacy city.
+const REPLACING = new Set(
+  CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly).map((k) => replacementFor(k)).filter(Boolean) as CityKey[]);
+const PICKER_KEYS = CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly && !replacementFor(k)
+  && (!CITIES[k].stage || (!CITIES[k].bake && cityAvailable(k)) || REPLACING.has(k)));
+const PREVIEW_KEYS = CITY_KEYS.filter((k) => CITIES[k].stage === 'dev' && !!CITIES[k].bake && cityAvailable(k)
+  && !REPLACING.has(k));
 
 interface PickerCity {
   key: CityKey;

@@ -107,6 +107,10 @@ export interface CityDef {
    *  first with only the focus region lit (the rest of the bake drawn as grey context), the map
    *  opens on its bounds, and its outline is drawn. Omit for a whole-bake view. */
   focus?: { field: string; value: string };
+  /** Legacy city keys this view stands in for, when they aren't simply its own key minus 'v-'
+   *  (v-plano replaces plano without saying so). Wherever the view may load, the legacy city is
+   *  left out of the picker and ?city=<legacy> opens the view instead. See replacementFor(). */
+  replaces?: string[];
   /** What kind of place the view is; groups the breadcrumb switcher (and, later, the picker). */
   kind?: 'county' | 'city' | 'district';
   /** Dictionary file key (src/dictionaries/<key>.json) when it isn't the city key (views share
@@ -230,6 +234,23 @@ export function cityAvailable(key: CityKey, audience: Audience = currentAudience
   if (def.devOnly) return audience === 'local';
   if (def.stage === 'dev') return audience !== 'prod';
   return true;
+}
+
+/** Legacy city key -> the county-bake view that replaces it: v-<key> for <key>, plus any
+ *  view's explicit `replaces`. Only legacy (non-bake) cities are replaced. */
+export const REPLACED_BY: Record<CityKey, CityKey> = {};
+for (const [key, def] of Object.entries(CITIES)) {
+  if (!def.bake) continue;
+  const legacy = [...(key.startsWith('v-') ? [key.slice(2)] : []), ...(def.replaces ?? [])];
+  for (const l of legacy) if (CITIES[l] && !CITIES[l].bake) REPLACED_BY[l] = key;
+}
+
+/** The view to show instead of legacy city `key` for this audience, or null. The view must be
+ *  allowed to load here: stage-'dev' views replace on localhost and the dev deployment, and
+ *  prod keeps the legacy city until the view is promoted (stage dropped). */
+export function replacementFor(key: CityKey, audience: Audience = currentAudience()): CityKey | null {
+  const view = REPLACED_BY[key];
+  return view && cityAvailable(view, audience) ? view : null;
 }
 
 /** Every view key sharing `bake`, in file order. */
