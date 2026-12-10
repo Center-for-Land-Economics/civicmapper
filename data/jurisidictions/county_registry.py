@@ -548,6 +548,17 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("27123", "Ramsey", "mn",
            (Source("RAMSEY", "Ramsey County Assessor", 2026, frame=lambda d: __import__("run_stpaul").build(county=True, write=False)),),
            view="v-ramseycounty"),
+    # Michigan assesses by city/township. Wayne has no county-wide layer with values (only 2018
+    # polygon copies), so Detroit's own source is the whole Wayne source for now. Genesee's
+    # county layer (GC_Parcels) has SEV but no land value; run_flint county mode can use it, but
+    # 77% of parcels would have no land value, so the bake uses Flint's city source only.
+    # Neither county has its own view yet: the county index points at the city view.
+    County("26163", "Wayne", "mi",
+           (Source("DETROIT", "City of Detroit Assessor", 2026, frame=lambda d: __import__("run_detroit").build(county=True, write=False)),),
+           view="v-detroit"),
+    County("26049", "Genesee", "mi",
+           (Source("FLINT", "City of Flint Assessor", 2025, frame=lambda d: __import__("run_flint").build(county=False, write=False)),),
+           view="v-flint"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -619,6 +630,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("portlandmetro", "or", ("41051",), "Multnomah County"),
     Bake("lacounty", "ca", ("06037",), "Los Angeles County", hex_fine_cap=500_000),
     Bake("twincities", "mn", ("27053", "27123"), "Twin Cities", hex_fine_cap=500_000),
+    Bake("detroitmetro", "mi", ("26163",), "Detroit"),
+    Bake("flintmetro", "mi", ("26049",), "Flint"),
 ]}
 
 
