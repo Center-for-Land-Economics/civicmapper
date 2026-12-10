@@ -798,6 +798,7 @@ function saveSettings(tab: TabKey) {
     smoothThreshold: heightSmoothingThreshold,
     colorMode,
     colorModeV: COLOR_MODE_SETTINGS_VERSION,
+    rampV: RAMP_SETTINGS_VERSION,
     colorInvert,                 // "Invert colors" toggle (distinct from `invert` = invertHeights)
     manualFractions,             // Manual scaling handle positions (fractions of the colour domain)
     scaleFiltered: !!scaleFiltered?.checked
@@ -812,7 +813,13 @@ function loadSettings(tab: TabKey) {
   try {
     const obj = JSON.parse(raw);
     if (obj.field) { fieldSelect.value = obj.field; currentField = obj.field; }
-    if (obj.ramp) rampSelect.value = normalizeRampKey(obj.ramp);
+    if (obj.ramp) {
+      // v2 made 'Viridis sweep' the default. Settings saved before that stored the old default
+      // 'Viridis' for nearly everyone, so move those to the new default (an explicit pick saved
+      // after v2 is kept).
+      const oldDefault = obj.rampV !== RAMP_SETTINGS_VERSION && obj.ramp === 'Viridis';
+      rampSelect.value = oldDefault ? DEFAULT_RAMP_KEY : normalizeRampKey(obj.ramp);
+    }
     if (obj.mult) multInput.value = obj.mult;
     if (obj.units) unitsSelect.value = obj.units;
     // Opacity intentionally NOT restored — it always defaults to 100% (full). Anything < 100
@@ -911,6 +918,7 @@ const COLOR_MODES: readonly ColorMode[] = ['auto', 'equalShare', 'linear', 'quan
 let colorMode: ColorMode = 'auto';   // default
 // Bumped when the stored scaling default changes; see loadSettings' migration.
 const COLOR_MODE_SETTINGS_VERSION = 2;
+const RAMP_SETTINGS_VERSION = 2;
 
 // 0–100 % share fields: Auto shows these linear on a FIXED 0–100 domain (not fitted to the data).
 const PCT_SHARE_FIELDS = new Set(['LAND_PCT_TOTAL', 'IMPR_PCT_TOTAL']);
@@ -965,7 +973,7 @@ function validCurve(c: unknown): number[] | null {
 // The ramp with reverse (ratio tab) + user invert applied — the single source of truth so every
 // paint/legend path stays consistent. XOR: inverting an already-reversed ratio ramp un-reverses it.
 function activeRamp(): string[] {
-  let ramp = COLOR_RAMPS[rampSelect.value] || COLOR_RAMPS['Viridis'];
+  let ramp = COLOR_RAMPS[rampSelect.value] || COLOR_RAMPS[DEFAULT_RAMP_KEY];
   if ((reverseColors !== colorInvert) && ramp.length) ramp = ramp.slice().reverse();
   return ramp;
 }
@@ -2066,7 +2074,7 @@ function renderMapFor(
   }
   const heightScale = (capMeters / pVal) * (Number.isFinite(multiplierFactor) ? multiplierFactor : 1);
 
-  let ramp = COLOR_RAMPS[rampKey] || COLOR_RAMPS['Viridis'];
+  let ramp = COLOR_RAMPS[rampKey] || COLOR_RAMPS[DEFAULT_RAMP_KEY];
   if (reverse && ramp) ramp = ramp.slice().reverse();
 
   const valueExpr = buildValueExpressionFor(field, mode);
