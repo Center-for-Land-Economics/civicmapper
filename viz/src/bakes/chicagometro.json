@@ -6,9 +6,9 @@
  "state": "il",
  "filename": "chicagometro-il-parcels.parquet",
  "pmtilesFilename": "chicagometro-il-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-cook2026",
  "parkingFilename": "chicagometro-il-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-cook2026",
  "counties": [
   {
    "fips": "17031",
