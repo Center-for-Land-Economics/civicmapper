@@ -90,15 +90,25 @@ def group_label(field: str, county_fips) -> str:
         return "Municipality"
     return GROUP_LABELS[field]
 
-USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA", "42": "PA", "08": "CO", "29": "MO", "22": "LA"}
+# State FIPS -> USPS code, for district names ("IL-5", "IL State Senate District 26").
+USPS = {
+    "01": "AL", "02": "AK", "04": "AZ", "05": "AR", "06": "CA", "08": "CO", "09": "CT", "10":
+    "DE", "11": "DC", "12": "FL", "13": "GA", "15": "HI", "16": "ID", "17": "IL", "18": "IN",
+    "19": "IA", "20": "KS", "21": "KY", "22": "LA", "23": "ME", "24": "MD", "25": "MA", "26":
+    "MI", "27": "MN", "28": "MS", "29": "MO", "30": "MT", "31": "NE", "32": "NV", "33": "NH",
+    "34": "NJ", "35": "NM", "36": "NY", "37": "NC", "38": "ND", "39": "OH", "40": "OK", "41":
+    "OR", "42": "PA", "44": "RI", "45": "SC", "46": "SD", "47": "TN", "48": "TX", "49": "UT",
+    "50": "VT", "51": "VA", "53": "WA", "54": "WV", "55": "WI", "56": "WY", "72": "PR",
+}
 
 # States whose municipalities are county subdivisions (MCDs), not all Census places. In
 # Pennsylvania townships are general-purpose governments but not places, so tagging from
 # PLACE would file ~40 Allegheny townships as "Unincorporated". There is no unincorporated
 # land there: every parcel is in a city, borough, township or home-rule municipality, and
-# COUSUB has all of them. Michigan likewise (cities and townships). Add NJ, New England, NY,
-# WI ... here when counties there arrive.
-JURISDICTION_FROM_COUSUB = {"42", "26"}   # PA; MI (cities, townships, charter townships)
+# COUSUB has all of them. Michigan likewise (cities and townships). New England towns (MA, CT,
+# RI) and New Jersey's boroughs/townships are county subdivisions the same way. Add NY, WI ...
+# here when counties there arrive.
+JURISDICTION_FROM_COUSUB = {"42", "26", "25", "09", "34", "44"}   # PA; MI; MA; CT; NJ; RI
 
 
 def log(msg: str) -> None:
@@ -202,7 +212,9 @@ def _names(field: str, g: gpd.GeoDataFrame, state_fips: str) -> pd.Series:
         # Michigan: LSAD 44 township, 49 charter township, both named "<X> Township" (Northville
         # and Plymouth are each a city and a charter township in Wayne). MI villages are places
         # inside a township, not subdivisions, so their parcels file under the township.
-        ok = g["FUNCSTAT"].isin(["A", "F"])
+        # Connecticut's 'C' is a town consolidated with its city (Hartford, New Haven...).
+        # New Jersey: LSAD 44 township too, so Raritan (borough) and Raritan Township stay apart.
+        ok = g["FUNCSTAT"].isin(["A", "F", "C"])
         name = g["NAME"].where(~g["LSAD"].isin(["44", "49"]), g["NAME"] + " Township")
         return name.where(ok)
     if field in ("jurisdiction", "place"):
@@ -264,9 +276,51 @@ def tag_regions(parcels: gpd.GeoDataFrame, county_fips: str,
         hit = hit[~hit.index.duplicated(keep="first")]["name"]
         fill = f"Unincorporated {cname}" if f == "jurisdiction" else NONE
         parcels[f] = hit.reindex(parcels.index).fillna(fill).astype(str)
+        _fold_strays(parcels, f, layer, county_boundary(county_fips))
         vc = parcels[f].value_counts()
         log(f"  {f}: {len(vc)} regions; top {vc.head(4).to_dict()}")
     return parcels
+
+
+# A region is a STRAY when the county's loaded data barely touches it: a few edge parcels of a
+# city-only source whose centers sit just over a town line (Providence parcels in Cranston). Listing
+# such a region would suggest it is loaded. Both tests must hold, so a region that is simply half
+# outside the loaded data (a congressional district beyond a city-only source) is never folded.
+STRAY_COVERAGE = 0.02   # loaded parcel area / the region's land inside the county
+STRAY_SHARE = 0.01      # the region's share of the county's parcels
+EQUAL_AREA = 5070       # CONUS Albers
+
+
+def _fold_strays(parcels: gpd.GeoDataFrame, field: str, layer: gpd.GeoDataFrame, boundary) -> None:
+    """Give a stray region's parcels to the loaded (non-stray) region each overlaps most, else the
+    nearest one. In place. Trading parcels across a line between two loaded regions is left alone."""
+    named = parcels[field].isin(layer["name"])
+    if not named.any():
+        return
+    geo = parcels.geometry.to_crs(EQUAL_AREA)
+    area = geo.area
+    reg = layer[layer["name"].isin(parcels.loc[named, field].unique())][["name", "geometry"]].copy()
+    reg["geometry"] = reg.geometry.intersection(boundary)
+    reg = reg.to_crs(EQUAL_AREA).dissolve(by="name")
+    cover = area[named].groupby(parcels.loc[named, field]).sum() / reg.geometry.area
+    share = parcels.loc[named, field].value_counts() / len(parcels)
+    stray = sorted(set(cover.index[cover < STRAY_COVERAGE]) & set(share.index[share < STRAY_SHARE]))
+    keep = reg.drop(index=stray, errors="ignore")
+    if not stray or keep.empty:
+        return
+    idx = parcels.index[parcels[field].isin(stray)]
+    sub = gpd.GeoDataFrame(geometry=geo.loc[idx], crs=EQUAL_AREA)
+    ov = gpd.overlay(sub.reset_index(names="pid"), keep.reset_index(), how="intersection", keep_geom_type=True)
+    best = (ov.assign(a=ov.area).sort_values("a").drop_duplicates("pid", keep="last")
+            .set_index("pid")["name"]) if len(ov) else pd.Series(dtype=object)
+    rest = idx.difference(best.index)
+    if len(rest):
+        near = gpd.sjoin_nearest(gpd.GeoDataFrame(geometry=sub.loc[rest].representative_point(), crs=EQUAL_AREA),
+                                 keep.reset_index()[["name", "geometry"]], how="left")
+        best = pd.concat([best, near[~near.index.duplicated()]["name"]])
+    moved = parcels.loc[idx, field].value_counts().to_dict()
+    parcels.loc[best.index, field] = best.astype(str).values
+    log(f"  {field}: folded {len(idx):,} parcels of near-empty regions {moved} into loaded neighbours")
 
 
 def tag_local(parcels: gpd.GeoDataFrame, layers) -> gpd.GeoDataFrame:
