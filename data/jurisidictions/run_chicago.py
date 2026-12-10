@@ -35,9 +35,25 @@ Outputs:
 
 Chicago is large (~600k parcels) -> PMTiles. Bake + upload are separate steps:
     python data/scripts/parquet_to_pmtiles.py --city chicago --h3 --wsl --upload
+
+COUNTY MODE (build(county=True) / --county): all of Cook County (17031) for build_county /
+county_registry. Same two Socrata datasets and the same value semantics, just without the
+filters: geometry is every row of 77tz-riq7 (~1.43M rows; pulled in 34 chunks by PIN area
+`pina` 1..33 + a remainder, each cached, ordered by pin10,pinu,:id so offset paging is a
+total order), and assessed values are every Cook township (suburban codes 10-39 + the City
+70-77), 2025 then 2024, one request per township-year. Caches are SEPARATE from the city's
+(cook-il-county-geometry.parquet, cook-il-county-assessed-values.parquet, geom_chunks_county/,
+av_chunks_county/) and the output is cook-il-county-parcels*.parquet, so the shipped city
+parquet is untouched. No city clip: build_county clips to the Census county and tags
+jurisdictions itself. Exemptions are class-based (non-numeric class such as 'EX'/'RR', or no
+assessed value), not owner keywords, so they already cover every government county-wide.
+Note on vintage: 2025 assessed values exist for every township, but Cook reassesses one triad
+a year (City 2024, North 2025, South 2023 -> 2026), so the suburbs' market values come from
+different reassessment years, exactly as the County's own roll does.
 """
 from __future__ import annotations
 
+import argparse
 import os
 import sys
 import time
@@ -63,7 +79,16 @@ AV_CACHE = DATA_DIR / "chicago-il-assessed-values.parquet"
 SOC = "https://datacatalog.cookcountyil.gov/resource"
 PARCEL_DS = f"{SOC}/77tz-riq7"   # ccgisdata - Parcel 2021 (geometry)
 AV_DS = f"{SOC}/uzyt-m557"       # Assessor - Assessed Values
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36"}
+HEADERS = {"User-Agent": "civicmapper-etl/1.0"}
+
+# County mode (Cook County, 17031): separate caches + output stem so the city build is untouched.
+COUNTY_GEOM_CACHE = DATA_DIR / "cook-il-county-geometry.parquet"
+COUNTY_AV_CACHE = DATA_DIR / "cook-il-county-assessed-values.parquet"
+COUNTY_STEM = "cook-il-county-parcels"
+# Every Cook County assessor township: suburban 10-39 (North + South triads) + City 70-77.
+COOK_TOWNSHIPS = [str(t) for t in range(10, 40)] + [str(t) for t in range(70, 78)]
+GEOM_SEL = ("pin10,pina,pinsa,pinb,pinp,pinu,assessorbldgclass,"
+            "assessornbhd,politicaltownship,tifdistrict,the_geom")
 
 CHICAGO_TOWNSHIPS = ["70", "71", "72", "73", "74", "75", "76", "77"]
 # Newest first; per PIN we keep the most recent year that actually carries a value.
@@ -105,7 +130,59 @@ def soc_get(ds, params, *, fmt="json", tries=8, timeout=300):
 
 
 # ── 1. Chicago parcel geometry (cached) ───────────────────────────────────────
-def fetch_geometry():
+def _fetch_geom_pages(where, order, label):
+    """Offset-paged GeoJSON pull of every 77tz-riq7 row matching `where`."""
+    total = int(soc_get(PARCEL_DS, {"$select": "count(1)", "$where": where}).json()[0]["count_1"])
+    pages, off = [], 0
+    while off < total:
+        r = soc_get(PARCEL_DS, {"$where": where, "$select": GEOM_SEL, "$order": order,
+                                "$limit": PAGE, "$offset": off}, fmt="geojson")
+        feats = r.json().get("features", [])
+        if not feats:
+            break
+        gdf = gpd.GeoDataFrame.from_features(feats, crs="EPSG:4326")
+        if not len(gdf):
+            break
+        pages.append(gdf)
+        off += len(gdf)
+        log(f"  {label}: fetched {off:,}/{total:,}")
+        if len(gdf) < PAGE:
+            break
+    if off != total:
+        raise RuntimeError(f"{label}: got {off:,} of {total:,} rows")
+    if not pages:
+        return gpd.GeoDataFrame(columns=GEOM_SEL.replace("the_geom", "geometry").split(","),
+                                geometry="geometry", crs="EPSG:4326")
+    return gpd.GeoDataFrame(pd.concat(pages, ignore_index=True), crs="EPSG:4326")
+
+
+def fetch_county_geometry():
+    """All of Cook County's 77tz-riq7 rows, one cached chunk per PIN area (pina 1..33) plus a
+    remainder chunk, so a throttle stall only re-pulls one chunk."""
+    if COUNTY_GEOM_CACHE.exists():
+        log(f"Using cached county geometry: {COUNTY_GEOM_CACHE.name}")
+        return gpd.read_parquet(COUNTY_GEOM_CACHE)
+    chunk_dir = DATA_DIR / "geom_chunks_county"
+    chunk_dir.mkdir(exist_ok=True)
+    chunks = [(f"pina_{a:02d}", f"pina={a}") for a in range(1, 34)]
+    chunks.append(("pina_other", "pina IS NULL OR pina < 1 OR pina > 33"))
+    for name, where in chunks:
+        cf = chunk_dir / f"{name}.parquet"
+        if cf.exists():
+            continue
+        g = _fetch_geom_pages(where, "pin10,pinu,:id", name)
+        g.to_parquet(cf, index=False)
+        log(f"  geometry {name}: {len(g):,} rows cached")
+    geom = gpd.GeoDataFrame(pd.concat([gpd.read_parquet(chunk_dir / f"{n}.parquet") for n, _ in chunks],
+                                      ignore_index=True), geometry="geometry", crs="EPSG:4326")
+    geom.to_parquet(COUNTY_GEOM_CACHE, index=False)
+    log(f"  cached county geometry -> {COUNTY_GEOM_CACHE.name} ({len(geom):,} rows)")
+    return geom
+
+
+def fetch_geometry(county: bool = False):
+    if county:
+        return fetch_county_geometry()
     if GEOM_CACHE.exists():
         log(f"Using cached geometry: {GEOM_CACHE.name}")
         return gpd.read_parquet(GEOM_CACHE)
@@ -151,17 +228,31 @@ AV_SEL = ("pin,year,class,township_code,certified_land,certified_bldg,certified_
 AV_LIMIT = 250000   # each township-year is ~110k rows; pull in ONE request, not paged
 
 
-def fetch_values():
-    if AV_CACHE.exists():
-        log(f"Using cached assessed values: {AV_CACHE.name}")
-        return pd.read_parquet(AV_CACHE)
+AV_NUM = [f"{s}_{p}" for s in ("certified", "board", "mailed") for p in ("land", "bldg", "tot")]
+
+
+def _numeric_av(df):
+    """Value columns to float on load (coalesce_values does the same to_numeric), which keeps
+    the county-wide frame (~3.7M rows) small. Result is identical to converting later."""
+    for c in AV_NUM:
+        if c in df.columns:
+            df[c] = pd.to_numeric(df[c], errors="coerce")
+    return df
+
+
+def fetch_values(county: bool = False):
+    av_cache = COUNTY_AV_CACHE if county else AV_CACHE
+    townships = COOK_TOWNSHIPS if county else CHICAGO_TOWNSHIPS
+    if av_cache.exists():
+        log(f"Using cached assessed values: {av_cache.name}")
+        return _numeric_av(pd.read_parquet(av_cache))
     # Socrata throttles anonymous clients by request VOLUME, so we make as few requests as
     # possible: ONE request per (year, township) (~16 total) at a high $limit, with a polite
     # gap between them. Each chunk is cached so a stall only re-pulls the one missing chunk.
-    chunk_dir = DATA_DIR / "av_chunks"
+    chunk_dir = DATA_DIR / ("av_chunks_county" if county else "av_chunks")
     chunk_dir.mkdir(exist_ok=True)
     for yr in AV_YEARS:
-        for tc in CHICAGO_TOWNSHIPS:
+        for tc in townships:
             cf = chunk_dir / f"av_{yr}_{tc}.parquet"
             if cf.exists():
                 log(f"  AV {yr} township {tc}: cached ({len(pd.read_parquet(cf)):,})")
@@ -174,10 +265,10 @@ def fetch_values():
             df.to_parquet(cf, index=False)
             log(f"  AV {yr} township {tc}: {len(df):,} rows")
             time.sleep(8)   # stay under the anonymous throttle
-    frames = [pd.read_parquet(f) for f in sorted(chunk_dir.glob("av_*.parquet"))]
+    frames = [_numeric_av(pd.read_parquet(f)) for f in sorted(chunk_dir.glob("av_*.parquet"))]
     av = pd.concat(frames, ignore_index=True)
-    av.to_parquet(AV_CACHE, index=False)
-    log(f"  cached assessed values -> {AV_CACHE.name} ({len(av):,} rows)")
+    av.to_parquet(av_cache, index=False)
+    log(f"  cached assessed values -> {av_cache.name} ({len(av):,} rows)")
     return av
 
 
@@ -328,14 +419,21 @@ def dissolve_by_pin10(geom):
                             geometry="geometry", crs=geom.crs)
 
 
-def main():
-    geom = fetch_geometry()
+def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
+    """Chicago parcels; county=True builds all of Cook County (17031) for build_county /
+    county_registry: same sources and value semantics, whole county, separate caches, no city
+    filter (build_county clips to the Census county and tags jurisdictions).
+    write=False returns the frame without saving."""
+    geom = fetch_geometry(county)
     geom["pin"] = pin14_from_parts(geom)
+    # A handful of rows have no pin10 (5 county-wide); they cannot carry a value, so drop them
+    # before the dissolve (pandas 3 keeps NaN through astype(str), so they'd group as NaN).
+    geom = geom[geom["pin10"].notna() & geom.geometry.notna()].copy()
     geom["pin10"] = geom["pin10"].astype(str).str.zfill(10)
     geom = dissolve_by_pin10(geom)
     log(f"Geometry footprints (unique pin10): {len(geom):,}")
 
-    av10 = coalesce_values(fetch_values())
+    av10 = coalesce_values(fetch_values(county))
     log(f"Value rows aggregated to pin10: {len(av10):,}")
 
     parcel = geom.merge(av10, on="pin10", how="left")
@@ -403,16 +501,30 @@ def main():
     if final.crs is None or final.crs.to_epsg() != 4326:
         final = final.to_crs("EPSG:4326")
 
-    out = DATA_DIR / "chicago-il-parcels.parquet"
-    final.to_parquet(out, index=False)
-    final.to_parquet(DATA_DIR / f"chicago-il-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet", index=False)
-    log(f"SAVED {out} | rows {len(final):,}")
+    if write:
+        # County mode writes under a county name so the shipped city parquet is untouched.
+        stem = COUNTY_STEM if county else "chicago-il-parcels"
+        out = DATA_DIR / f"{stem}.parquet"
+        final.to_parquet(out, index=False)
+        final.to_parquet(DATA_DIR / f"{stem}_{datetime.now().strftime('%Y_%m_%d')}.parquet", index=False)
+        log(f"SAVED {out} | rows {len(final):,}")
     log(f"category: {final['property_land_use_category'].value_counts().to_dict()}")
     log(f"refined: {final['property_land_use_refined'].value_counts(dropna=False).to_dict()}")
     lps = final["land_value_per_sqft"]
     log(f"land_value_per_sqft: p50=${lps.median():.0f} p99=${lps.quantile(.99):.0f} "
         f"p999=${lps.quantile(.999):.0f} max=${lps.max():.0f}")
+    log(f"land value total: ${final['current_full_land_value'].sum() / 1e9:,.2f}B | "
+        f"market value total: ${final['full_market_value'].sum() / 1e9:,.2f}B")
     log("DONE")
+    return final
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Build the Chicago canonical parcel parquet.")
+    ap.add_argument("--county", action="store_true",
+                    help=f"All of Cook County (no city filter); writes {COUNTY_STEM}.parquet")
+    args = ap.parse_args()
+    build(county=args.county, write=True)
 
 
 if __name__ == "__main__":

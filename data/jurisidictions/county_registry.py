@@ -575,6 +575,11 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("54061", "Monongalia", "wv",
            (Source("MONONGALIA", "Monongalia County Assessor", 2026, frame=lambda d: __import__("run_morgantown").build(county=True, write=False)),),
            view="v-monongaliacounty"),
+    # Cook IL: assessed values / class level of assessment (10/20/25%), newest certified year
+    # per PIN (one triad reassessed a year). Geometry is the 2021 parcel snapshot (77tz-riq7).
+    County("17031", "Cook", "il",
+           (Source("COOK", "Cook County Assessor", 2025, frame=lambda d: __import__("run_chicago").build(county=True, write=False)),),
+           view="v-cookcounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -652,6 +657,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("tulsametro", "ok", ("40143",), "Tulsa County"),
     Bake("southbendmetro", "in", ("18141",), "St. Joseph County"),
     Bake("morgantownmetro", "wv", ("54061",), "Monongalia County", hex_fine_cap=50_000),
+    Bake("chicagometro", "il", ("17031",), "Cook County"),
 ]}
 
 
