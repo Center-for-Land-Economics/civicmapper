@@ -72,7 +72,7 @@ PARCELS_URL = ("https://gis.clark.wa.gov/arcgisfedpw/rest/services/ClarkView_Pub
 OUT_FIELDS = ("Prop_id,PropertyUseClass,AcctTypeDesc,TaxStat,MktLandVal,MktBldgVal,"
               "MktTotVal,AssrSqFt,AssrAc,GISSqft,JurisDesc")
 WHERE = "JurisDesc='Vancouver'"
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36",
+HEADERS = {"User-Agent": "civicmapper-etl/1.0",
            "Accept": "application/json, text/plain, */*"}
 SQFT_PER_ACRE = 43560.0
 PAGE = 2000   # Clark County Taxlots maxRecordCount is 2000

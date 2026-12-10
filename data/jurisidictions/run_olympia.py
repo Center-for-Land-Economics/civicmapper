@@ -69,7 +69,7 @@ BOUNDARY_URL = ("https://services.arcgis.com/a83cWFJpXhezKJzd/arcgis/rest/servic
                 "City_Limits/FeatureServer/0/query")
 OUT_FIELDS = ("PARCEL_NO,USE_CODE,PROP_TYPE,PROP_SUBTY,LAND_VALUE,BLDG_VALUE,TOTAL_VALUE,"
               "TOTAL_ACRES,TAXABLE,EXEMPT_TY,STATUS_IND,CURR_USE,OWNER_NAME,SITUS_STRE,SITUS_CITY")
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36",
+HEADERS = {"User-Agent": "civicmapper-etl/1.0",
            "Accept": "application/json, text/plain, */*"}
 SQFT_PER_ACRE = 43560.0
 PAGE = 2000

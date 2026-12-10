@@ -74,7 +74,7 @@ BOUNDARY_URL = ("https://gismaps.kingcounty.gov/arcgis/rest/services/Administrat
                 "KingCo_AdministrativeAreas/MapServer/2/query")
 OUT_FIELDS = ("PIN,PROPTYPE,PREUSE_CODE,PREUSE_DESC,APPRLNDVAL,APPR_IMPR,"
               "LOTSQFT,KCA_ACRES,TAXVAL_RSN,CTYNAME,PROP_NAME,KCTP_ATTN,KCTP_ADDR")
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36",
+HEADERS = {"User-Agent": "civicmapper-etl/1.0",
            "Accept": "application/json, text/plain, */*"}
 SQFT_PER_ACRE = 43560.0
 PAGE = 1000   # King County FeatureServer maxRecordCount is 1000

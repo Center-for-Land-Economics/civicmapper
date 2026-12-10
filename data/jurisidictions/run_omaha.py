@@ -96,7 +96,7 @@ OUT_FIELDS = (
     "CONDITION,CONDO,SUBNO,ACRES,SQ_FEET,ASSESSOR,X_COORD,Y_COORD"
 )
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+    "User-Agent": "civicmapper-etl/1.0",
     "Accept": "application/json, text/plain, */*",
 }
 PAGE = 2000  # the layer's maxRecordCount

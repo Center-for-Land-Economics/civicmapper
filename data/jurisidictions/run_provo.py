@@ -99,7 +99,7 @@ OUT_FIELDS = (
     "TOTAL_ABOVE_GRADE_AREA,GLA_WEIGHTED_YRBLT,TOTAL_IMP_COUNT"
 )
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+    "User-Agent": "civicmapper-etl/1.0",
     "Accept": "application/json, text/plain, */*",
 }
 PAGE = 1000

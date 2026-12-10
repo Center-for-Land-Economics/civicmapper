@@ -121,7 +121,7 @@ CITY_AREA = f"{ORG}/City_Area/FeatureServer/0/query"
 # Address Points is layer 16 (NOT 0) on its FeatureServer — the service exposes a single
 # layer at that id, so /0 answers "Invalid URL".
 ADDR_PTS = f"{ORG}/Address_Points/FeatureServer/16/query"
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36",
+HEADERS = {"User-Agent": "civicmapper-etl/1.0",
            "Accept": "application/json, text/plain, */*"}
 SQFT_PER_ACRE = 43560.0
 PAGE = 2000
