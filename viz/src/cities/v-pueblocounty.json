@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the pueblometro county bake (Pueblo County; docs/county-primitive.md). Data fields come from src/bakes/pueblometro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'pueblo' city is untouched.",
+    "Values are the Pueblo County Assessor parcel layer (run_pueblo.build(county=True)). Zoning is City of Pueblo only: parcels outside the city have no zone code."
+  ],
+  "displayName": "Pueblo County",
+  "state": "co",
+  "kind": "county",
+  "bake": "pueblometro",
+  "focus": {
+    "field": "county",
+    "value": "Pueblo County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -104.5522,
+    38.1309
+  ]
+}
