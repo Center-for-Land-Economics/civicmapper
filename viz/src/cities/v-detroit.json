@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the detroitmetro county bake (Wayne County; docs/county-primitive.md). Data fields come from src/bakes/detroitmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'detroit' city is untouched.",
+    "Source: City of Detroit Assessor (2026 tentative roll). Wayne County has no county-wide parcel layer with values (Michigan assesses by city/township), so this bake covers Detroit only; the rest of Wayne is empty.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Detroit",
+  "state": "mi",
+  "kind": "city",
+  "bake": "detroitmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Detroit"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -83.0458,
+    42.3314
+  ]
+}
