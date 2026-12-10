@@ -1,8 +1,8 @@
 {
   "_config": {
     "usePmtiles": true,
-    "pmtilesUrl": "jeffcometro-co-parcels.pmtiles",
-    "pmtilesMetadataUrl": "jeffcometro-co-parcels-metadata.json",
+    "pmtilesUrl": "denverregion-co-parcels.pmtiles",
+    "pmtilesMetadataUrl": "denverregion-co-parcels-metadata.json",
     "lowZoomOpacityMultiplier": 1.0,
     "parcelMinZoom": 13,
     "hasParkingData": false
