@@ -4,7 +4,7 @@ import './design-system.css';
 import './components.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
-import { initHexSize } from './hexSize';
+import { initHexSize, fitControlRow } from './hexSize';
 import './maplibre-worker';
 import type { ExpressionSpecification as Expression } from 'maplibre-gl';
 // NOTE: the GeoParquet decoder (geoparquet + hyparquet-compressors, ~150 KB) is NOT imported
@@ -2787,7 +2787,7 @@ function setQuality(mode: QualityMode) {
   _qualityMode = mode;
   applyPixelRatio(mode === 'high' ? HIGH_PR : FAST_PR);
   const btn = document.getElementById('btn-quality') as HTMLButtonElement | null;
-  if (btn) btn.textContent = (mode === 'high') ? 'High' : 'Fast';
+  if (btn) btn.textContent = (mode === 'high') ? 'Quality: High' : 'Quality: Fast';
 }
 // Manual High (supersampled, crisp) ↔ Fast (native, smooth) toggle. High costs pan FPS, so it's
 // opt-in; Fast is the default. The resize/flash on switch is acceptable for an explicit click.
@@ -3770,6 +3770,10 @@ function setMode3D(threeD: boolean, animate = true) {
   applyExtrusion();   // re-set extrusion heights (flattened to 0 in 2D)
 }
 toggle3DBtn?.addEventListener('click', () => setMode3D(!is3D));
+// Equal-width 3D / quality / detail row: one shared font size that fits the longest labels.
+fitControlRow();
+window.addEventListener('resize', fitControlRow);
+document.fonts?.ready.then(fitControlRow);
 // Apply the persisted mode on load (snap without animation). 3D needs no camera change.
 refresh3DUI();
 if (!is3D) setMode3D(false, false);

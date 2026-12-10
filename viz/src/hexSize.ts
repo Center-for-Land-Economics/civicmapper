@@ -18,11 +18,6 @@ type Sidecar = {
 
 const PLUS_SOURCE = 'hexplus-src';
 
-function fmtAcres(a: number): string {
-  if (a >= 100) return `${Number(a.toPrecision(2)).toLocaleString()} ac`;
-  if (a >= 10) return `${Math.round(a)} ac`;
-  return `${a.toFixed(1)} ac`;
-}
 function scaleHint(a: number): string {
   if (a >= 5000) return 'a small town';
   if (a >= 800) return 'a few neighborhoods';
@@ -95,19 +90,21 @@ export function initHexSize(opts: {
   }
 
   function renderButton() {
-    // Two lines so it fits a third of the row: a small caption (mode) over the hex size.
-    const put = (mode: string, val: string) => {
-      label!.innerHTML = `<span class="hx-top">Hex · ${mode}</span><span class="hx-val">${val}</span>`;
-    };
-    if (!side) { put('auto', '—'); return; }
-    const z = tileZ();
-    const pick = choice === 'auto' ? null : fmtAcres(side.hexAcres[String(choice)]);
-    if (map.getZoom() >= pmz()) { put('parcels', pick ?? 'Auto'); return; }
-    const shown = applied === 'auto' ? autoRes(z) : applied;
-    const size = shown != null ? fmtAcres(side.hexAcres[String(shown)]) : '—';
-    if (choice === 'auto') put('auto', size);
-    else if (applied === 'auto') put('zoom in', pick!);
-    else put('fixed', size);
+    // One line: "Detail: <H3 resolution>" for what is drawn now (higher = finer). Picked a size
+    // that this zoom doesn't have yet -> the picked number, dimmed, while Auto fills in.
+    // At parcel zoom real parcels draw: "Detail: Max".
+    btn!.classList.remove('hex-pending');
+    if (!side) { label!.textContent = 'Detail: Auto'; return; }
+    if (map.getZoom() >= pmz()) { label!.textContent = 'Detail: Max'; return; }
+    if (choice !== 'auto' && applied === 'auto') {
+      label!.textContent = `Detail: ${choice}`;
+      btn!.classList.add('hex-pending');
+      btn!.title = `Detail ${choice} shows from zoom ${side.layers[String(choice)][0]}; zoom in`;
+      return;
+    }
+    btn!.title = choice === 'auto' ? 'Detail: automatic (changes as you zoom)' : 'Detail: fixed';
+    const shown = applied === 'auto' ? autoRes(tileZ()) : applied;
+    label!.textContent = `Detail: ${shown ?? '—'}`;
   }
 
   function renderMenu() {
@@ -115,7 +112,7 @@ export function initHexSize(opts: {
     const z = tileZ();
     const items: string[] = [
       `<button type="button" class="hex-item${choice === 'auto' ? ' on' : ''}" data-res="auto">`
-      + `<span>Auto</span><small>changes as you zoom</small></button>`,
+      + `<span>Auto</span><small>follows zoom · now ${autoRes(z) ?? '—'}</small></button>`,
       '<div class="hex-sep"></div>',
     ];
     for (const r of resList()) {
@@ -123,7 +120,7 @@ export function initHexSize(opts: {
       const ok = available(r, z);
       items.push(
         `<button type="button" class="hex-item${choice === r ? ' on' : ''}${ok ? '' : ' dis'}" data-res="${r}"${ok ? '' : ' disabled'}>`
-        + `<span>~${fmtAcres(a)}</span><small>≈ ${scaleHint(a)}${ok ? '' : ' · zoom in'}</small></button>`);
+        + `<span>${r}</span><small>≈ ${scaleHint(a)}${ok ? '' : ' · zoom in'}</small></button>`);
     }
     menu!.innerHTML = items.join('');
   }
@@ -159,11 +156,40 @@ export function initHexSize(opts: {
 
   fetch(opts.sidecarUrl)
     .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then((s: Sidecar) => { side = s; btn.disabled = false; btn.title = 'Hex size'; sync(); })
+    .then((s: Sidecar) => { side = s; btn.disabled = false; sync(); })
     .catch(() => {
       btn.disabled = true;
       btn.title = 'Manual hex sizes are not baked for this map yet';
       renderButton();
     });
   renderButton();
+}
+
+
+/** The 3D / quality / detail row: equal-width buttons, one line each, one shared font size —
+ *  the largest that fits every button's LONGEST label variant (so the row never reflows as
+ *  labels change). Re-run on resize. */
+const ROW_VARIANTS: Record<string, string[]> = {
+  toggle3D: ['3D: On', '3D: Off'],
+  'btn-quality': ['Quality: Fast', 'Quality: High'],
+  'btn-hex': ['Detail: Auto', 'Detail: Max', 'Detail: 12'],
+};
+export function fitControlRow() {
+  const row = document.querySelector('.control-row-3') as HTMLElement | null;
+  if (!row) return;
+  const canvas = document.createElement('canvas').getContext('2d')!;
+  let size = 14;
+  for (; size > 9; size -= 0.5) {
+    const ok = Object.entries(ROW_VARIANTS).every(([id, variants]) => {
+      const b = document.getElementById(id);
+      if (!b) return true;
+      const cs = getComputedStyle(b);
+      canvas.font = `${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      const caret = id === 'btn-hex' ? size * 0.65 + 4 : 0;
+      const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+      return variants.every(v => canvas.measureText(v).width + caret + pad + 2 <= b.clientWidth + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth));
+    });
+    if (ok) break;
+  }
+  row.style.setProperty('--row-font', `${size}px`);
 }

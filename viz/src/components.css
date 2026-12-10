@@ -496,17 +496,20 @@
 .mb-4 { margin-bottom: var(--space-4); }
 
 
-/* PROTOTYPE hex-size picker (third button in the 3D / quality row) */
+/* PROTOTYPE 3D / quality / detail row: equal widths, one line, shared font (fitControlRow) */
 .control-row.control-row-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
-.control-row-3 .btn { padding-left: var(--space-2); padding-right: var(--space-2); white-space: nowrap; min-width: 0; overflow: hidden; }
+.control-row-3 .btn {
+  padding-left: var(--space-2); padding-right: var(--space-2);
+  white-space: nowrap; min-width: 0; overflow: hidden; font-size: var(--row-font, var(--text-sm));
+}
 .hex-size { position: relative; }
-.btn-hex { justify-content: space-between; gap: 4px; }
-#btn-hex-label { overflow: hidden; text-overflow: ellipsis; }
+.btn-hex { justify-content: center; gap: 4px; }
 .btn-hex:disabled { opacity: 0.55; }
+.btn-hex.hex-pending .hx-label { opacity: 0.6; }
+.hx-label { overflow: hidden; text-overflow: ellipsis; }
 .hex-caret { font-size: 0.65em; opacity: 0.85; }
-.hex-chip { font-size: 0.78em; font-weight: 500; background: rgba(255, 255, 255, 0.2); border-radius: 4px; padding: 0 4px; margin-left: 3px; }
 .hex-menu {
-  position: absolute; right: 0; top: calc(100% + 4px); width: 230px; z-index: 50;
+  position: absolute; right: 0; top: calc(100% + 4px); width: 240px; z-index: 50;
   background: var(--bg-elevated); border: 1px solid var(--color-gray-200); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg); padding: 4px;
 }
@@ -514,7 +517,7 @@
 .hex-item {
   display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 8px;
   padding: 6px 9px; border: 0; border-radius: 7px; background: none; cursor: pointer;
-  font: inherit; font-size: var(--text-sm); color: var(--color-gray-900); text-align: left;
+  font: inherit; font-size: var(--text-sm); color: var(--color-gray-900); text-align: left; white-space: nowrap;
 }
 .hex-item small { color: var(--color-gray-500); font-size: 0.85em; }
 .hex-item:hover:not(:disabled) { background: var(--color-primary-50); }
@@ -523,7 +526,3 @@
 .hex-item.dis, .hex-item.dis small { color: #b6bdc8; cursor: default; }
 .hex-item.dis small { font-style: italic; }
 .hex-sep { height: 1px; background: var(--color-gray-200); margin: 3px 6px; }
-.control-row-3 .btn { min-height: 40px; }
-.hx-label { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; min-width: 0; }
-.hx-top { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
-.hx-val { font-size: var(--text-sm); }
