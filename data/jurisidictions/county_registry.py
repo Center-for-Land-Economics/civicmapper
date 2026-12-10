@@ -554,8 +554,7 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     # (run_wayne.py; ~21% of those records have no 2018 polygon). Genesee's county layer
     # (GC_Parcels) has SEV but no land value; run_flint county mode can use it, but 77% of
     # parcels would have no land value, so the bake uses Flint's city source only.
-    # Neither county has its own view yet: the county index points at the city view (Wayne
-    # needs viz/src/cities/v-waynecounty.json, then view="v-waynecounty").
+    # Genesee has no county view yet: the county index points at the Flint city view.
     County("26163", "Wayne", "mi",
            (Source("DETROIT", "City of Detroit Assessor", 2026, covers="2622000",
                    frame=lambda d: __import__("run_detroit").build(county=True, write=False)),
@@ -565,7 +564,7 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    raw_files={"2026-wayne-county-assessments-names-addresses-legal.zip":
                               "2026-wayne-county-assessments-names-addresses-legal.zip",
                               "wayne_county_all.zip": "wayne_county_all.zip"})),
-           view="v-detroit"),
+           view="v-waynecounty"),
     County("26049", "Genesee", "mi",
            (Source("FLINT", "City of Flint Assessor", 2025, frame=lambda d: __import__("run_flint").build(county=False, write=False)),),
            view="v-flint"),
