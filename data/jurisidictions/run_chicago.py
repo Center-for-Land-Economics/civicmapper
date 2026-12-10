@@ -7,7 +7,8 @@ Cook County's authoritative GIS host (gis.cookcountyil.gov) is firewalled from t
 environment, but the county mirrors everything we need on its Socrata portal
 (datacatalog.cookcountyil.gov), which is reachable. Three datasets, joined on the 14-digit PIN:
 
-- Parcel geometry: "ccgisdata - Parcel 2021" (77tz-riq7). Multipolygon `the_geom` + the PIN
+- Parcel geometry: "ccgisdata - Parcel 2021" (77tz-riq7), still the newest parcel polygon layer on
+  datacatalog.cookcountyil.gov (catalog checked 2026-12-10: Parcel 2020/2021 and older only). Multipolygon `the_geom` + the PIN
   components (pina/pinsa/pinb/pinp/pinu) + `assessorbldgclass` + a `municipality` field.
   `municipality='Chicago'` is the authoritative Cook County jurisdiction assignment and
   isolates exactly the City of Chicago (612,202 parcels) server-side — no boundary clip

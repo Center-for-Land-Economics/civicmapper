@@ -8,7 +8,20 @@ parquet_to_pmtiles.encode_categoricals; H3_CATEGORICAL_FIELDS lists them):
     congressional_district "TX-3"            (119th Congress)
     state_senate           "State Senate District 8"
     state_house            "State House District 66"
-    school_district        "Plano Independent School District"   (unified districts)
+    school_district        "Plano Independent School District"   (unified, else elementary)
+
+Optional (a bake lists it in Bake.region_fields; build_county tags it only then):
+
+    school_district_secondary  "Township High School District 211" (unified, else secondary)
+
+School districts: most states have only unified (K-12) districts, but some (Illinois above all,
+also CA, TX, OK, OR, MI, MN, GA, VA, ...) split part of their land into elementary (ELSD) and
+secondary (SCSD) districts instead. `school_district` is the parcel's unified district, else its
+elementary one, so it is the one district every parcel's lower grades go to (Cook suburbs were
+'(None)' when it was unified-only). `school_district_secondary` is the high-school counterpart
+(unified, else secondary): in a dual-district state a parcel pays both, so a bake there can show
+both groups. TIGER's three layers don't overlap in practice; where one would, the unified
+district wins (see SCHOOL_PARTS).
 
 Assignment is by each parcel's representative point (always inside the polygon, unlike the
 centroid), so a parcel straddling a line goes wholly to one side and region totals near edges
@@ -44,8 +57,20 @@ LAYERS = {
     "state_senate": ("SLDU", "{st}_sldu", "State Senate District"),
     "state_house": ("SLDL", "{st}_sldl", "State House District"),
     "school_district": ("UNSD", "{st}_unsd", "School District"),
+    "school_district_secondary": ("SCSD", "{st}_scsd", "High School District"),
 }
 GROUP_LABELS = {f: v[2] for f, v in LAYERS.items()}
+# Region fields every county parquet carries. The others in LAYERS are opt-in per bake
+# (Bake.region_fields): each field is one more dominant-value id on every hex.
+STANDARD_FIELDS = ("county", "jurisdiction", "congressional_district", "state_senate", "state_house",
+                   "school_district")
+# School fields are stacked from several TIGER layers, highest precedence first (TIGER folder,
+# file suffix). A parcel takes the first layer that has it; a lower layer's polygon is clipped
+# by the layers above it, so tagging and overlays agree.
+SCHOOL_PARTS = {
+    "school_district": (("UNSD", "{st}_unsd"), ("ELSD", "{st}_elsd")),
+    "school_district_secondary": (("UNSD", "{st}_unsd"), ("SCSD", "{st}_scsd")),
+}
 
 
 def group_label(field: str, county_fips) -> str:
@@ -85,7 +110,47 @@ def _download(url: str, dest: Path) -> Path:
 
 def tiger(field: str, state_fips: str) -> gpd.GeoDataFrame:
     """The TIGER layer behind a region field, for one state, in EPSG:4326 (cached as parquet)."""
+    if field in SCHOOL_PARTS:
+        return _school_layer(field, state_fips)
     folder, suffix, _ = LAYERS[field]
+    return _tiger_file(field, folder, suffix, state_fips)
+
+
+def _school_layer(field: str, state_fips: str) -> gpd.GeoDataFrame:
+    """Unified districts, then elementary (or secondary) districts where there is no unified
+    one. Each part keeps its own cache (tl_2025_<st>_unsd.parquet, ..._elsd, ..._scsd); the
+    stacked result is cached too (tl_2025_<st>_<field>.parquet), since clipping a big state's
+    layers (TX, CA) takes a while."""
+    cache = TIGER_DIR / f"tl_2025_{state_fips}_{field}.parquet"
+    if cache.exists():
+        return gpd.read_parquet(cache)
+    parts, above = [], None
+    for folder, suffix in SCHOOL_PARTS[field]:
+        g = _tiger_file("school_district", folder, suffix, state_fips)
+        if not len(g):
+            continue
+        if above is not None:
+            # Precedence: clip this layer by every layer above it (a no-op where TIGER's layers
+            # partition the state, as they do in Illinois).
+            hit = g.intersects(above)
+            hit[hit] = g.loc[hit].intersection(above).to_crs(6933).area > 1000  # m²: more than a shared edge
+            if hit.any():
+                log(f"  {field}: {int(hit.sum())} {folder} districts clipped by a higher layer")
+                g = g.copy()
+                g.loc[hit, "geometry"] = g.loc[hit, "geometry"].difference(above)
+                g = g[~g.is_empty]
+        parts.append(g)
+        u = g.union_all()
+        above = u if above is None else above.union(u)
+    if not parts:
+        return gpd.GeoDataFrame({"GEOID": [], "name": []}, geometry=[], crs=4326)
+    out = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), geometry="geometry", crs=4326)
+    out.to_parquet(cache)
+    return out
+
+
+def _tiger_file(field: str, folder: str, suffix: str, state_fips: str) -> gpd.GeoDataFrame:
+    """One TIGER file for one state; `field` picks the naming rule (_names)."""
     if field == "jurisdiction" and state_fips in JURISDICTION_FROM_COUSUB:
         folder, suffix = "COUSUB", "{st}_cousub"
     stem = f"tl_2025_{suffix.format(st=state_fips)}"
@@ -159,7 +224,7 @@ def county_name(fips: str) -> str:
 
 
 def tag_regions(parcels: gpd.GeoDataFrame, county_fips: str,
-                fields: tuple[str, ...] = tuple(LAYERS)) -> gpd.GeoDataFrame:
+                fields: tuple[str, ...] = STANDARD_FIELDS) -> gpd.GeoDataFrame:
     """Add one column per region field (in place; returns the frame). Parcels outside every
     region of a layer get "(None)"; for `jurisdiction`, "Unincorporated <County>"."""
     st = county_fips[:2]
@@ -269,6 +334,6 @@ def _areal(geom):
 if __name__ == "__main__":
     fips = sys.argv[1] if len(sys.argv) > 1 else "48085"
     log(f"{county_name(fips)} ({fips})")
-    for f in LAYERS:
+    for f in STANDARD_FIELDS:
         g = region_polygons(f, [fips])
         log(f"  {f}: {len(g)} regions ({int(g['partial'].sum())} partial): {sorted(g['name'])[:6]} ...")

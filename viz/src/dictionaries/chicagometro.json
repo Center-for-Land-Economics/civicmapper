@@ -13,6 +13,7 @@
   "state_senate": "State Senate District",
   "state_house": "State House District",
   "school_district": "School District",
+  "school_district_secondary": "High School District",
   "exemption_flag": "Exemption Flag",
   "property_land_use_category": "Property Category (Original)",
   "property_land_use_refined": "Property Category (Refined)",

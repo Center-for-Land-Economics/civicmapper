@@ -9,7 +9,8 @@
      outside all sources (gaps) or claimed twice (overlap).
   4. The shared Texas pipeline (tx_pipeline.process) runs once on the combined rows, with the
      county polygon as the clip, writing data/counties/<slug>/<slug>-parcels.parquet.
-  5. region_tagging.tag_regions adds the standard region columns in place.
+  5. region_tagging.tag_regions adds the standard region columns in place, plus any optional
+     ones (school_district_secondary) the county's bake lists in region_fields.
 
 Outputs feed bake_cluster.py, which concatenates a bake's counties into one PMTiles archive.
 The `city` argument tx_pipeline takes is only a filename stem here (county slug).
@@ -23,8 +24,8 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 
-from county_registry import COUNTIES, County
-from region_tagging import county_boundary, tag_local, tag_regions, tiger
+from county_registry import COUNTIES, County, bake_for_county
+from region_tagging import STANDARD_FIELDS, county_boundary, tag_local, tag_regions, tiger
 from tx_common import log
 
 HERE = Path(__file__).resolve().parent
@@ -113,9 +114,11 @@ def _build_frames(c: County, data_dir: Path, boundary, areas) -> Path:
     """Sources that hand back finished canonical parcels: keep each source's own assessment
     area (by representative point, which also clips to the county), then tag."""
     from datetime import datetime
+    from raw_sources import ensure_raw
     parts = []
     for s in c.sources:
         log(f"=== {s.label} ({s.year}) -> {c.label} ===")
+        ensure_raw(c, s)  # manual downloads: pulled from the private container when missing
         g = s.frame(data_dir).to_crs(4326).reset_index(drop=True)
         inside = g.geometry.representative_point().within(areas[s.key])
         log(f"  {int(inside.sum()):,} of {len(g):,} parcels inside this source's assessment area")
@@ -129,7 +132,9 @@ def _build_frames(c: County, data_dir: Path, boundary, areas) -> Path:
 def _tag_and_write(c: County, parcels: gpd.GeoDataFrame, data_dir: Path) -> Path:
     out = parquet_path(c)
     log(f"=== Region tagging ({len(parcels):,} parcels) ===")
-    tag_regions(parcels, c.fips)
+    bake = bake_for_county(c.fips)
+    extra = tuple(f for f in (bake.region_fields if bake else ()) if f not in STANDARD_FIELDS)
+    tag_regions(parcels, c.fips, fields=STANDARD_FIELDS + extra)
     tag_local(parcels, c.local_layers)
     parcels["county_fips"] = c.fips
     parcels.to_parquet(out, index=False)
