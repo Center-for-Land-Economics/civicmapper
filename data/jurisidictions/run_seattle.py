@@ -65,6 +65,8 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 # v2 cache: adds taxpayer + property-name fields (for the split-development merge below),
 # so it is a distinct file from the original value-only geometry cache.
 GEOM_CACHE = DATA_DIR / "seattle-wa-geometry-v2.parquet"
+# County mode (all of King County, no Seattle envelope) caches separately so the city cache is untouched.
+COUNTY_GEOM_CACHE = DATA_DIR / "seattle-wa-county-geometry.parquet"
 
 PARCELS_URL = ("https://services.arcgis.com/Ej0PsM5Aw677QF1W/arcgis/rest/services/"
                "PARCEL_ADDRESS_PUB_AREA_3069/FeatureServer/0/query")
@@ -104,22 +106,28 @@ def fetch_boundary():
     return poly, list(bnd.total_bounds)
 
 
-def fetch_parcels(bbox):
-    """Pull King County parcels intersecting the Seattle bbox (envelope filter)."""
-    if GEOM_CACHE.exists():
-        log(f"Using cached geometry: {GEOM_CACHE.name}")
-        return gpd.read_parquet(GEOM_CACHE)
-    minx, miny, maxx, maxy = bbox
-    spatial = {
-        "geometry": f"{minx},{miny},{maxx},{maxy}",
-        "geometryType": "esriGeometryEnvelope",
-        "inSR": 4326,
-        "spatialRel": "esriSpatialRelIntersects",
-    }
+def fetch_parcels(bbox, county: bool = False):
+    """Pull King County parcels intersecting the Seattle bbox (envelope filter).
+    county=True (bbox None): the whole county layer, cached to COUNTY_GEOM_CACHE."""
+    cache = COUNTY_GEOM_CACHE if county else GEOM_CACHE
+    if cache.exists():
+        log(f"Using cached geometry: {cache.name}")
+        return gpd.read_parquet(cache)
+    if county:
+        spatial = {}
+    else:
+        minx, miny, maxx, maxy = bbox
+        spatial = {
+            "geometry": f"{minx},{miny},{maxx},{maxy}",
+            "geometryType": "esriGeometryEnvelope",
+            "inSR": 4326,
+            "spatialRel": "esriSpatialRelIntersects",
+        }
     total = requests.get(PARCELS_URL, params={**spatial, "where": "1=1",
                          "returnCountOnly": "true", "f": "json"},
                          headers=HEADERS, timeout=120).json().get("count", 0)
-    log(f"Pulling {total:,} King County parcels in Seattle bbox (paginated GeoJSON)...")
+    log(f"Pulling {total:,} King County parcels in {'King County' if county else 'Seattle bbox'} "
+        f"(paginated GeoJSON)...")
     pages, off = [], 0
     while off < total:
         gdf = None
@@ -132,7 +140,10 @@ def fetch_parcels(bbox):
                     "orderByFields": "OBJECTID", "f": "geojson",
                 }, headers=HEADERS, timeout=240)
                 r.raise_for_status()
-                gdf = gpd.read_file(io.BytesIO(r.content))
+                if county:  # from_features sidesteps GDAL's "URL rejected: No host part" on big pulls
+                    gdf = gpd.GeoDataFrame.from_features(r.json()["features"], crs="EPSG:4326")
+                else:
+                    gdf = gpd.read_file(io.BytesIO(r.content))
                 break
             except Exception as e:  # noqa: BLE001
                 log(f"  retry {attempt+1} @off {off}: {type(e).__name__}: {e}")
@@ -149,57 +160,11 @@ def fetch_parcels(bbox):
         # requested PAGE, so a short page is NOT the last page — keep going until
         # `off >= total` or a page returns 0 rows (handled above).
     geom = gpd.GeoDataFrame(pd.concat(pages, ignore_index=True), crs="EPSG:4326")
-    geom.to_parquet(GEOM_CACHE, index=False)
-    log(f"  cached geometry -> {GEOM_CACHE.name} ({len(geom):,} rows)")
+    geom.to_parquet(cache, index=False)
+    log(f"  cached geometry -> {cache.name} ({len(geom):,} rows)")
     return geom
 
 
-boundary_poly, bbox = fetch_boundary()
-geom = fetch_parcels(bbox)
-
-# ── clip to City of Seattle (centroid within municipal boundary) ──────────────
-if geom.crs is None:
-    geom = geom.set_crs("EPSG:4326")
-elif geom.crs.to_epsg() != 4326:
-    geom = geom.to_crs("EPSG:4326")
-geom["geometry"] = geom["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
-geom = geom[geom["geometry"].notnull() & geom["geometry"].apply(
-    lambda x: getattr(x, "is_valid", False) and not x.is_empty)].copy()
-rep = geom.geometry.representative_point()
-inside = rep.within(boundary_poly)
-log(f"Centroid-in-Seattle clip: {int(inside.sum()):,} of {len(geom):,} bbox parcels")
-parcel = geom[inside.values].copy()
-
-# ── field cleanup ─────────────────────────────────────────────────────────────
-parcel["acct"] = parcel["PIN"].astype(str).str.strip()
-parcel = parcel[parcel["acct"].ne("") & parcel["acct"].ne("None") & parcel["acct"].ne("nan")]
-for c in ["APPRLNDVAL", "APPR_IMPR", "LOTSQFT", "KCA_ACRES"]:
-    parcel[c] = pd.to_numeric(parcel[c], errors="coerce")
-for c in ["PROPTYPE", "PREUSE_DESC", "TAXVAL_RSN", "PROP_NAME", "KCTP_ATTN", "KCTP_ADDR"]:
-    if c in parcel.columns:
-        parcel[c] = parcel[c].astype(str).str.strip()
-parcel["PREUSE_DESC"] = parcel["PREUSE_DESC"].replace({"nan": "", "None": ""})
-
-parcel = parcel.rename(columns={"APPRLNDVAL": "land_val", "APPR_IMPR": "bld_val"})
-parcel["tot_appr_val"] = parcel["land_val"].fillna(0) + parcel["bld_val"].fillna(0)
-# reported lot area (sqft): LOTSQFT preferred, fall back to KCA_ACRES converted to sqft
-acres_sqft = parcel["KCA_ACRES"] * SQFT_PER_ACRE
-parcel["stated_sqft"] = parcel["LOTSQFT"].where(parcel["LOTSQFT"] > 0, acres_sqft)
-
-# ── dedup multi-polygon parcels (values first — broadcast, never sum; geometry unioned) ──
-ndup = parcel.duplicated(subset=["acct"], keep=False).sum()
-log(f"Rows sharing a PIN (multi-polygon): {ndup:,}")
-if ndup:
-    first_cols = [c for c in parcel.columns if c not in ("geometry", "acct")]
-    agg = {c: "first" for c in first_cols}
-    coll = parcel.groupby("acct", dropna=False).agg(agg).reset_index()
-    gu = parcel.groupby("acct", dropna=False)["geometry"].apply(
-        lambda gs: unary_union([x for x in gs if x is not None]) if any(x is not None for x in gs) else None)
-    coll["geometry"] = gu.values
-    parcel = gpd.GeoDataFrame(coll, geometry="geometry", crs="EPSG:4326")
-log(f"After PIN dedup -> {len(parcel):,}")
-
-# ── exemption flag + classification ──────────────────────────────────────────
 PUBLIC_PREUSE = (  # inherently public / non-market land that leaks past the EX flag
     "Right of Way", "Utility, Public", "Park, Public", "Reserve/Wilderness",
     "Easement", "Tideland", "River/Creek", "Water Body", "Open Space",
@@ -209,12 +174,6 @@ PUBLIC_PREUSE = (  # inherently public / non-market land that leaks past the EX 
 def is_public(desc):
     d = str(desc or "")
     return any(k in d for k in PUBLIC_PREUSE)
-
-
-parcel["exemption_flag"] = (
-    parcel["TAXVAL_RSN"].str.upper().isin(EXEMPT_RSN)
-    | parcel["PREUSE_DESC"].apply(is_public)
-).astype(int)
 
 
 def categorize(desc):
@@ -247,9 +206,6 @@ def categorize(desc):
             "post office", "fire", "museum", "library")):
         return "Commercial"
     return "Other"
-
-
-parcel["PROPERTY_CATEGORY"] = [categorize(d) for d in parcel["PREUSE_DESC"]]
 
 
 def merge_split_developments(gdf, utm_epsg=32610, min_group_impr=100_000,
@@ -359,82 +315,156 @@ def merge_split_developments(gdf, utm_epsg=32610, min_group_impr=100_000,
             .drop(columns=["_own", "_impr", "_land"], errors="ignore"))
 
 
-ex = parcel[parcel["exemption_flag"] == 0].copy()
-ex["property_land_use_category"] = ex["PROPERTY_CATEGORY"]
-ex["land_value"] = pd.to_numeric(ex["land_val"], errors="coerce")
-ex["improvement_value"] = pd.to_numeric(ex["bld_val"], errors="coerce")
-
-# Merge King County's split multi-parcel developments BEFORE classify/area/per-sqft so all
-# downstream fields (ratios, $/sqft, remnant flag, refined class) compute on the merged unit.
-ex = merge_split_developments(ex)
-ex["tot_appr_val"] = ex["land_value"].fillna(0) + ex["improvement_value"].fillna(0)
-
-ex["property_land_use_refined"] = classify_property_refined(
-    ex, sf_cutoff=0.67, other_cutoff=0.50,
-    exclude_categories=("Other",),
-    category_col="property_land_use_category",
-    land_col="land_value", improvement_col="improvement_value",
-    fetch_footprints=False)
-log(f"After exempt filter -> {len(ex):,} (dropped {int(parcel['exemption_flag'].sum()):,} exempt)")
 
 
-# ── canonical fields — LOTSQFT denominator, geodesic fallback ─────────────────
-ex["geometry"] = ex["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
-log("Computing GIS areas...")
-ex["geom_area_sqft"] = ex["geometry"].apply(gis_area_sqft)
-ex.loc[ex["geom_area_sqft"] < 1, "geom_area_sqft"] = np.nan
-ex["reported_sqft"] = pd.to_numeric(ex.get("stated_sqft", np.nan), errors="coerce")
-ex.loc[ex["reported_sqft"] < 1, "reported_sqft"] = np.nan
+def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
+    """City of Seattle parcels; county=True keeps all of King County (no city clip, no envelope
+    prefilter, separate cache) for county_registry's 53033 source. write=False returns the frame
+    without saving."""
+    if county:
+        boundary_poly, bbox = None, None
+    else:
+        boundary_poly, bbox = fetch_boundary()
+    geom = fetch_parcels(bbox, county=county)
 
-use_reported = ex["reported_sqft"] > 0
-ex["land_area_sqft"] = np.where(use_reported, ex["reported_sqft"], ex["geom_area_sqft"])
-ex["area_source"] = np.where(use_reported, "reported", "gis")
-ex["land_area_acres"] = ex["land_area_sqft"] / SQFT_PER_ACRE
-ex["likely_remnant"] = (ex["land_area_sqft"] < 500).astype(int)
+    # ── clip to City of Seattle (centroid within municipal boundary) ──────────────
+    if geom.crs is None:
+        geom = geom.set_crs("EPSG:4326")
+    elif geom.crs.to_epsg() != 4326:
+        geom = geom.to_crs("EPSG:4326")
+    geom["geometry"] = geom["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
+    geom = geom[geom["geometry"].notnull() & geom["geometry"].apply(
+        lambda x: getattr(x, "is_valid", False) and not x.is_empty)].copy()
+    if county:  # the county builder clips to the Census county and tags cities itself
+        parcel = geom.copy()
+        log(f"County mode: no city clip ({len(parcel):,} King County parcels)")
+    else:
+        rep = geom.geometry.representative_point()
+        inside = rep.within(boundary_poly)
+        log(f"Centroid-in-Seattle clip: {int(inside.sum()):,} of {len(geom):,} bbox parcels")
+        parcel = geom[inside.values].copy()
 
-ex["full_market_value"] = pd.to_numeric(ex.get("tot_appr_val", np.nan), errors="coerce")
-den = ex["land_area_sqft"].replace(0, np.nan)
-ex["full_market_value_per_sqft"] = ex["full_market_value"] / den
-ex["land_value_per_sqft"] = ex["land_value"] / den
-ex["improvement_value_per_sqft"] = ex["improvement_value"] / den
-ex = add_improvement_ratio_fields(ex, land_col="land_value", improvement_col="improvement_value")
+    # ── field cleanup ─────────────────────────────────────────────────────────────
+    parcel["acct"] = parcel["PIN"].astype(str).str.strip()
+    parcel = parcel[parcel["acct"].ne("") & parcel["acct"].ne("None") & parcel["acct"].ne("nan")]
+    for c in ["APPRLNDVAL", "APPR_IMPR", "LOTSQFT", "KCA_ACRES"]:
+        parcel[c] = pd.to_numeric(parcel[c], errors="coerce")
+    for c in ["PROPTYPE", "PREUSE_DESC", "TAXVAL_RSN", "PROP_NAME", "KCTP_ATTN", "KCTP_ADDR"]:
+        if c in parcel.columns:
+            parcel[c] = parcel[c].astype(str).str.strip()
+    parcel["PREUSE_DESC"] = parcel["PREUSE_DESC"].replace({"nan": "", "None": ""})
 
-# King County Assessor eReal Property detail page (ParcelNbr = 10-digit PIN).
-ex["link"] = ("https://blue.kingcounty.com/Assessor/eRealProperty/Detail.aspx?ParcelNbr="
-              + ex["acct"].astype(str))
+    parcel = parcel.rename(columns={"APPRLNDVAL": "land_val", "APPR_IMPR": "bld_val"})
+    parcel["tot_appr_val"] = parcel["land_val"].fillna(0) + parcel["bld_val"].fillna(0)
+    # reported lot area (sqft): LOTSQFT preferred, fall back to KCA_ACRES converted to sqft
+    acres_sqft = parcel["KCA_ACRES"] * SQFT_PER_ACRE
+    parcel["stated_sqft"] = parcel["LOTSQFT"].where(parcel["LOTSQFT"] > 0, acres_sqft)
 
-# ── export ────────────────────────────────────────────────────────────────────
-COLUMNS = ["geometry", "exemption_flag", "property_land_use_category", "property_land_use_refined",
-           "full_market_value", "full_market_value_per_sqft", "land_value", "land_value_per_sqft",
-           "improvement_value", "improvement_value_per_sqft", "TLLDIMPROV", "IMPR_LAND_RATIO",
-           "IMPR_LAND_PCT", "IMPR_PCT_TOTAL", "link", "land_area_acres", "area_source",
-           "likely_remnant"]
-for c in COLUMNS:
-    if c not in ex.columns:
-        ex[c] = np.nan
-final = ex[COLUMNS].rename(columns={"land_value": "current_full_land_value"})
-final["geometry"] = final["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
-final = gpd.GeoDataFrame(final, geometry="geometry", crs=ex.crs)
-if final.crs is None or final.crs.to_epsg() != 4326:
-    final = final.to_crs("EPSG:4326")
-out = DATA_DIR / "seattle-wa-parcels.parquet"
-final.to_parquet(out, index=False)
-final.to_parquet(DATA_DIR / f"seattle-wa-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet", index=False)
-log(f"SAVED {out} | rows {len(final):,}")
-log(f"category: {final['property_land_use_category'].value_counts().to_dict()}")
-log(f"refined: {final['property_land_use_refined'].value_counts(dropna=False).to_dict()}")
-log(f"area_source: {final['area_source'].value_counts().to_dict()}")
-log(f"likely_remnant: {int(final['likely_remnant'].sum()):,}")
+    # ── dedup multi-polygon parcels (values first — broadcast, never sum; geometry unioned) ──
+    ndup = parcel.duplicated(subset=["acct"], keep=False).sum()
+    log(f"Rows sharing a PIN (multi-polygon): {ndup:,}")
+    if ndup:
+        first_cols = [c for c in parcel.columns if c not in ("geometry", "acct")]
+        agg = {c: "first" for c in first_cols}
+        coll = parcel.groupby("acct", dropna=False).agg(agg).reset_index()
+        gu = parcel.groupby("acct", dropna=False)["geometry"].apply(
+            lambda gs: unary_union([x for x in gs if x is not None]) if any(x is not None for x in gs) else None)
+        coll["geometry"] = gu.values
+        parcel = gpd.GeoDataFrame(coll, geometry="geometry", crs="EPSG:4326")
+    log(f"After PIN dedup -> {len(parcel):,}")
 
-# ── smoke alarms (skill §6a): confirm no unit-stub pencils leaked in ──────────
-gp = final.to_crs(32610)
-a = gp.geometry.area * 10.7639
-lv = pd.to_numeric(final["current_full_land_value"], errors="coerce") / (
-    final["land_area_acres"] * SQFT_PER_ACRE).replace(0, np.nan)
-holes = final.geometry.apply(lambda g: 0 if g is None else
-    sum(len(p.interiors) for p in (g.geoms if g.geom_type == "MultiPolygon" else [g])))
-log(f"SMOKE footprint sqft p1/p5/p10: {[round(a.quantile(q)) for q in (.01,.05,.10)]}")
-log(f"SMOKE sub-500 / sub-1000 sqft footprints: {int((a<500).sum())} / {int((a<1000).sum())}")
-log(f"SMOKE land $/sqft p50/p99/max: {round(lv.median())} / {round(lv.quantile(.99))} / {round(lv.max())}")
-log(f"SMOKE parcels with holes: {int((holes>0).sum())}")
-log("DONE")
+    # ── exemption flag + classification ──────────────────────────────────────────
+    parcel["exemption_flag"] = (
+        parcel["TAXVAL_RSN"].str.upper().isin(EXEMPT_RSN)
+        | parcel["PREUSE_DESC"].apply(is_public)
+    ).astype(int)
+
+
+    parcel["PROPERTY_CATEGORY"] = [categorize(d) for d in parcel["PREUSE_DESC"]]
+
+
+    ex = parcel[parcel["exemption_flag"] == 0].copy()
+    ex["property_land_use_category"] = ex["PROPERTY_CATEGORY"]
+    ex["land_value"] = pd.to_numeric(ex["land_val"], errors="coerce")
+    ex["improvement_value"] = pd.to_numeric(ex["bld_val"], errors="coerce")
+
+    # Merge King County's split multi-parcel developments BEFORE classify/area/per-sqft so all
+    # downstream fields (ratios, $/sqft, remnant flag, refined class) compute on the merged unit.
+    ex = merge_split_developments(ex)
+    ex["tot_appr_val"] = ex["land_value"].fillna(0) + ex["improvement_value"].fillna(0)
+
+    ex["property_land_use_refined"] = classify_property_refined(
+        ex, sf_cutoff=0.67, other_cutoff=0.50,
+        exclude_categories=("Other",),
+        category_col="property_land_use_category",
+        land_col="land_value", improvement_col="improvement_value",
+        fetch_footprints=False)
+    log(f"After exempt filter -> {len(ex):,} (dropped {int(parcel['exemption_flag'].sum()):,} exempt)")
+
+
+    # ── canonical fields — LOTSQFT denominator, geodesic fallback ─────────────────
+    ex["geometry"] = ex["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
+    log("Computing GIS areas...")
+    ex["geom_area_sqft"] = ex["geometry"].apply(gis_area_sqft)
+    ex.loc[ex["geom_area_sqft"] < 1, "geom_area_sqft"] = np.nan
+    ex["reported_sqft"] = pd.to_numeric(ex.get("stated_sqft", np.nan), errors="coerce")
+    ex.loc[ex["reported_sqft"] < 1, "reported_sqft"] = np.nan
+
+    use_reported = ex["reported_sqft"] > 0
+    ex["land_area_sqft"] = np.where(use_reported, ex["reported_sqft"], ex["geom_area_sqft"])
+    ex["area_source"] = np.where(use_reported, "reported", "gis")
+    ex["land_area_acres"] = ex["land_area_sqft"] / SQFT_PER_ACRE
+    ex["likely_remnant"] = (ex["land_area_sqft"] < 500).astype(int)
+
+    ex["full_market_value"] = pd.to_numeric(ex.get("tot_appr_val", np.nan), errors="coerce")
+    den = ex["land_area_sqft"].replace(0, np.nan)
+    ex["full_market_value_per_sqft"] = ex["full_market_value"] / den
+    ex["land_value_per_sqft"] = ex["land_value"] / den
+    ex["improvement_value_per_sqft"] = ex["improvement_value"] / den
+    ex = add_improvement_ratio_fields(ex, land_col="land_value", improvement_col="improvement_value")
+
+    # King County Assessor eReal Property detail page (ParcelNbr = 10-digit PIN).
+    ex["link"] = ("https://blue.kingcounty.com/Assessor/eRealProperty/Detail.aspx?ParcelNbr="
+                  + ex["acct"].astype(str))
+
+    # ── export ────────────────────────────────────────────────────────────────────
+    COLUMNS = ["geometry", "exemption_flag", "property_land_use_category", "property_land_use_refined",
+               "full_market_value", "full_market_value_per_sqft", "land_value", "land_value_per_sqft",
+               "improvement_value", "improvement_value_per_sqft", "TLLDIMPROV", "IMPR_LAND_RATIO",
+               "IMPR_LAND_PCT", "IMPR_PCT_TOTAL", "link", "land_area_acres", "area_source",
+               "likely_remnant"]
+    for c in COLUMNS:
+        if c not in ex.columns:
+            ex[c] = np.nan
+    final = ex[COLUMNS].rename(columns={"land_value": "current_full_land_value"})
+    final["geometry"] = final["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
+    final = gpd.GeoDataFrame(final, geometry="geometry", crs=ex.crs)
+    if final.crs is None or final.crs.to_epsg() != 4326:
+        final = final.to_crs("EPSG:4326")
+    if write:
+        out = DATA_DIR / "seattle-wa-parcels.parquet"
+        final.to_parquet(out, index=False)
+        final.to_parquet(DATA_DIR / f"seattle-wa-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet", index=False)
+        log(f"SAVED {out} | rows {len(final):,}")
+    log(f"category: {final['property_land_use_category'].value_counts().to_dict()}")
+    log(f"refined: {final['property_land_use_refined'].value_counts(dropna=False).to_dict()}")
+    log(f"area_source: {final['area_source'].value_counts().to_dict()}")
+    log(f"likely_remnant: {int(final['likely_remnant'].sum()):,}")
+
+    # ── smoke alarms (skill §6a): confirm no unit-stub pencils leaked in ──────────
+    gp = final.to_crs(32610)
+    a = gp.geometry.area * 10.7639
+    lv = pd.to_numeric(final["current_full_land_value"], errors="coerce") / (
+        final["land_area_acres"] * SQFT_PER_ACRE).replace(0, np.nan)
+    holes = final.geometry.apply(lambda g: 0 if g is None else
+        sum(len(p.interiors) for p in (g.geoms if g.geom_type == "MultiPolygon" else [g])))
+    log(f"SMOKE footprint sqft p1/p5/p10: {[round(a.quantile(q)) for q in (.01,.05,.10)]}")
+    log(f"SMOKE sub-500 / sub-1000 sqft footprints: {int((a<500).sum())} / {int((a<1000).sum())}")
+    log(f"SMOKE land $/sqft p50/p99/max: {round(lv.median())} / {round(lv.quantile(.99))} / {round(lv.max())}")
+    log(f"SMOKE parcels with holes: {int((holes>0).sum())}")
+    log("DONE")
+    return final
+
+
+if __name__ == "__main__":
+    build()
