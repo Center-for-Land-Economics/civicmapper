@@ -38,11 +38,11 @@ Chicago is large (~600k parcels) -> PMTiles. Bake + upload are separate steps:
     python data/scripts/parquet_to_pmtiles.py --city chicago --h3 --wsl --upload
 
 COUNTY MODE (build(county=True) / --county): all of Cook County (17031) for build_county /
-county_registry. Same two Socrata datasets and the same value semantics, just without the
-filters: geometry is every row of 77tz-riq7 (~1.43M rows; pulled in 34 chunks by PIN area
-`pina` 1..33 + a remainder, each cached, ordered by pin10,pinu,:id so offset paging is a
-total order), and assessed values are every Cook township (suburban codes 10-39 + the City
-70-77), 2025 then 2024, one request per township-year. Caches are SEPARATE from the city's
+county_registry. Same value dataset and semantics, just without the city filters; geometry is the Cook County Assessor's own parcel layer (CookViewer3_Parcel on
+services2.arcgis.com, current rows CUR='Y', ~1.86M rows incl. condo units, edited 2026-12),
+NOT the 2021 Socrata layer; see fetch_county_geometry_assessor. (fetch_county_geometry, the
+older 77tz-riq7 pull in 34 PIN-area chunks, is kept for reference.)
+Assessed values are every Cook township (suburban codes 10-39 + the City 70-77), 2025 then 2024, one request per township-year. Caches are SEPARATE from the city's
 (cook-il-county-geometry.parquet, cook-il-county-assessed-values.parquet, geom_chunks_county/,
 av_chunks_county/) and the output is cook-il-county-parcels*.parquet, so the shipped city
 parquet is untouched. No city clip: build_county clips to the Census county and tags
@@ -84,6 +84,12 @@ HEADERS = {"User-Agent": "civicmapper-etl/1.0"}
 
 # County mode (Cook County, 17031): separate caches + output stem so the city build is untouched.
 COUNTY_GEOM_CACHE = DATA_DIR / "cook-il-county-geometry.parquet"
+# County mode geometry: the Cook County Assessor's own parcel layer (CookViewer3_Parcel, data
+# edited 2026-12-01, tax year 2026, one row per PIN14). Only PIN10, PIN14, BCLASS and the shape
+# are requested (the layer also carries names/addresses; never requested).
+ASSESSOR_PARCELS_URL = ("https://services2.arcgis.com/I5Or36sMcO7Y9vQ3/arcgis/rest/services/"
+                        "CookViewer3_Parcel/FeatureServer/0")
+COUNTY_GEOM_CACHE_2026 = DATA_DIR / "cook-il-county-geometry-2026.parquet"
 COUNTY_AV_CACHE = DATA_DIR / "cook-il-county-assessed-values.parquet"
 COUNTY_STEM = "cook-il-county-parcels"
 # Every Cook County assessor township: suburban 10-39 (North + South triads) + City 70-77.
@@ -181,9 +187,77 @@ def fetch_county_geometry():
     return geom
 
 
+def fetch_county_geometry_assessor():
+    """Every current (CUR='Y') row of the Assessor's parcel layer, shaped like the 77tz-riq7
+    frame the rest of build() expects: pin10, the PIN14 parts (pina..pinu), assessorbldgclass.
+    Condo units share their building's polygon; identical (pin10, shape) rows are dropped
+    before dissolve_by_pin10 unions the rest."""
+    if COUNTY_GEOM_CACHE_2026.exists():
+        log(f"Using cached county geometry: {COUNTY_GEOM_CACHE_2026.name}")
+        return gpd.read_parquet(COUNTY_GEOM_CACHE_2026)
+    from concurrent.futures import ThreadPoolExecutor
+    q = f"{ASSESSOR_PARCELS_URL}/query"
+    hdr = {"User-Agent": "civicmapper-etl/1.0"}
+
+    def post(data, tries=6):
+        for i in range(tries):
+            try:
+                r = requests.post(q, data=data, headers=hdr, timeout=300)
+                r.raise_for_status()
+                d = r.json()
+                if "error" in d:
+                    raise RuntimeError(d["error"])
+                return d
+            except Exception:
+                if i == tries - 1:
+                    raise
+                time.sleep(5 * (i + 1))
+
+    # returnIdsOnly is capped server-side (1,000,000 ids on this layer): page by OBJECTID.
+    ids, last = [], -1
+    while True:
+        got = post({"where": f"CUR='Y' AND OBJECTID > {last}", "returnIdsOnly": "true",
+                    "f": "json"}).get("objectIds") or []
+        if not got:
+            break
+        ids += got
+        last = max(got)
+    ids = sorted(set(ids))
+    log(f"Assessor parcel layer: {len(ids):,} current rows; fetching PIN10/PIN14/BCLASS + shape ...")
+    chunks = [ids[i:i + 2000] for i in range(0, len(ids), 2000)]
+
+    def page(chunk):
+        d = post({"objectIds": ",".join(map(str, chunk)), "outFields": "PIN10,PIN14,BCLASS",
+                  "returnGeometry": "true", "outSR": "4326", "geometryPrecision": "7",
+                  "f": "geojson"})
+        g = gpd.GeoDataFrame.from_features(d["features"], crs="EPSG:4326")
+        g = g[g.geometry.notna()]
+        return g
+
+    parts = []
+    with ThreadPoolExecutor(8) as ex:
+        for i, g in enumerate(ex.map(page, chunks)):
+            parts.append(g)
+            if i % 100 == 0:
+                log(f"  {min((i + 1) * 2000, len(ids)):,}/{len(ids):,}")
+    raw = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), geometry="geometry", crs="EPSG:4326")
+    raw["wkb"] = raw.geometry.to_wkb()
+    raw = raw.drop_duplicates(subset=["PIN10", "wkb"]).drop(columns="wkb")
+    pin14 = raw["PIN14"].astype("string").str.replace(r"\D", "", regex=True).str.zfill(14)
+    geom = gpd.GeoDataFrame({
+        "pin10": raw["PIN10"].astype("string").str.replace(r"\D", "", regex=True).str.zfill(10),
+        "pina": pin14.str[0:2], "pinsa": pin14.str[2:4], "pinb": pin14.str[4:7],
+        "pinp": pin14.str[7:10], "pinu": pin14.str[10:14],
+        "assessorbldgclass": raw["BCLASS"].astype("string"),
+    }, geometry=raw.geometry.values, crs="EPSG:4326")
+    geom.to_parquet(COUNTY_GEOM_CACHE_2026, index=False)
+    log(f"  cached county geometry -> {COUNTY_GEOM_CACHE_2026.name} ({len(geom):,} distinct shapes)")
+    return geom
+
+
 def fetch_geometry(county: bool = False):
     if county:
-        return fetch_county_geometry()
+        return fetch_county_geometry_assessor()
     if GEOM_CACHE.exists():
         log(f"Using cached geometry: {GEOM_CACHE.name}")
         return gpd.read_parquet(GEOM_CACHE)
@@ -299,7 +373,7 @@ def coalesce_values(av):
     # Convert assessed -> market value PER UNIT using that unit's OWN class level-of-assessment
     # BEFORE summing, so mixed-class buildings (e.g. ground-floor commercial @25% + condo units
     # @10%) are handled correctly. The per-unit class is the *current* assessor class and is the
-    # authoritative source of truth — far more reliable than the stale 2021 GIS assessorbldgclass.
+    # authoritative source of truth — far more reliable than the GIS assessorbldgclass (stale in the 2021 layer).
     loa = av["class"].map(level_of_assessment)
     av["mkt_land"] = pd.to_numeric(av["av_land"], errors="coerce") / loa
     av["mkt_bldg"] = pd.to_numeric(av["av_bldg"], errors="coerce") / loa
@@ -443,7 +517,7 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
         f"({100*matched/max(len(parcel),1):.1f}%)")
 
     # Class for category: the CURRENT assessor class from the value rows (authoritative),
-    # falling back to the stale 2021 GIS assessorbldgclass only when there's no value match.
+    # falling back to the GIS assessorbldgclass only when there's no value match.
     # Using the GIS class as primary mis-prices/mis-labels reclassified parcels (e.g. a class
     # 591 industrial parcel still coded vacant in the 2021 GIS got a 10% LOA -> 2.5x inflation).
     parcel["state_class"] = (parcel["av_class"].astype(str).str.strip()

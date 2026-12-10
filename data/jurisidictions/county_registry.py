@@ -666,7 +666,10 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("bellinghammetro", "wa", ("53073",), "Whatcom County", hex_fine_cap=50_000,
          local_fields=("neighborhood",)),
     Bake("portlandmetro", "or", ("41051",), "Multnomah County"),
-    Bake("lacounty", "ca", ("06037",), "Los Angeles County", hex_fine_cap=500_000),
+    # California splits many areas into elementary + high-school districts (like Illinois).
+    Bake("lacounty", "ca", ("06037",), "Los Angeles County", hex_fine_cap=500_000,
+         region_fields=("county", "jurisdiction", "congressional_district", "state_senate",
+                        "state_house", "school_district", "school_district_secondary")),
     Bake("twincities", "mn", ("27053", "27123"), "Twin Cities", hex_fine_cap=500_000),
     Bake("detroitmetro", "mi", ("26163",), "Wayne County"),
     Bake("flintmetro", "mi", ("26049",), "Flint"),
