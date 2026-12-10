@@ -92,7 +92,7 @@ DATA_DIR = ROOT / "data" / "jurisidictions" / "data" / "boston"
 RAW_DIR = DATA_DIR / "raw"
 RAW_DIR.mkdir(parents=True, exist_ok=True)
 
-HEADERS = {"User-Agent": "Mozilla/5.0 (Macintosh) CivicMapper-ETL", "Accept": "application/json"}
+HEADERS = {"User-Agent": "civicmapper-etl/1.0", "Accept": "application/json"}
 SQFT_PER_ACRE = 43560.0
 MA_EPSG = 26986  # NAD83 / Massachusetts Mainland (metres)
 
@@ -153,7 +153,11 @@ def fetch_geojson(query_url: str, where: str, out_fields: str, page: int = 2000,
                 # ArcGIS answers overload with HTTP 200 + an {"error": ...} body (Provo trap).
                 if r.content[:1] != b"{" or b'"error"' in r.content[:200]:
                     raise RuntimeError(f"non-GeoJSON body: {r.content[:160]!r}")
-                gdf = gpd.read_file(io.BytesIO(r.content))
+                feats = r.json()["features"]
+                gdf = (gpd.GeoDataFrame.from_features(feats, crs="EPSG:4326") if feats
+                       else gpd.GeoDataFrame(geometry=[], crs="EPSG:4326"))
+                if feats and "OBJECTID" not in gdf and all("id" in f for f in feats):
+                    gdf["OBJECTID"] = [f["id"] for f in feats]
                 break
             except Exception as e:  # noqa: BLE001
                 log(f"    retry {attempt + 1} @off {off}: {type(e).__name__}: {str(e)[:120]}")
@@ -169,6 +173,36 @@ def fetch_geojson(query_url: str, where: str, out_fields: str, page: int = 2000,
     out = gpd.GeoDataFrame(pd.concat(pages, ignore_index=True), crs="EPSG:4326")
     if total is not None and len(out) != total:
         raise RuntimeError(f"pulled {len(out):,} of {total:,} — truncated pull")
+    return out
+
+
+def fetch_by_ids(query_url: str, where: str, out_fields: str, chunk: int = 500) -> gpd.GeoDataFrame:
+    """Pull by OBJECTID batches (POST). Deep resultOffset pages on the MassGIS layer answer
+    504 after a few pages; id batches stay fast."""
+    def post(data):
+        for attempt in range(6):
+            try:
+                r = requests.post(query_url, data=data, headers=HEADERS, timeout=300)
+                r.raise_for_status()
+                d = r.json()
+                if "error" in d:
+                    raise RuntimeError(str(d["error"])[:160])
+                return d
+            except Exception as e:  # noqa: BLE001
+                log(f"    retry {attempt + 1}: {type(e).__name__}: {str(e)[:120]}")
+                time.sleep(4 * (attempt + 1))
+        raise RuntimeError(f"failed: {where}")
+    ids = sorted(post({"where": where, "returnIdsOnly": "true", "f": "json"}).get("objectIds") or [])
+    log(f"  pulling {len(ids):,} features where {where!r}")
+    parts = []
+    for i in range(0, len(ids), chunk):
+        d = post({"objectIds": ",".join(map(str, ids[i:i + chunk])), "outFields": out_fields,
+                  "returnGeometry": "true", "outSR": "4326", "f": "geojson"})
+        if d["features"]:
+            parts.append(gpd.GeoDataFrame.from_features(d["features"], crs="EPSG:4326"))
+    out = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), crs="EPSG:4326")
+    if len(out) != len(ids):
+        raise RuntimeError(f"pulled {len(out):,} of {len(ids):,} — truncated pull")
     return out
 
 
@@ -199,12 +233,12 @@ def load_boston_parcels() -> gpd.GeoDataFrame:
     return g
 
 
-def load_massgis_town(town_id: int) -> gpd.GeoDataFrame:
+def load_massgis_town(town_id: int, name: str | None = None) -> gpd.GeoDataFrame:
     cache = RAW_DIR / f"massgis-town{town_id}.parquet"
     if cache.exists():
         return gpd.read_parquet(cache)
-    log(f"Pulling MassGIS L3 town {town_id} ({MASSGIS_TOWNS[town_id]}) ...")
-    g = fetch_geojson(MASSGIS_URL, f"TOWN_ID={town_id}", MASSGIS_FIELDS)
+    log(f"Pulling MassGIS L3 town {town_id} ({name or MASSGIS_TOWNS[town_id]}) ...")
+    g = fetch_by_ids(MASSGIS_URL, f"TOWN_ID={town_id}", MASSGIS_FIELDS)
     g.to_parquet(cache, index=False)
     return g
 
@@ -349,15 +383,16 @@ def _union_find_footprints(g: pd.DataFrame) -> pd.Series:
     return g["LOC_ID"].map(find)
 
 
-def massgis_adapter(town_id: int) -> tuple[pd.DataFrame, gpd.GeoDataFrame]:
-    jur = MASSGIS_TOWNS[town_id]
-    g = load_massgis_town(town_id)
+def massgis_adapter(town_id: int, name: str | None = None) -> tuple[pd.DataFrame, gpd.GeoDataFrame]:
+    jur = name or MASSGIS_TOWNS[town_id]
+    g = load_massgis_town(town_id, jur)
     g = g[g["POLY_TYPE"].isin(["FEE", "TAX"])].copy()
     for c in ["LAND_VAL", "BLDG_VAL", "OTHER_VAL", "TOTAL_VAL", "LOT_SIZE"]:
         g[c] = pd.to_numeric(g[c], errors="coerce")
     fy = g["FY"].dropna().astype(int).value_counts()
     log(f"{jur}: {len(g):,} MassGIS records on {g['LOC_ID'].nunique():,} polygons; FY {fy.to_dict()}")
-    if fy.index[0] != EXPECTED_FY[jur]:
+    # County mode takes whatever roll each town has published (FY shipped per parcel).
+    if jur in EXPECTED_FY and fy.index[0] != EXPECTED_FY[jur]:
         raise SystemExit(f"{jur}: expected FY{EXPECTED_FY[jur]}, MassGIS has FY{fy.index[0]} — "
                          "a newer roll landed; update EXPECTED_FY and the notes")
     g["root"] = _union_find_footprints(g)
@@ -548,7 +583,17 @@ def main() -> None:
     town = {t: massgis_adapter(t) for t in MASSGIS_TOWNS}
     if args.fetch_only:
         return
-    parts = [roll_up(b_rec, b_geo, stats)] + [roll_up(r, g, stats) for r, g in town.values()]
+    final = assemble([(b_rec, b_geo)] + list(town.values()), stats, condo_impute=not args.no_condo_impute)
+    out = DATA_DIR / "boston-ma-parcels.parquet"
+    final.to_parquet(out, index=False)
+    final.to_parquet(DATA_DIR / f"boston-ma-parcels_{datetime.now():%Y_%m_%d}.parquet", index=False)
+    log(f"SAVED {out} | rows {len(final):,}")
+    summarize(final, stats)
+
+
+def assemble(parts_in: list, stats: dict, condo_impute: bool = True) -> gpd.GeoDataFrame:
+    """(records, footprints) per jurisdiction -> the canonical parcel frame."""
+    parts = [roll_up(r, g, stats) for r, g in parts_in]
     ex = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), geometry="geometry", crs="EPSG:4326")
     log(f"Combined: {len(ex):,} taxable lots")
 
@@ -564,7 +609,7 @@ def main() -> None:
     ex = ex[ex["land_area_sqft"] > 0].copy()
     ex["likely_remnant"] = (ex["land_area_sqft"] < 500).astype(int)
 
-    ex = impute_condo_land(ex, stats, enabled=not args.no_condo_impute)
+    ex = impute_condo_land(ex, stats, enabled=condo_impute)
 
     # ── canonical fields ──
     ex["property_land_use_category"] = ex["category"]
@@ -628,11 +673,10 @@ def main() -> None:
     final = gpd.GeoDataFrame(ex[COLUMNS].reset_index(drop=True), geometry="geometry", crs="EPSG:4326")
     for c in ["n_accounts", "n_condo_units", "condo_land_imputed", "likely_remnant", "exemption_flag"]:
         final[c] = final[c].astype("int32")
-    out = DATA_DIR / "boston-ma-parcels.parquet"
-    final.to_parquet(out, index=False)
-    final.to_parquet(DATA_DIR / f"boston-ma-parcels_{datetime.now():%Y_%m_%d}.parquet", index=False)
-    log(f"SAVED {out} | rows {len(final):,}")
+    return final
 
+
+def summarize(final: gpd.GeoDataFrame, stats: dict) -> None:
     log("category: " + str(final["property_land_use_category"].value_counts().to_dict()))
     log("refined: " + str(final["property_land_use_refined"].value_counts(dropna=False).to_dict()))
     print("\n=== PER-JURISDICTION SUMMARY ===")
@@ -657,6 +701,42 @@ def main() -> None:
               f"{s['exempt_land'] / (s['exempt_land'] + d['current_full_land_value'].sum()):.1%}")
     print(f"TOTAL: {len(final):,} lots, land ${final['current_full_land_value'].sum() / 1e9:,.2f}B, "
           f"market ${final['full_market_value'].sum() / 1e9:,.2f}B")
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# County mode (county_registry): every MassGIS town in a county
+# ─────────────────────────────────────────────────────────────────────────────
+# MassGIS TOWN_ID is the town's position in the alphabetical list of the 351 towns under their
+# MassGIS names: no "Town" suffix (Census "Agawam Town"), and two older names.
+MASSGIS_NAME = {"AQUINNAH": "GAY HEAD", "MANCHESTER-BY-THE-SEA": "MANCHESTER"}
+
+
+def massgis_towns(county_fips: str) -> dict[int, str]:
+    """TOWN_ID -> Census town name for the towns of one Massachusetts county (TIGER COUSUB)."""
+    import region_tagging as rt
+    stem = "tl_2025_25_cousub"
+    z = rt._download(f"{rt.TIGER_BASE}/COUSUB/{stem}.zip", rt.TIGER_DIR / f"{stem}.zip")
+    g = gpd.read_file(f"zip://{z}")
+    g = g[g["FUNCSTAT"].isin(["A", "F"]) & g["LSAD"].ne("00")]
+    key = lambda n: (lambda u: MASSGIS_NAME.get(u, u))(n.upper().removesuffix(" TOWN"))  # noqa: E731
+    order = sorted(g["NAME"].unique(), key=key)
+    if len(order) != 351:
+        raise SystemExit(f"expected 351 Massachusetts towns in COUSUB, got {len(order)}")
+    ids = {n: i + 1 for i, n in enumerate(order)}
+    mine = g[g["COUNTYFP"] == county_fips[2:]]["NAME"]
+    return {ids[n]: n.removesuffix(" Town") for n in sorted(mine)}
+
+
+def build_county(county_fips: str, skip: tuple[str, ...] = (), condo_impute: bool = True) -> gpd.GeoDataFrame:
+    """Every MassGIS town of `county_fips` (except `skip`, e.g. Boston, which has its own source),
+    as one canonical frame. Town rolls are taken as published (FY per parcel)."""
+    towns = {t: n for t, n in massgis_towns(county_fips).items() if n not in skip}
+    log(f"County {county_fips}: {len(towns)} MassGIS towns: {', '.join(towns.values())}")
+    stats: dict = {}
+    final = assemble([massgis_adapter(t, n) for t, n in towns.items()], stats, condo_impute=condo_impute)
+    log(f"County {county_fips}: {len(final):,} lots, land ${final['current_full_land_value'].sum() / 1e9:,.2f}B, "
+        f"market ${final['full_market_value'].sum() / 1e9:,.2f}B; FY {final['fiscal_year'].value_counts().to_dict()}")
+    return final
 
 
 if __name__ == "__main__":

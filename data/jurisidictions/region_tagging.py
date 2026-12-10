@@ -90,15 +90,25 @@ def group_label(field: str, county_fips) -> str:
         return "Municipality"
     return GROUP_LABELS[field]
 
-USPS = {"48": "TX", "11": "DC", "24": "MD", "51": "VA", "42": "PA", "08": "CO", "29": "MO", "22": "LA"}
+# State FIPS -> USPS code, for district names ("IL-5", "IL State Senate District 26").
+USPS = {
+    "01": "AL", "02": "AK", "04": "AZ", "05": "AR", "06": "CA", "08": "CO", "09": "CT", "10":
+    "DE", "11": "DC", "12": "FL", "13": "GA", "15": "HI", "16": "ID", "17": "IL", "18": "IN",
+    "19": "IA", "20": "KS", "21": "KY", "22": "LA", "23": "ME", "24": "MD", "25": "MA", "26":
+    "MI", "27": "MN", "28": "MS", "29": "MO", "30": "MT", "31": "NE", "32": "NV", "33": "NH",
+    "34": "NJ", "35": "NM", "36": "NY", "37": "NC", "38": "ND", "39": "OH", "40": "OK", "41":
+    "OR", "42": "PA", "44": "RI", "45": "SC", "46": "SD", "47": "TN", "48": "TX", "49": "UT",
+    "50": "VT", "51": "VA", "53": "WA", "54": "WV", "55": "WI", "56": "WY", "72": "PR",
+}
 
 # States whose municipalities are county subdivisions (MCDs), not all Census places. In
 # Pennsylvania townships are general-purpose governments but not places, so tagging from
 # PLACE would file ~40 Allegheny townships as "Unincorporated". There is no unincorporated
 # land there: every parcel is in a city, borough, township or home-rule municipality, and
-# COUSUB has all of them. Michigan likewise (cities and townships). Add NJ, New England, NY,
-# WI ... here when counties there arrive.
-JURISDICTION_FROM_COUSUB = {"42", "26"}   # PA; MI (cities, townships, charter townships)
+# COUSUB has all of them. Michigan likewise (cities and townships). New England towns (MA, CT,
+# RI) and New Jersey's boroughs/townships are county subdivisions the same way. Add NY, WI ...
+# here when counties there arrive.
+JURISDICTION_FROM_COUSUB = {"42", "26", "25", "09", "34", "44"}   # PA; MI; MA; CT; NJ; RI
 
 
 def log(msg: str) -> None:
@@ -202,7 +212,9 @@ def _names(field: str, g: gpd.GeoDataFrame, state_fips: str) -> pd.Series:
         # Michigan: LSAD 44 township, 49 charter township, both named "<X> Township" (Northville
         # and Plymouth are each a city and a charter township in Wayne). MI villages are places
         # inside a township, not subdivisions, so their parcels file under the township.
-        ok = g["FUNCSTAT"].isin(["A", "F"])
+        # Connecticut's 'C' is a town consolidated with its city (Hartford, New Haven...).
+        # New Jersey: LSAD 44 township too, so Raritan (borough) and Raritan Township stay apart.
+        ok = g["FUNCSTAT"].isin(["A", "F", "C"])
         name = g["NAME"].where(~g["LSAD"].isin(["44", "49"]), g["NAME"] + " Township")
         return name.where(ok)
     if field in ("jurisdiction", "place"):

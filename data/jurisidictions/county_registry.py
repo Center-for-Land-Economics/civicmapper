@@ -425,6 +425,40 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("29189", "St. Louis", "mo",
            (Source("STLCO", "St. Louis County Assessor", 2026, frame=_legacy_frame("stlouis")),),
            view="v-stlouiscounty"),
+    # ── Group E: town/township states. Jurisdictions are county subdivisions (region_tagging
+    # JURISDICTION_FROM_COUSUB): MA/CT/RI towns and cities, NJ boroughs and townships.
+    # Greater Boston: Boston from the legacy `boston` build (the city's FY2026 roll + Parcels26);
+    # every other town from the MassGIS statewide L3 tax parcels (run_boston.build_county: DOR use
+    # codes for exemption, $0 condo land estimated as in the legacy build), each town's latest FY.
+    County("25025", "Suffolk", "ma",
+           (Source("BOSTON", "City of Boston Assessing", 2026, covers="2507000", frame=_legacy_frame("boston")),
+            Source("MASSGIS_SUFFOLK", "MassGIS tax parcels (town assessors)", 2026,
+                   frame=lambda d: __import__("run_boston").build_county("25025", skip=("Boston",)))),
+           view="v-suffolkcounty"),
+    County("25017", "Middlesex", "ma",
+           (Source("MASSGIS_MIDDLESEX", "MassGIS tax parcels (town assessors)", 2026,
+                   frame=lambda d: __import__("run_boston").build_county("25017")),),
+           view="v-middlesexcounty"),
+    County("25021", "Norfolk", "ma",
+           (Source("MASSGIS_NORFOLK", "MassGIS tax parcels (town assessors)", 2026,
+                   frame=lambda d: __import__("run_boston").build_county("25021")),),
+           view="v-norfolkcounty"),
+    # Hartford: the legacy hartfordmetro build (12 core towns of the statewide CT CAMA layer). Its
+    # exemptions come from owner names, so it is not widened to the whole planning region (that
+    # would mean requesting owner fields); the region's other towns stay empty.
+    County("09110", "Capitol Planning Region", "ct",
+           (Source("HARTFORD", "CT CAMA and Parcel Layer (town assessors)", 2024, frame=_legacy_frame("hartfordmetro")),),
+           view="v-capitolregion", full_name="Capitol Planning Region"),
+    # Providence: the city's own roll only (no county-wide Rhode Island source); the county's
+    # other towns stay empty.
+    County("44007", "Providence", "ri",
+           (Source("PROVIDENCE", "City of Providence Tax Assessor", 2025, frame=_legacy_frame("providence")),),
+           view="v-providencecounty"),
+    # Somerset: the legacy `somerset` build (NJOGIS MOD-IV composite, all 21 municipalities, tax
+    # year 2025 / county equalization ratios).
+    County("34035", "Somerset", "nj",
+           (Source("SOMERSET", "NJ MOD-IV (Somerset County Board of Taxation)", 2025, frame=_legacy_frame("somerset")),),
+           view="v-somerset"),
     County("51680", "Lynchburg city", "va",
            (Source("LYNCH", "City of Lynchburg Assessor", 2026, frame=_legacy_frame("lynchburg")),),
            view="v-lynchburg", full_name="Lynchburg city"),
@@ -663,6 +697,11 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("lynchburgmetro", "va", ("51680",), "Lynchburg"),
     Bake("newportnewsmetro", "va", ("51700",), "Newport News"),
     Bake("stlouismetro", "mo", ("29510", "29189"), "St. Louis"),
+    # Not "boston" / "hartfordmetro" / "providence" / "somerset": the legacy stems.
+    Bake("bostonmetro", "ma", ("25025", "25017", "25021"), "Greater Boston"),
+    Bake("hartfordregion", "ct", ("09110",), "Capitol Planning Region"),
+    Bake("providencemetro", "ri", ("44007",), "Providence"),
+    Bake("centralnj", "nj", ("34035",), "Central New Jersey"),
     # Bexar alone for now (Comal/Guadalupe slivers of San Antonio not yet included).
     # Not "sanantonio": that stem is the legacy city's blob.
     Bake("sanantoniometro", "tx", ("48029",), "San Antonio region"),
