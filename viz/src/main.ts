@@ -4,6 +4,7 @@ import './design-system.css';
 import './components.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
+import { initHexSize } from './hexSize';
 import './maplibre-worker';
 import type { ExpressionSpecification as Expression } from 'maplibre-gl';
 // NOTE: the GeoParquet decoder (geoparquet + hyparquet-compressors, ~150 KB) is NOT imported
@@ -2786,7 +2787,7 @@ function setQuality(mode: QualityMode) {
   _qualityMode = mode;
   applyPixelRatio(mode === 'high' ? HIGH_PR : FAST_PR);
   const btn = document.getElementById('btn-quality') as HTMLButtonElement | null;
-  if (btn) btn.textContent = (mode === 'high') ? 'Quality: High' : 'Quality: Fast';
+  if (btn) btn.textContent = (mode === 'high') ? 'High' : 'Fast';
 }
 // Manual High (supersampled, crisp) ↔ Fast (native, smooth) toggle. High costs pan FPS, so it's
 // opt-in; Fast is the default. The resize/flash on switch is acceptable for an explicit click.
@@ -3745,7 +3746,7 @@ function lockMapRotation(lock: boolean) {
 }
 /** Reflect the current mode on the button label, the Height slider, and the orbit tip. */
 function refresh3DUI() {
-  if (toggle3DBtn) toggle3DBtn.textContent = is3D ? 'Disable 3D' : 'Enable 3D';
+  if (toggle3DBtn) toggle3DBtn.textContent = is3D ? '3D: On' : '3D: Off';
   if (heightScaleMain) {
     heightScaleMain.disabled = !is3D;
     const grp = heightScaleMain.closest('.control-group') as HTMLElement | null;
@@ -4236,6 +4237,15 @@ async function loadPmtilesDataset() {
         else addPmtilesExtrusionLayer(m, withClick);
         // County-bake views: grey context for hidden regions, focus outline, jump-to outlines.
         if (isMainMap) views.initMap(m, { sourceId: SOURCE_ID, hexLayerId: LAYER_ID_LOW, parcelLayerId: LAYER_ID });
+        // PROTOTYPE manual hex size: reads <bake>-hexplus.json next to the tiles (absent -> disabled).
+        if (isMainMap && !hexSizeInit && /-parcels\.pmtiles$/.test(config.pmtilesUrl)) {
+          hexSizeInit = true;
+          initHexSize({
+            map: m, sourceId: SOURCE_ID, layerId: LAYER_ID_LOW,
+            sidecarUrl: getPmtilesUrl(config.pmtilesUrl.replace(/-parcels\.pmtiles$/, '-hexplus.json')),
+            fileUrl: (f) => getPmtilesUrl(f),
+          });
+        }
 
         if (!isMainMap) {
           if (!(m === mapUnder && restoredCameras.umap)) syncMapView(map, m);
@@ -4538,6 +4548,7 @@ async function loadPmtilesDataset() {
   }
 }
 
+let hexSizeInit = false;
 function addPmtilesExtrusionLayer(m: maplibregl.Map, withClick = false) {
   if (m.getLayer(LAYER_ID)) return;
   // When the aggregate layer is an H3 hex pyramid (multi-resolution, gated by

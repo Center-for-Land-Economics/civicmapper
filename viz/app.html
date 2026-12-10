@@ -1495,13 +1495,19 @@
                   <!-- Value blurb: totals for the selected metric over the visible region(s). -->
                   <div class="land-value-blurb" id="land-value-blurb" style="display:none;"></div>
                   <div class="hero-controls">
-                    <!-- 3D/2D toggle + render-quality toggle, paired to match the rows below. -->
-                    <div class="control-row">
+                    <!-- 3D/2D toggle, render-quality toggle and (prototype) hex-size picker. -->
+                    <div class="control-row control-row-3">
                       <div class="control-group">
-                        <button id="toggle3D" class="btn btn-primary" type="button" style="width:100%;">Disable 3D</button>
+                        <button id="toggle3D" class="btn btn-primary" type="button" style="width:100%;" title="Toggle 3D">3D: On</button>
                       </div>
                       <div class="control-group">
-                        <button id="btn-quality" class="btn btn-primary" type="button" style="width:100%;">Quality: Fast</button>
+                        <button id="btn-quality" class="btn btn-primary" type="button" style="width:100%;" title="Render quality">Fast</button>
+                      </div>
+                      <div class="control-group hex-size">
+                        <button id="btn-hex" class="btn btn-primary btn-hex" type="button" aria-haspopup="true" aria-expanded="false" title="Hex size" disabled>
+                          <span id="btn-hex-label" class="hx-label"><span class="hx-top">Hex · auto</span><span class="hx-val">—</span></span><span class="hex-caret">▼</span>
+                        </button>
+                        <div id="hex-menu" class="hex-menu" role="menu" hidden></div>
                       </div>
                     </div>
                     <!-- Legend: color strip + low→high range. In Manual scaling the strip shows
