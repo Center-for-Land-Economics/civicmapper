@@ -589,9 +589,8 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            (Source("MONONGALIA", "Monongalia County Assessor", 2026, frame=lambda d: __import__("run_morgantown").build(county=True, write=False)),),
            view="v-monongaliacounty"),
     # Cook IL: assessed values / class level of assessment (10/20/25%), newest certified year
-    # per PIN (one triad reassessed a year). Geometry is the 2021 parcel snapshot (77tz-riq7),
-    # still the newest parcel polygon layer on datacatalog.cookcountyil.gov (checked 2026-12-10);
-    # newer ones are only on Cook County's ArcGIS hosts (hub-cookcountyil.opendata.arcgis.com).
+    # per PIN (one triad reassessed a year). Geometry is the Assessor's current parcel layer
+    # (CookViewer3_Parcel on services2.arcgis.com, CUR='Y'); the Socrata portal only has 2021.
     County("17031", "Cook", "il",
            (Source("COOK", "Cook County Assessor", 2025, frame=lambda d: __import__("run_chicago").build(county=True, write=False)),),
            view="v-cookcounty"),

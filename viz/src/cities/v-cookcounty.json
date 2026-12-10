@@ -1,7 +1,7 @@
 {
   "notes": [
     "View over the chicagometro county bake (Cook County; docs/county-primitive.md). Data fields come from src/bakes/chicagometro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'chicago' city is untouched.",
-    "Source: Cook County Assessor assessed values (Socrata uzyt-m557) / class level of assessment, newest certified year per PIN; geometry ccgisdata Parcel 2021 (77tz-riq7)."
+    "Source: Cook County Assessor assessed values (Socrata uzyt-m557) / class level of assessment, newest certified year per PIN; geometry Cook County Assessor parcel layer (CookViewer3_Parcel, current as of Dec 2026)."
   ],
   "displayName": "Cook County",
   "state": "il",
