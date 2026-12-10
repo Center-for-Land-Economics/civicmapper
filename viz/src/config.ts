@@ -145,6 +145,12 @@ export const HEIGHT_PCTL = 99;
 export const DEFAULT_RAMP_KEY = 'Viridis';
 export const LEGACY_DEFAULT_RAMP_KEY = 'GreenRedPurple';
 export const COLOR_RAMPS: Record<string, string[]> = {
+  // Chunked ramps (trial): 4 named colours x 2 shades. With Equal share each colour is 25% of
+  // total value and each shade 12.5%, so "all the yellow" names a quarter of the dollars.
+  'Chunked A (purple-blue-green-yellow)': ['#3D0755','#8636AF','#00487E','#1C90CB','#0A7E3A','#33B75F','#D9AA1B','#FFE85F'],
+  'Chunked B (indigo-pink-orange-yellow)': ['#1E0B54','#4934A3','#8B0657','#D64992','#BF4306','#F67D51','#E1BF20','#FFF29A'],
+  'Chunked C (blue-green-yellow-red)': ['#003F8A','#337BD0','#00722E','#1EAB53','#DCAD21','#FFE86C','#9B0F1B','#F14445'],
+  'Chunked D (navy-teal-orange-red)': ['#0A2163','#2E4FA2','#008384','#31C8C9','#D06F00','#FFB366','#9B0F1B','#F14445'],
   Viridis: ['#440154','#46327E','#365C8D','#277F8E','#1FA187','#4AC16D','#A0DA39','#FDE725'],
   Magma:   ['#000004','#1B0C41','#4F0A6D','#7A1E6C','#A52C60','#CF4446','#ED6925','#FB9F06','#F7D13D','#FCFDBF'],
   Plasma:  ['#0D0887','#5B02A3','#9A179B','#CB4679','#ED7953','#FB9F3A','#F0F921'],
