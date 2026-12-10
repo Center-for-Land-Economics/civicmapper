@@ -108,7 +108,16 @@ AP_CACHE = DATA_DIR / "duluth-ga-address-points.parquet"
 UNIT_CACHE = DATA_DIR / "duluth-ga-condo-units.parquet"
 # County mode (all of Gwinnett County, FIPS 13135): separate caches so the city caches
 # above are never overwritten.
-COUNTY_GEOM_CACHE = DATA_DIR / "gwinnett-ga-county-geometry.parquet"
+COUNTY_GEOM_CACHE = DATA_DIR / "gwinnett-ga-county-parcelowners.parquet"
+# County mode reads Property_and_Tax layer 7 "Parcel Owners": the parcel polygons with the Tax
+# Master fields already joined (by PIN). Gwinnett removed the Tax Master (/3) and Land Value
+# (/10) tables from the service in late 2026, so the city path above can no longer run fresh.
+COUNTY_FIELDS = ("PIN,TAXPIN,LRSN,ADDRESS,PARCELTYPE,EXEMPTION_TYPE,DEEDEDACREAGE,CALCULATEDACREAGE,"
+                 "LOCADDR,LOCCITY,OWNER1,LEGALAC,ZONING,ZONEDESC,DWLGVAL1,LANDVAL1,TOTVAL1,TAXTOT1,"
+                 "PROPCLAS,PCDESC")
+# Duluth's condo developments, merged from per-unit Tax Master values by the last city build
+# (2026-09-11), are grafted from the published city parquet: layer 7 has no polygonless units.
+PUBLISHED_CITY = "duluth"
 COUNTY_TM_CACHE = DATA_DIR / "gwinnett-ga-county-taxmaster.parquet"
 COUNTY_LV_CACHE = DATA_DIR / "gwinnett-ga-county-landvalue.parquet"
 COUNTY_TM_PIN_CACHE = DATA_DIR / "gwinnett-ga-county-taxmaster-by-pin.parquet"
@@ -178,10 +187,11 @@ def fetch_parcels(bd, county: bool = False):
         g = None
         for attempt in range(5):
             try:
-                r = requests.get(f"{PT}/0/query", params={
+                r = requests.get(f"{PT}/{7 if county else 0}/query", params={
                     "where": "1=1", **spatial,
-                    "outFields": ("PIN,TAXPIN,LRSN,ADDRESS,PARCELTYPE,EXEMPTION_TYPE,"
-                                  "DEEDEDACREAGE,CALCULATEDACREAGE"),
+                    "outFields": COUNTY_FIELDS if county else (
+                        "PIN,TAXPIN,LRSN,ADDRESS,PARCELTYPE,EXEMPTION_TYPE,"
+                        "DEEDEDACREAGE,CALCULATEDACREAGE"),
                     "returnGeometry": "true", "resultOffset": off, "resultRecordCount": PAGE,
                     "outSR": 4326, "orderByFields": "OBJECTID", "f": "geojson",
                 }, headers=HEADERS, timeout=240)
@@ -427,6 +437,37 @@ def gis_area_sqft(geom):
 
 
 
+def graft_published_condos(final: gpd.GeoDataFrame, ex: pd.DataFrame) -> gpd.GeoDataFrame:
+    """County mode: replace each Duluth condo common-area parcel (PROPCLAS 122/322, $0 on layer 7)
+    with the published city row that already carries its merged units' values.
+
+    The published duluth-ga-parcels.parquet (2026-09-11) merged 749 unit records into 31
+    developments from the per-unit Tax Master, which Gwinnett has since removed. Matching is
+    spatial: a common-area parcel takes the published row whose polygon holds its
+    representative point, and only when that row is worth more. Condo units outside Duluth
+    stay unvalued (the county view notes say so)."""
+    import legacy_frames
+    pub = legacy_frames.fetch(PUBLISHED_CITY)
+    pub = pub[pd.to_numeric(pub["full_market_value"], errors="coerce") > 0]
+    common = pd.to_numeric(ex["PROPCLAS"], errors="coerce").isin([122, 322]).to_numpy()
+    cand = final[common].copy()
+    cand["geometry"] = cand.geometry.representative_point()
+    hit = gpd.sjoin(cand[["geometry", "full_market_value"]], pub.reset_index(drop=True),
+                    predicate="within", how="inner", lsuffix="c", rsuffix="p")
+    hit = hit[pd.to_numeric(hit["full_market_value_p"], errors="coerce")
+              > pd.to_numeric(hit["full_market_value_c"], errors="coerce").fillna(0)]
+    hit = hit[~hit.index.duplicated()]
+    cols = [c for c in final.columns if c != "geometry"]
+    before = final.loc[hit.index, ["current_full_land_value", "full_market_value"]].sum()
+    final = final.copy()
+    final.loc[hit.index, cols] = pub.reset_index(drop=True).loc[hit["index_p"], cols].to_numpy()
+    after = final.loc[hit.index, ["current_full_land_value", "full_market_value"]].sum()
+    log(f"Grafted {len(hit):,} Duluth condo developments from the published city parquet: "
+        f"land ${before['current_full_land_value']:,.0f} -> ${after['current_full_land_value']:,.0f}, "
+        f"market ${before['full_market_value']:,.0f} -> ${after['full_market_value']:,.0f}")
+    return final
+
+
 def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
     """Duluth parcels; county=True keeps all of Gwinnett County (13135, no city clip) for
     county_registry. write=False returns the frame without saving."""
@@ -460,56 +501,75 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
     parcel["LRSN"] = pd.to_numeric(parcel["LRSN"], errors="coerce")
     parcel["PIN"] = parcel["PIN"].astype(str).str.strip()
 
-    # Backfill the null GIS LRSNs from the Tax Master via PIN (see fetch_taxmaster_by_pin).
-    missing = parcel["LRSN"].isna() & parcel["PIN"].ne("") & ~parcel["PIN"].isin(["R/W", "nan", "None"])
-    if missing.any():
-        pins = sorted(set(parcel.loc[missing, "PIN"]))
-        if tm_pin_cache.exists():
-            log(f"Using cached PIN lookup: {tm_pin_cache.name}")
-            by_pin = pd.read_parquet(tm_pin_cache)
-        else:
-            by_pin = fetch_taxmaster_by_pin(pins, TM_FIELDS)
-            by_pin.to_parquet(tm_pin_cache, index=False)
-        by_pin["PIN"] = by_pin["PIN"].astype(str).str.strip()
-        pin2lrsn = (by_pin.dropna(subset=["LRSN"]).groupby("PIN")["LRSN"].first())
-        filled = parcel.loc[missing, "PIN"].map(pin2lrsn)
-        parcel.loc[missing, "LRSN"] = pd.to_numeric(filled, errors="coerce").values
-        log(f"Recovered LRSN by PIN for {int(filled.notna().sum()):,} of {int(missing.sum()):,} "
-            "null-LRSN parcels")
+    if not county:
+        # Backfill the null GIS LRSNs from the Tax Master via PIN (see fetch_taxmaster_by_pin).
+        missing = parcel["LRSN"].isna() & parcel["PIN"].ne("") & ~parcel["PIN"].isin(["R/W", "nan", "None"])
+        if missing.any():
+            pins = sorted(set(parcel.loc[missing, "PIN"]))
+            if tm_pin_cache.exists():
+                log(f"Using cached PIN lookup: {tm_pin_cache.name}")
+                by_pin = pd.read_parquet(tm_pin_cache)
+            else:
+                by_pin = fetch_taxmaster_by_pin(pins, TM_FIELDS)
+                by_pin.to_parquet(tm_pin_cache, index=False)
+            by_pin["PIN"] = by_pin["PIN"].astype(str).str.strip()
+            pin2lrsn = (by_pin.dropna(subset=["LRSN"]).groupby("PIN")["LRSN"].first())
+            filled = parcel.loc[missing, "PIN"].map(pin2lrsn)
+            parcel.loc[missing, "LRSN"] = pd.to_numeric(filled, errors="coerce").values
+            log(f"Recovered LRSN by PIN for {int(filled.notna().sum()):,} of {int(missing.sum()):,} "
+                "null-LRSN parcels")
 
-    n_nolrsn = int(parcel["LRSN"].isna().sum())
-    parcel = parcel[parcel["LRSN"].notna()].copy()
-    parcel["LRSN"] = parcel["LRSN"].astype(np.int64)
-    log(f"Dropped {n_nolrsn:,} parcels still with no tax record -> {len(parcel):,}")
+        n_nolrsn = int(parcel["LRSN"].isna().sum())
+        parcel = parcel[parcel["LRSN"].notna()].copy()
+        parcel["LRSN"] = parcel["LRSN"].astype(np.int64)
+        log(f"Dropped {n_nolrsn:,} parcels still with no tax record -> {len(parcel):,}")
 
-    lrsns = sorted(set(int(x) for x in parcel["LRSN"].unique()))
-    tm = fetch_table(3, TM_FIELDS, lrsns, tm_cache)
-    lv = fetch_table(10, "LRSN,PIN,SQFT,ACRES,APPUPDD,NUMIMP,NUMDWLG", lrsns, lv_cache)
+        lrsns = sorted(set(int(x) for x in parcel["LRSN"].unique()))
+        tm = fetch_table(3, TM_FIELDS, lrsns, tm_cache)
+        lv = fetch_table(10, "LRSN,PIN,SQFT,ACRES,APPUPDD,NUMIMP,NUMDWLG", lrsns, lv_cache)
 
-    # ── join values onto geometry (LRSN) ─────────────────────────────────────────
-    # Both tables can carry >1 row per LRSN (appraisal history / multiple land segments).
-    # Values are ACCOUNT-LEVEL and identical across an LRSN's rows, so take `first` — summing
-    # here is the Dallas N-times-inflation bug (add-city skill §2). Land segments are the one
-    # exception: stated SQFT is per-segment and must SUM to the account's land area.
-    tm["LRSN"] = pd.to_numeric(tm["LRSN"], errors="coerce").astype("Int64")
-    lv["LRSN"] = pd.to_numeric(lv["LRSN"], errors="coerce").astype("Int64")
-    for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1", "TAXTOT1", "LEGALAC"]:
-        tm[c] = pd.to_numeric(tm[c].astype(str).str.strip(), errors="coerce")
-    for c in ["PROPCLAS", "PCDESC", "OWNER1", "LOCADDR", "LOCCITY", "ZONING", "ZONEDESC"]:
-        tm[c] = tm[c].astype(str).str.strip()
-    lv["SQFT"] = pd.to_numeric(lv["SQFT"].astype(str).str.strip(), errors="coerce")
-    lv["ACRES"] = pd.to_numeric(lv["ACRES"].astype(str).str.strip(), errors="coerce")
+        # ── join values onto geometry (LRSN) ─────────────────────────────────────────
+        # Both tables can carry >1 row per LRSN (appraisal history / multiple land segments).
+        # Values are ACCOUNT-LEVEL and identical across an LRSN's rows, so take `first` — summing
+        # here is the Dallas N-times-inflation bug (add-city skill §2). Land segments are the one
+        # exception: stated SQFT is per-segment and must SUM to the account's land area.
+        tm["LRSN"] = pd.to_numeric(tm["LRSN"], errors="coerce").astype("Int64")
+        lv["LRSN"] = pd.to_numeric(lv["LRSN"], errors="coerce").astype("Int64")
+        for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1", "TAXTOT1", "LEGALAC"]:
+            tm[c] = pd.to_numeric(tm[c].astype(str).str.strip(), errors="coerce")
+        for c in ["PROPCLAS", "PCDESC", "OWNER1", "LOCADDR", "LOCCITY", "ZONING", "ZONEDESC"]:
+            tm[c] = tm[c].astype(str).str.strip()
+        lv["SQFT"] = pd.to_numeric(lv["SQFT"].astype(str).str.strip(), errors="coerce")
+        lv["ACRES"] = pd.to_numeric(lv["ACRES"].astype(str).str.strip(), errors="coerce")
 
-    tm_first = tm.sort_values("LRSN").groupby("LRSN", as_index=False).first()
-    lv_sum = lv.groupby("LRSN", as_index=False).agg(stated_sqft=("SQFT", "sum"),
-                                                    stated_acres=("ACRES", "sum"))
-    log(f"Tax Master rows {len(tm):,} -> {len(tm_first):,} accounts; "
-        f"Land Value rows {len(lv):,} -> {len(lv_sum):,} accounts")
+        tm_first = tm.sort_values("LRSN").groupby("LRSN", as_index=False).first()
+        lv_sum = lv.groupby("LRSN", as_index=False).agg(stated_sqft=("SQFT", "sum"),
+                                                        stated_acres=("ACRES", "sum"))
+        log(f"Tax Master rows {len(tm):,} -> {len(tm_first):,} accounts; "
+            f"Land Value rows {len(lv):,} -> {len(lv_sum):,} accounts")
 
-    parcel = parcel.merge(tm_first, on="LRSN", how="left", suffixes=("", "_tm"))
-    parcel = parcel.merge(lv_sum, on="LRSN", how="left")
-    n_noval = int(parcel["TOTVAL1"].isna().sum())
-    log(f"Joined values; {n_noval:,} parcels have NO tax-master record")
+        parcel = parcel.merge(tm_first, on="LRSN", how="left", suffixes=("", "_tm"))
+        parcel = parcel.merge(lv_sum, on="LRSN", how="left")
+        n_noval = int(parcel["TOTVAL1"].isna().sum())
+        log(f"Joined values; {n_noval:,} parcels have NO tax-master record")
+    else:
+        # Layer 7 already carries the Tax Master fields (joined by PIN, so parcels with a NULL
+        # LRSN still have values). Same string-to-number cleanup as the table path.
+        for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1", "TAXTOT1", "LEGALAC"]:
+            parcel[c] = pd.to_numeric(parcel[c].astype(str).str.strip(), errors="coerce")
+        for c in ["PROPCLAS", "PCDESC", "OWNER1", "LOCADDR", "LOCCITY", "ZONING", "ZONEDESC"]:
+            parcel[c] = parcel[c].astype(str).str.strip()
+        # The dedup below keys on LRSN; a NULL LRSN gets a negative key per PIN instead.
+        nl = parcel["LRSN"].isna()
+        parcel.loc[nl, "LRSN"] = -(pd.factorize(parcel.loc[nl, "PIN"])[0] + 1)
+        parcel["LRSN"] = parcel["LRSN"].astype(np.int64)
+        # No Land Value table: the Tax Master's legal acreage stands in for the stated area
+        # (the ratio band below still falls back to the polygon when it disagrees).
+        parcel["stated_acres"] = parcel["LEGALAC"]
+        parcel["stated_sqft"] = parcel["LEGALAC"] * SQFT_PER_ACRE
+        n_noval = int(parcel["TOTVAL1"].isna().sum())
+        log(f"County mode: values from layer 7; {n_noval:,} parcels have no value; "
+            f"{int(nl.sum()):,} NULL-LRSN parcels keyed by PIN")
 
     # Sanity-check the Georgia 40% ratio so a source change can never silently flip the
     # meaning of these columns (see the module docstring).
@@ -566,79 +626,84 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
     log(f"After dropping value-less records -> {len(parcel):,}")
 
     parcel["_condo_merged"] = 0
-    ap = fetch_address_points(bd, county=county)
-    ap = ap[ap.geometry.notnull()].copy()
-    ap["PIN"] = ap["PIN"].astype(str).str.strip()
-    ap["COMMONPIN"] = ap["COMMONPIN"].astype(str).str.strip()
-    if not county:
-        ap = ap[ap.geometry.within(poly)].copy()      # SPATIAL clip, never MUNICIPALITY
-    log(f"Address points with COMMONPIN inside {'Gwinnett' if county else 'Duluth'}: {len(ap):,} "
-        f"({ap['COMMONPIN'].nunique()} developments)")
+    if county:
+        # Per-unit condo values came from the Tax Master, which is gone; Duluth's merged
+        # developments are grafted from the published city parquet at the end instead.
+        log("County mode: no condo unit recovery (Tax Master removed); Duluth grafted later")
+    else:
+        ap = fetch_address_points(bd, county=county)
+        ap = ap[ap.geometry.notnull()].copy()
+        ap["PIN"] = ap["PIN"].astype(str).str.strip()
+        ap["COMMONPIN"] = ap["COMMONPIN"].astype(str).str.strip()
+        if not county:
+            ap = ap[ap.geometry.within(poly)].copy()      # SPATIAL clip, never MUNICIPALITY
+        log(f"Address points with COMMONPIN inside {'Gwinnett' if county else 'Duluth'}: {len(ap):,} "
+            f"({ap['COMMONPIN'].nunique()} developments)")
 
-    mapped_pins = set(parcel["PIN"])
-    unit_pins = sorted(set(ap["PIN"]) - mapped_pins)   # already-mapped PINs would double-count
-    log(f"  of which unmapped unit records to recover: {len(unit_pins):,}")
-    if unit_pins:
-        if unit_cache.exists():
-            log(f"Using cached unit values: {unit_cache.name}")
-            units = pd.read_parquet(unit_cache)
-        else:
-            units = fetch_taxmaster_by_pin(unit_pins, TM_FIELDS)
-            units.to_parquet(unit_cache, index=False)
-        units["PIN"] = units["PIN"].astype(str).str.strip()
-        for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1"]:
-            units[c] = pd.to_numeric(units[c].astype(str).str.strip(), errors="coerce")
-        units["PROPCLAS"] = pd.to_numeric(units["PROPCLAS"], errors="coerce")
-        units = units.groupby("PIN", as_index=False).first()
-        # Same exempt/utility rule as the main pipeline, so a church or city-owned unit inside a
-        # development cannot sneak value back in through the side door.
-        n_before = len(units)
-        units = units[~(units["PROPCLAS"].between(600, 699)
-                        | units["PROPCLAS"].between(700, 799))].copy()
-        log(f"  dropped {n_before - len(units):,} exempt/utility unit records -> {len(units):,}")
-        # Common-area and HOA records are NOT units — they are the land shells themselves, and a
-        # stray one carries $0 while still winning the dominant-class vote for a single-record
-        # "development". That silently re-labelled Duluth's one hotel as 'Common Area' (it gained
-        # $0 and lost its real class). Only genuine unit records may merge.
-        NON_UNIT_CLASSES = {119, 120, 122, 322, 520}
-        n_before = len(units)
-        units = units[~units["PROPCLAS"].isin(NON_UNIT_CLASSES)].copy()
-        log(f"  dropped {n_before - len(units):,} common-area/HOA records (not units) "
-            f"-> {len(units):,}")
+        mapped_pins = set(parcel["PIN"])
+        unit_pins = sorted(set(ap["PIN"]) - mapped_pins)   # already-mapped PINs would double-count
+        log(f"  of which unmapped unit records to recover: {len(unit_pins):,}")
+        if unit_pins:
+            if unit_cache.exists():
+                log(f"Using cached unit values: {unit_cache.name}")
+                units = pd.read_parquet(unit_cache)
+            else:
+                units = fetch_taxmaster_by_pin(unit_pins, TM_FIELDS)
+                units.to_parquet(unit_cache, index=False)
+            units["PIN"] = units["PIN"].astype(str).str.strip()
+            for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1"]:
+                units[c] = pd.to_numeric(units[c].astype(str).str.strip(), errors="coerce")
+            units["PROPCLAS"] = pd.to_numeric(units["PROPCLAS"], errors="coerce")
+            units = units.groupby("PIN", as_index=False).first()
+            # Same exempt/utility rule as the main pipeline, so a church or city-owned unit inside a
+            # development cannot sneak value back in through the side door.
+            n_before = len(units)
+            units = units[~(units["PROPCLAS"].between(600, 699)
+                            | units["PROPCLAS"].between(700, 799))].copy()
+            log(f"  dropped {n_before - len(units):,} exempt/utility unit records -> {len(units):,}")
+            # Common-area and HOA records are NOT units — they are the land shells themselves, and a
+            # stray one carries $0 while still winning the dominant-class vote for a single-record
+            # "development". That silently re-labelled Duluth's one hotel as 'Common Area' (it gained
+            # $0 and lost its real class). Only genuine unit records may merge.
+            NON_UNIT_CLASSES = {119, 120, 122, 322, 520}
+            n_before = len(units)
+            units = units[~units["PROPCLAS"].isin(NON_UNIT_CLASSES)].copy()
+            log(f"  dropped {n_before - len(units):,} common-area/HOA records (not units) "
+                f"-> {len(units):,}")
 
-        units = units.merge(ap[["PIN", "COMMONPIN"]].drop_duplicates("PIN"), on="PIN", how="inner")
-        # Fallback for a development whose COMMONPIN names no mapped parcel: attach the units to
-        # the parcel that spatially CONTAINS their address points.
-        unresolved = sorted(set(units["COMMONPIN"]) - mapped_pins)
-        if unresolved:
-            cont = gpd.sjoin(ap[ap["COMMONPIN"].isin(unresolved)][["COMMONPIN", "geometry"]],
-                             parcel[["PIN", "geometry"]], predicate="within", how="inner")
-            remap = cont.groupby("COMMONPIN")["PIN"].agg(
-                lambda s: s.value_counts().idxmax()).to_dict()
-            units["COMMONPIN"] = units["COMMONPIN"].replace(remap)
-            log(f"  resolved {len(remap)} development(s) by point-in-parcel containment: {remap}")
+            units = units.merge(ap[["PIN", "COMMONPIN"]].drop_duplicates("PIN"), on="PIN", how="inner")
+            # Fallback for a development whose COMMONPIN names no mapped parcel: attach the units to
+            # the parcel that spatially CONTAINS their address points.
+            unresolved = sorted(set(units["COMMONPIN"]) - mapped_pins)
+            if unresolved:
+                cont = gpd.sjoin(ap[ap["COMMONPIN"].isin(unresolved)][["COMMONPIN", "geometry"]],
+                                 parcel[["PIN", "geometry"]], predicate="within", how="inner")
+                remap = cont.groupby("COMMONPIN")["PIN"].agg(
+                    lambda s: s.value_counts().idxmax()).to_dict()
+                units["COMMONPIN"] = units["COMMONPIN"].replace(remap)
+                log(f"  resolved {len(remap)} development(s) by point-in-parcel containment: {remap}")
 
-        agg = units.groupby("COMMONPIN").agg(
-            u_land=("LANDVAL1", "sum"), u_bld=("DWLGVAL1", "sum"), u_tot=("TOTVAL1", "sum"),
-            u_n=("PIN", "size"), u_class=("PROPCLAS", lambda s: s.value_counts().idxmax()))
-        agg = agg[agg.index.isin(mapped_pins)]
-        log(f"  merging {int(agg['u_n'].sum()):,} units into {len(agg):,} developments: "
-            f"land ${agg['u_land'].sum():,.0f} + improvements ${agg['u_bld'].sum():,.0f}")
-        lost = units[~units["COMMONPIN"].isin(agg.index)]
-        if len(lost):
-            log(f"  UNRECOVERED: {len(lost):,} units (land ${lost['LANDVAL1'].sum():,.0f}) — "
-                "no mapped parcel for their development")
+            agg = units.groupby("COMMONPIN").agg(
+                u_land=("LANDVAL1", "sum"), u_bld=("DWLGVAL1", "sum"), u_tot=("TOTVAL1", "sum"),
+                u_n=("PIN", "size"), u_class=("PROPCLAS", lambda s: s.value_counts().idxmax()))
+            agg = agg[agg.index.isin(mapped_pins)]
+            log(f"  merging {int(agg['u_n'].sum()):,} units into {len(agg):,} developments: "
+                f"land ${agg['u_land'].sum():,.0f} + improvements ${agg['u_bld'].sum():,.0f}")
+            lost = units[~units["COMMONPIN"].isin(agg.index)]
+            if len(lost):
+                log(f"  UNRECOVERED: {len(lost):,} units (land ${lost['LANDVAL1'].sum():,.0f}) — "
+                    "no mapped parcel for their development")
 
-        hit = parcel["PIN"].isin(agg.index)
-        idx = parcel.loc[hit, "PIN"]
-        for col, src in [("land_val", "u_land"), ("bld_val", "u_bld"), ("tot_appr_val", "u_tot")]:
-            parcel.loc[hit, col] = (pd.to_numeric(parcel.loc[hit, col], errors="coerce").fillna(0.0)
-                                    + idx.map(agg[src]).to_numpy())
-        # Re-class the host to its units' own class so a merged development is categorized as the
-        # condominium it is, not as the empty 'Common Area' shell the assessor mapped.
-        parcel.loc[hit, "PROPCLAS"] = idx.map(agg["u_class"]).astype("Int64").astype(str).to_numpy()
-        parcel.loc[hit, "_condo_merged"] = 1
-        log(f"  hosts updated: {int(hit.sum()):,} parcels")
+            hit = parcel["PIN"].isin(agg.index)
+            idx = parcel.loc[hit, "PIN"]
+            for col, src in [("land_val", "u_land"), ("bld_val", "u_bld"), ("tot_appr_val", "u_tot")]:
+                parcel.loc[hit, col] = (pd.to_numeric(parcel.loc[hit, col], errors="coerce").fillna(0.0)
+                                        + idx.map(agg[src]).to_numpy())
+            # Re-class the host to its units' own class so a merged development is categorized as the
+            # condominium it is, not as the empty 'Common Area' shell the assessor mapped.
+            parcel.loc[hit, "PROPCLAS"] = idx.map(agg["u_class"]).astype("Int64").astype(str).to_numpy()
+            parcel.loc[hit, "_condo_merged"] = 1
+            log(f"  hosts updated: {int(hit.sum()):,} parcels")
 
     # ── condo / stacked-footprint diagnostic (add-city skill §6a) ────────────────
     rp = parcel.geometry.representative_point()
@@ -740,6 +805,8 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
     final = gpd.GeoDataFrame(final, geometry="geometry", crs=ex.crs)
     if final.crs is None or final.crs.to_epsg() != 4326:
         final = final.to_crs("EPSG:4326")
+    if county:
+        final = graft_published_condos(final, ex)
     if write:
         # County mode writes under a county name so the shipped city parquet is untouched.
         stem = "gwinnett-ga-county-parcels" if county else "duluth-ga-parcels"
