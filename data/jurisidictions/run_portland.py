@@ -11,6 +11,13 @@ Sources:
 Outputs:
 - data/jurisidictions/data/portland/portland-or-parcels.parquet
 - data/jurisidictions/data/portland/portland-or-parcels_YYYY_MM_DD.parquet
+
+County mode (build(county=True) / --county): all of Multnomah County (41051). The taxlot layer
+is Multnomah-only (284,603 rows, extent stops at the county line), so the Washington (41067)
+and Clackamas (41005) slivers of Portland are NOT in this source in either mode. County mode
+drops the Portland boundary clip and the SITUSCITY filter, caches its raw pull separately
+(multnomah-or-county-raw_YYYY_MM_DD.parquet), and adds generic government-owner keywords for
+the county's other cities / school districts / special districts (COUNTY_EXTRA_OWNER_PATTERNS).
 """
 
 from __future__ import annotations
@@ -32,7 +39,8 @@ from shapely.ops import unary_union
 
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 from data.parcel_calculations import add_improvement_ratio_fields, geodesic_area_sqft
 
 
@@ -41,8 +49,17 @@ BOUNDARY_QUERY_URL = "https://www3.multco.us/gisagspublic/rest/services/DART/Lev
 CITY_NAME = "CITY OF PORTLAND"
 PAGE_SIZE = 2000
 OUTPUT_DIR = Path("data/jurisidictions/data/portland")
+# County mode uses absolute paths (county_registry may run from any cwd) and its own raw cache.
+COUNTY_DIR = ROOT / "data" / "jurisidictions" / "data" / "portland"
+COUNTY_RAW_GLOB = "multnomah-or-county-raw_*.parquet"
+COUNTY_STEM = "multnomah-or-county-parcels"
+# EXEMPTION codes that are special assessments or farm/forest/wildlife deferrals, not exemptions.
+SPECIAL_ASSESSMENT_CODES = {"SA", "SARC", "FAU", "FOU", "TFA", "WLH"}
+HEADERS = {"User-Agent": "civicmapper-etl/1.0", "Accept": "application/json"}
 RAW_FIELDS = [
-    "OBJECTID_1",
+    # The layer's object-id field is OBJECTID (OBJECTID_1 no longer exists: requesting it now
+    # returns HTTP 400 "Invalid or missing input parameters"). fields[0] is the page order key.
+    "OBJECTID",
     "MAPTAXLOT",
     "PROPID",
     "ALTACCTNUM",
@@ -109,17 +126,36 @@ GOVERNMENT_OWNER_PATTERNS = [
     "UNIVERSITY",
     "PARKS AND RECREATION",
 ]
+# County mode only: Multnomah's other cities (Gresham, Troutdale, Fairview, Wood Village,
+# Maywood Park), its school districts, community college and special districts. Generic
+# keywords, matched the same way as GOVERNMENT_OWNER_PATTERNS (literal, on NAME NAME2 CITY).
+COUNTY_EXTRA_OWNER_PATTERNS = [
+    "CITY OF ",
+    " CITY OF",
+    "SCHOOL DIST",
+    "COMMUNITY COLLEGE",
+    "COUNTY OF ",
+    "PORT OF ",
+    "WATER DISTRICT",
+    "FIRE DISTRICT",
+    "DRAINAGE DISTRICT",
+    "SANITARY DISTRICT",
+    "PARK DISTRICT",
+    "SERVICE DISTRICT",
+]
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build Portland canonical parcel parquet.")
     parser.add_argument("--use-cache", action="store_true", help="Reuse the latest cached raw parquet if present.")
     parser.add_argument("--skip-upload", action="store_true", help="Do not upload the canonical parquet.")
+    parser.add_argument("--county", action="store_true",
+                        help="All of Multnomah County (no city clip); writes multnomah-or-county-parcels, no upload.")
     return parser.parse_args()
 
 
 def request_json(url: str, params: dict, *, timeout: int = 240) -> dict:
-    response = requests.get(url, params=params, timeout=timeout)
+    response = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
     response.raise_for_status()
     payload = response.json()
     if "error" in payload:
@@ -161,8 +197,8 @@ def fetch_page(url: str, fields: list[str], offset: int, *, where: str = "1=1") 
     return gdf
 
 
-def latest_cached_raw(raw_glob: str) -> Path | None:
-    files = sorted(Path().glob(raw_glob))
+def latest_cached_raw(raw_glob: str, base: Path | None = None) -> Path | None:
+    files = sorted((base or Path()).glob(raw_glob))
     return files[-1] if files else None
 
 
@@ -303,28 +339,33 @@ def classify_refined(row: pd.Series) -> str | None:
     return None
 
 
-def build_export(raw_gdf: gpd.GeoDataFrame, boundary_gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    boundary_union = unary_union(boundary_gdf.geometry)
-
+def build_export(raw_gdf: gpd.GeoDataFrame, boundary_gdf: gpd.GeoDataFrame | None,
+                 county: bool = False) -> gpd.GeoDataFrame:
     gdf = raw_gdf.copy()
     gdf["geometry"] = gdf["geometry"].apply(lambda geom: geom if geom is None or geom.is_valid else geom.buffer(0))
     gdf = gdf[gdf.geometry.notna()].copy()
     gdf = gdf[~gdf.geometry.is_empty].copy()
 
-    representative_points = gdf.geometry.representative_point()
-    gdf = gdf[representative_points.within(boundary_union)].copy()
-    print(f"After Portland boundary clip: {len(gdf):,}")
+    if county:
+        # No city clip and no SITUSCITY filter: the county builder clips to the Census county
+        # and tags cities itself.
+        print(f"County mode (Multnomah, no city clip): {len(gdf):,}")
+    else:
+        boundary_union = unary_union(boundary_gdf.geometry)
+        representative_points = gdf.geometry.representative_point()
+        gdf = gdf[representative_points.within(boundary_union)].copy()
+        print(f"After Portland boundary clip: {len(gdf):,}")
 
-    situs_city = gdf["SITUSCITY"].fillna("").astype(str).str.strip().str.upper()
-    non_portland_situs_mask = situs_city.ne("") & situs_city.ne("PORTLAND")
-    dropped_non_portland = int(non_portland_situs_mask.sum())
-    if dropped_non_portland:
-        print(f"Dropping {dropped_non_portland:,} parcels with non-Portland SITUSCITY values")
-        gdf = gdf[~non_portland_situs_mask].copy()
         situs_city = gdf["SITUSCITY"].fillna("").astype(str).str.strip().str.upper()
+        non_portland_situs_mask = situs_city.ne("") & situs_city.ne("PORTLAND")
+        dropped_non_portland = int(non_portland_situs_mask.sum())
+        if dropped_non_portland:
+            print(f"Dropping {dropped_non_portland:,} parcels with non-Portland SITUSCITY values")
+            gdf = gdf[~non_portland_situs_mask].copy()
+            situs_city = gdf["SITUSCITY"].fillna("").astype(str).str.strip().str.upper()
 
-    null_situs_count = int(situs_city.eq("").sum())
-    print(f"Parcels with blank SITUSCITY retained after boundary clip: {null_situs_count:,}")
+        null_situs_count = int(situs_city.eq("").sum())
+        print(f"Parcels with blank SITUSCITY retained after boundary clip: {null_situs_count:,}")
 
     gdf["PROPERTY_TYPE"] = gdf["PROPERTY_TYPE"].fillna("").astype(str)
     excluded_mask = gdf["PROPERTY_TYPE"].str.upper().isin(EXCLUDED_PROPERTY_TYPES) | gdf["PROP_CODE"].fillna("").astype(str).str.upper().eq("IS")
@@ -349,9 +390,17 @@ def build_export(raw_gdf: gpd.GeoDataFrame, boundary_gdf: gpd.GeoDataFrame) -> g
         .str.upper()
         .str.strip()
     )
-    government_regex = "|".join(re.escape(pattern) for pattern in GOVERNMENT_OWNER_PATTERNS)
+    patterns = GOVERNMENT_OWNER_PATTERNS + (COUNTY_EXTRA_OWNER_PATTERNS if county else [])
+    government_regex = "|".join(re.escape(pattern) for pattern in patterns)
     exempt_by_owner = owner_text.str.contains(government_regex, regex=True, na=False)
-    exempt_by_field = gdf["EXEMPTION"].fillna("").astype(str).str.strip().ne("")
+    codes = gdf["EXEMPTION"].fillna("").astype(str).str.split(",").apply(
+        lambda xs: {x.strip() for x in xs if x.strip()})
+    if county:
+        # EXEMPTION mixes true exemptions (numeric classes, 55IHP, ...) with special-assessment
+        # and deferral flags. SA alone marks ~85% of Troutdale and Fairview residential lots, so the
+        # city rule ("any code = exempt") would empty those cities. County mode ignores these flags.
+        codes = codes.apply(lambda c: c - SPECIAL_ASSESSMENT_CODES)
+    exempt_by_field = codes.apply(bool)
     gdf["exemption_flag"] = (exempt_by_owner | exempt_by_field).astype(int)
 
     before = len(gdf)
@@ -438,43 +487,65 @@ def maybe_upload(local_path: Path) -> None:
     print(f"Uploaded {blob_name} -> {container}/{blob_name}")
 
 
-def main() -> None:
-    args = parse_args()
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+def build(county: bool = False, write: bool = True, use_cache: bool = False) -> gpd.GeoDataFrame:
+    """Portland parcels (Multnomah taxlots clipped to the city); county=True keeps all of
+    Multnomah County (41051, no clip, separate raw cache, broadened owner exemptions) for
+    county_registry. write=False returns the frame without saving. use_cache: reuse the latest
+    raw cache (city mode: --use-cache; county mode always reuses its own cache when present)."""
     today = datetime.now().strftime("%Y_%m_%d")
-    raw_glob = "data/jurisidictions/data/portland/portland-or-raw_*.parquet"
-    raw_path = OUTPUT_DIR / f"portland-or-raw_{today}.parquet"
-    output_path = OUTPUT_DIR / "portland-or-parcels.parquet"
-    dated_path = OUTPUT_DIR / f"portland-or-parcels_{today}.parquet"
-
-    boundary = fetch_portland_boundary()
-    print(f"Fetched Portland boundary fragments: {len(boundary):,}")
-
-    raw_gdf: gpd.GeoDataFrame
-    if args.use_cache:
-        cached = latest_cached_raw(raw_glob)
+    if county:
+        COUNTY_DIR.mkdir(parents=True, exist_ok=True)
+        boundary = None
+        raw_path = COUNTY_DIR / f"multnomah-or-county-raw_{today}.parquet"
+        cached = latest_cached_raw(COUNTY_RAW_GLOB, COUNTY_DIR)
         if cached and cached.exists():
-            print(f"Using cached raw parcels: {cached}")
+            print(f"Using cached county raw parcels: {cached}")
             raw_gdf = gpd.read_parquet(cached)
         else:
             raw_gdf = download_layer(TAXLOTS_QUERY_URL, RAW_FIELDS, raw_path, label="Multnomah County taxlot")
+        output_path = COUNTY_DIR / f"{COUNTY_STEM}.parquet"
+        dated_path = COUNTY_DIR / f"{COUNTY_STEM}_{today}.parquet"
     else:
-        raw_gdf = download_layer(TAXLOTS_QUERY_URL, RAW_FIELDS, raw_path, label="Multnomah County taxlot")
+        OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+        raw_glob = "data/jurisidictions/data/portland/portland-or-raw_*.parquet"
+        raw_path = OUTPUT_DIR / f"portland-or-raw_{today}.parquet"
+        output_path = OUTPUT_DIR / "portland-or-parcels.parquet"
+        dated_path = OUTPUT_DIR / f"portland-or-parcels_{today}.parquet"
 
-    export = build_export(raw_gdf, boundary)
-    export.to_parquet(output_path, index=False)
-    export.to_parquet(dated_path, index=False)
+        boundary = fetch_portland_boundary()
+        print(f"Fetched Portland boundary fragments: {len(boundary):,}")
 
-    print(f"Saved canonical parquet: {output_path}")
-    print(f"Saved dated snapshot : {dated_path}")
+        raw_gdf: gpd.GeoDataFrame
+        if use_cache:
+            cached = latest_cached_raw(raw_glob)
+            if cached and cached.exists():
+                print(f"Using cached raw parcels: {cached}")
+                raw_gdf = gpd.read_parquet(cached)
+            else:
+                raw_gdf = download_layer(TAXLOTS_QUERY_URL, RAW_FIELDS, raw_path, label="Multnomah County taxlot")
+        else:
+            raw_gdf = download_layer(TAXLOTS_QUERY_URL, RAW_FIELDS, raw_path, label="Multnomah County taxlot")
+
+    export = build_export(raw_gdf, boundary, county=county)
+    if write:
+        export.to_parquet(output_path, index=False)
+        export.to_parquet(dated_path, index=False)
+        print(f"Saved canonical parquet: {output_path}")
+        print(f"Saved dated snapshot : {dated_path}")
+
     print(f"Final parcel count   : {len(export):,}")
     print("\nRefined category counts:")
     print(export["property_land_use_refined"].value_counts(dropna=False).to_string())
     print("\nOriginal category counts:")
     print(export["property_land_use_category"].value_counts(dropna=False).head(25).to_string())
+    return export
 
-    if not args.skip_upload:
-        maybe_upload(output_path)
+
+def main() -> None:
+    args = parse_args()
+    build(county=args.county, write=True, use_cache=args.use_cache)
+    if not args.skip_upload and not args.county:
+        maybe_upload(OUTPUT_DIR / "portland-or-parcels.parquet")
 
 
 if __name__ == "__main__":
