@@ -22,6 +22,7 @@ only needs the registry (bake_cluster, compare_view_to_legacy) stays fast.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -73,6 +74,9 @@ class County:
     local_layers: tuple[tuple[str, str, str], ...] = ()
     # Display name when "<name> County" is wrong: "District of Columbia", "Fairfax (city)".
     full_name: str = ""
+    # tx_pipeline: hide fee-simple strips under this size that carry a lot-size value. Raise it
+    # for sources with no appraiser acreage (StratMap Lubbock: 2,500).
+    strip_max_sqft: float = 1000.0
 
     @property
     def region_code(self) -> str:
@@ -169,6 +173,84 @@ def _harris_link(acct: str) -> str:
     return hcad_link(acct)
 
 
+def _pacs_rows(city_module, county: str | None = None):
+    """A PACS city's district (pacs_city.PacsCity CONFIG in run_<city>.py) for a whole county:
+    the same certified-roll + GIS join as the city build, with the county outline as the
+    boundary. `county` picks one of CONFIG.extra_counties (e.g. San Patricio for Corpus
+    Christi); default is the city's home district."""
+    def f(boundary, data_dir):
+        import importlib
+        import pacs_city as pc
+        cfg = importlib.import_module(city_module).CONFIG
+        stem = f"{cfg.city}-{cfg.state}"
+        # The export lives where the city build reads it (data/<city>/, where raw_sources puts a
+        # manual download: Source.raw_dir = the city key), else in the county folder.
+        src_dir = Path(__file__).resolve().parent / "data" / cfg.city
+        if county is None:
+            c = pc.PacsCounty(cfg.county, cfg.gis_layer, f"{stem}-certified-export.zip",
+                              cfg.city_entity, cfg.link, cfg.gis_values)
+            tag, prefix = "", None
+            export_url = cfg.export_url if cfg.export_url.endswith(".zip") else None
+            gis_url = cfg.gis_url
+        else:
+            c = next(x for x in cfg.extra_counties if x.county == county)
+            tag, prefix = "-" + county.lower().replace(" ", ""), county.upper().replace(" ", "")
+            export_url = gis_url = None
+        roll_dir = src_dir if (src_dir / c.export_file).exists() else data_dir
+        raw, off, coded = pc._county_rows(
+            cfg, c, boundary, data_dir, gcache=data_dir / f"{stem}{tag}-county-geometry.parquet",
+            export_zip=roll_dir / c.export_file,
+            roll_cache=roll_dir / f"{stem}{tag}-roll-{cfg.expected_year}.parquet",
+            export_url=export_url, gis_url=gis_url, prefix=prefix)
+        return raw, off, coded, (lambda p: p["roll_exempt"].fillna(False).astype(bool))
+    return f
+
+
+def _pacs_link(city_module, county: str | None = None):
+    def f(acct):
+        import importlib
+        cfg = importlib.import_module(city_module).CONFIG
+        if county is None:
+            return cfg.link(acct)
+        return next(x for x in cfg.extra_counties if x.county == county).link(acct)
+    return f
+
+
+def _prad_rows(county):
+    def f(boundary, data_dir):
+        from prad_county import prad_rows
+        # city_entity only feeds a cross-check log line in city builds; a county build has none.
+        return prad_rows(boundary, data_dir, county=county, city=f"{county.lower()}county",
+                         state="tx", city_entity="")
+    return f
+
+
+def _prad_link(acct):
+    from prad_county import prad_link
+    return prad_link(acct)
+
+
+def _webb_rows(boundary, data_dir):
+    from webb_county import webb_rows
+    # city_entity only feeds a cross-check log line in city builds; a county build has none.
+    return webb_rows(boundary, data_dir, city="webbcounty", state="tx", city_entity="")
+
+
+def _webb_link(acct):
+    from webb_county import webb_link
+    return webb_link(acct)
+
+
+def _lubbock_rows(boundary, data_dir):
+    import run_lubbock
+    return run_lubbock.rows(boundary, data_dir)
+
+
+def _lubbock_link(acct):
+    import run_lubbock
+    return run_lubbock.lubbock_link(acct)
+
+
 # ── DC region (finished frames: each adapter values, categorises and drops exempt itself) ──────
 
 def _dc_frame(data_dir):
@@ -194,6 +276,11 @@ def _legacy_frame(city_key):
         import legacy_frames
         return legacy_frames.build(city_key)
     return f
+
+
+def _sanantonio_frame(data_dir):
+    import run_sanantonio
+    return run_sanantonio.build(county=True, write=False)
 
 
 # ── Allegheny County, PA (finished frame from run_allegheny.build; Center-for-Land-Economics/
@@ -316,6 +403,84 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            (Source("ALLEGHENY", "Allegheny County Office of Property Assessments", 2026,
                    frame=_allegheny_frame),),
            view="v-alleghenycounty"),
+    # ── Texas legacy cities as counties. San Antonio: run_sanantonio.build(county=True) pulls
+    # the whole Bexar Appraisal District GIS snapshot (TAX_YEAR 2022) instead of clipping to
+    # the City of San Antonio boundary.
+    County("48029", "Bexar", "tx",
+           (Source("BEXAR", "Bexar Appraisal District (2022 GIS snapshot)", 2022,
+                   frame=_sanantonio_frame),),
+           view="v-bexarcounty"),
+    County("48041", "Brazos", "tx",
+           (Source("BRAZOS", "Brazos Central Appraisal District", 2026,
+                   frame=lambda d: __import__("run_bcs").build(county=True, write=False)),),
+           view="v-brazoscounty"),
+    County("48141", "El Paso", "tx",
+           (Source("El Paso", "El Paso Central Appraisal District (certified 2026)", 2026,
+                   rows=_pacs_rows("run_elpaso"), link=_pacs_link("run_elpaso"),
+                   raw_dir="elpaso",
+                   raw_files={"elpaso-tx-certified-export.zip": "2026_Certified_Export_Files.zip"}),),
+           view="v-elpasocounty",
+           public_names=('CITY OF EL PASO', 'EL PASO CITY OF', 'EL PASO COUNTY OF', 'COUNTY OF EL PASO', 'EL PASO WATER', 'PUBLIC SERVICE BOARD', 'EL PASO INDEPENDENT SCHOOL', 'YSLETA INDEPENDENT SCHOOL', 'SOCORRO INDEPENDENT SCHOOL', 'EL PASO ISD', 'UNIVERSITY OF TEXAS AT EL PASO', 'EL PASO COMMUNITY COLLEGE', 'HOUSING AUTHORITY OF THE CITY OF EL PASO', 'UNIVERSITY MEDICAL CENTER', 'EL PASO COUNTY HOSPITAL DISTRICT', 'FORT BLISS', 'UNITED STATES OF AMERICA')),
+    County("48355", "Nueces", "tx",
+           (Source("Nueces", "Nueces Appraisal District (certified 2026)", 2026,
+                   rows=_pacs_rows("run_corpuschristi"), link=_pacs_link("run_corpuschristi"),
+                   raw_dir="corpuschristi",
+                   raw_files={"corpuschristi-tx-certified-export.zip": "Certified-Public-Export-2026.zip"}),),
+           view="v-nuecescounty",
+           public_names=('CITY OF CORPUS CHRISTI', 'CORPUS CHRISTI CITY OF', 'NUECES COUNTY', 'COUNTY OF NUECES', 'PORT OF CORPUS CHRISTI', 'PORT OF CORPUS CHRISTI AUTHORITY', 'CORPUS CHRISTI INDEPENDENT SCHOOL', 'CORPUS CHRISTI ISD', 'FLOUR BLUFF INDEPENDENT SCHOOL', 'TULOSO MIDWAY INDEPENDENT SCHOOL', 'CALALLEN INDEPENDENT SCHOOL', 'WEST OAKS INDEPENDENT SCHOOL', 'LONDON INDEPENDENT SCHOOL', 'DEL MAR COLLEGE', 'TEXAS A&M UNIVERSITY', 'TEXAS A & M UNIVERSITY', 'CORPUS CHRISTI HOUSING AUTHORITY', 'HOUSING AUTHORITY OF THE CITY OF CORPUS CHRISTI', 'NUECES COUNTY HOSPITAL', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'UNITED STATES GOVERNMENT', 'SAN PATRICIO COUNTY', 'COUNTY OF SAN PATRICIO')),
+    County("48453", "Travis", "tx",
+           (Source("TRAVIS", "Travis Central Appraisal District (certified 2026)", 2026,
+                   frame=lambda d: __import__("run_austin").build(county=True, write=False),
+                   raw_dir="austin",
+                   raw_files={"tcad-appraisal-export.zip":
+                              "2026 Certified Appraisal Export Supp 0_07182026.zip"}),),
+           view="v-traviscounty"),
+    # Potter-Randall Appraisal District: one district, one certified export per county, one GIS
+    # shapefile for both (prad_county.py; raw files in data/prad/).
+    County("48375", "Potter", "tx",
+           (Source("Potter", "Potter-Randall Appraisal District (certified 2026)", 2026,
+                   rows=_prad_rows("Potter"), link=_prad_link),),
+           view="v-pottercounty", public_names=('CITY OF AMARILLO', 'AMARILLO CITY OF', 'AMARILLO INDEPENDENT SCHOOL', 'AMARILLO ISD', 'CANYON INDEPENDENT SCHOOL', 'CANYON ISD', 'RIVER ROAD INDEPENDENT', 'HIGHLAND PARK INDEPENDENT', 'BUSHLAND INDEPENDENT', 'POTTER COUNTY OF', 'COUNTY OF POTTER', 'RANDALL COUNTY OF', 'COUNTY OF RANDALL', 'AMARILLO COLLEGE', 'AMARILLO JUNIOR COLLEGE', 'AMARILLO HOSPITAL DISTRICT', 'AMARILLO HOUSING AUTHORITY', 'TEXAS TECH UNIVERSITY', 'WEST TEXAS A&M', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'AMARILLO ECONOMIC DEVELOPMENT', 'CITY OF CANYON')),
+    County("48381", "Randall", "tx",
+           (Source("Randall", "Potter-Randall Appraisal District (certified 2026)", 2026,
+                   rows=_prad_rows("Randall"), link=_prad_link),),
+           view="v-randallcounty", public_names=('CITY OF AMARILLO', 'AMARILLO CITY OF', 'AMARILLO INDEPENDENT SCHOOL', 'AMARILLO ISD', 'CANYON INDEPENDENT SCHOOL', 'CANYON ISD', 'RIVER ROAD INDEPENDENT', 'HIGHLAND PARK INDEPENDENT', 'BUSHLAND INDEPENDENT', 'POTTER COUNTY OF', 'COUNTY OF POTTER', 'RANDALL COUNTY OF', 'COUNTY OF RANDALL', 'AMARILLO COLLEGE', 'AMARILLO JUNIOR COLLEGE', 'AMARILLO HOSPITAL DISTRICT', 'AMARILLO HOUSING AUTHORITY', 'TEXAS TECH UNIVERSITY', 'WEST TEXAS A&M', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'AMARILLO ECONOMIC DEVELOPMENT', 'CITY OF CANYON')),
+    # Webb CAD certified export (2026-08-06) on TxGIO StratMap 2026 parcels (webb_county.py).
+    County("48479", "Webb", "tx",
+           (Source("Webb", "Webb County Appraisal District (certified 2026)", 2026,
+                   rows=_webb_rows, link=_webb_link, raw_dir="webbcad",
+                   raw_files={"stratmap26-landparcels_48479_lp.zip": "stratmap26-landparcels_48479_lp.zip"}),),
+           view="v-webbcounty", public_names=('CITY OF LAREDO', 'LAREDO CITY OF', 'LAREDO INDEPENDENT SCHOOL', 'LAREDO ISD', 'UNITED INDEPENDENT SCHOOL', 'UNITED ISD', 'WEBB COUNTY OF', 'COUNTY OF WEBB', 'LAREDO COLLEGE', 'LAREDO COMMUNITY COLLEGE', 'TEXAS A&M INTERNATIONAL', 'TEXAS A & M INTERNATIONAL', 'LAREDO HOUSING AUTHORITY', 'HOUSING AUTHORITY OF THE CITY OF LAREDO', 'WEBB COUNTY APPRAISAL', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'STATE OF TEXAS', 'UNITED STATES OF AMERICA', 'LAREDO MUNICIPAL HOUSING', 'WEBB COUNTY', 'CITY OF RIO BRAVO', 'CITY OF EL CENIZO')),
+    # PROVISIONAL like the legacy city: TxGIO StratMap 2026 parcels (from Lubbock CAD), no state
+    # class or exemption flag. Classes come from the City of Lubbock's zoning, which covers the
+    # city only: improved parcels outside it read as "Other" (run_lubbock.py, stratmap_county.py).
+    County("48303", "Lubbock", "tx",
+           (Source("Lubbock", "Lubbock Central Appraisal District via TxGIO StratMap 2026", 2026,
+                   rows=_lubbock_rows, link=_lubbock_link, raw_dir="lubbock-stratmap",
+                   raw_files={"stratmap26-landparcels_48303_lp.zip": "stratmap26-landparcels_48303_lp.zip"}),),
+           view="v-lubbockcounty", public_names=('CITY OF LUBBOCK', 'LUBBOCK CITY OF', 'LUBBOCK COUNTY', 'COUNTY OF LUBBOCK', 'LUBBOCK INDEPENDENT SCHOOL', 'LUBBOCK ISD', 'FRENSHIP INDEPENDENT', 'FRENSHIP ISD', 'LUBBOCK-COOPER', 'LUBBOCK COOPER', 'ROOSEVELT INDEPENDENT', 'IDALOU INDEPENDENT', 'TEXAS TECH UNIVERSITY', 'TEXAS TECH UNIV', 'BOARD OF REGENTS', 'SOUTH PLAINS COLLEGE', 'LUBBOCK CHRISTIAN UNIVERSITY', 'UNIVERSITY MEDICAL CENTER', 'LUBBOCK COUNTY HOSPITAL', 'LUBBOCK HOUSING AUTHORITY', 'URBAN RENEWAL', 'HOUSING AUTHORITY OF THE CITY OF LUBBOCK', 'LUBBOCK RESERVOIR', 'STATE OF TEXAS', 'TEXAS DEPARTMENT OF TRANSPORTATION', 'UNITED STATES OF AMERICA', 'CHURCH', 'BAPTIST', 'METHODIST', 'CATHOLIC DIOCESE', 'DIOCESE OF LUBBOCK', 'LUTHERAN', 'PRESBYTERIAN', 'EPISCOPAL', 'CONGREGATION', 'ASSEMBLY OF GOD', 'MINISTRIES', 'CEMETERY', 'CITY OF WOLFFORTH', 'CITY OF SLATON', 'CITY OF IDALOU', 'CITY OF SHALLOWATER', 'CITY OF ABERNATHY', 'CITY OF NEW DEAL', 'TOWN OF RANSOM CANYON', 'CITY OF BUFFALO SPRINGS'), strip_max_sqft=2500),
+    County("48409", "San Patricio", "tx",
+           (Source("San Patricio", "San Patricio County Appraisal District (certified 2026)", 2026,
+                   rows=_pacs_rows("run_corpuschristi", "San Patricio"),
+                   link=_pacs_link("run_corpuschristi", "San Patricio"), raw_dir="corpuschristi",
+                   raw_files={"sanpatricio-certified-export.zip": "ALL-ENTITIES.zip"}),),
+           view="v-sanpatriciocounty",
+           public_names=("CITY OF CORPUS CHRISTI", "PORT OF CORPUS CHRISTI", "SAN PATRICIO COUNTY",
+                         "COUNTY OF SAN PATRICIO", "CITY OF PORTLAND", "CITY OF INGLESIDE",
+                         "CITY OF ARANSAS PASS", "CITY OF SINTON", "CITY OF TAFT", "CITY OF MATHIS",
+                         "CITY OF GREGORY", "CITY OF ODEM", "INDEPENDENT SCHOOL", "STATE OF TEXAS",
+                         "UNITED STATES OF AMERICA")),
+    County("48061", "Cameron", "tx",
+           (Source("Cameron", "Cameron Appraisal District (certified 2026)", 2026,
+                   rows=_pacs_rows("run_brownsville"), link=_pacs_link("run_brownsville")),),
+           view="v-cameroncounty",
+           public_names=("CITY OF BROWNSVILLE", "BROWNSVILLE CITY OF", "BROWNSVILLE PUBLIC UTILITY",
+                         "BROWNSVILLE PUB UTIL", "BROWNSVILLE NAVIGATION DISTRICT", "PORT OF BROWNSVILLE",
+                         "CAMERON COUNTY OF", "COUNTY OF CAMERON", "BROWNSVILLE INDEPENDENT SCHOOL",
+                         "BROWNSVILLE ISD", "TEXAS SOUTHMOST COLLEGE", "UNIVERSITY OF TEXAS RIO GRANDE",
+                         "BROWNSVILLE HOUSING AUTHORITY", "BROWNSVILLE COMMUNITY IMPROVEMENT CORP",
+                         "CITY OF HARLINGEN", "CITY OF SAN BENITO", "CITY OF PORT ISABEL",
+                         "CITY OF SOUTH PADRE ISLAND", "CITY OF LOS FRESNOS")),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -345,6 +510,23 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("harrisonburgmetro", "va", ("51660",), "Harrisonburg"),
     Bake("lynchburgmetro", "va", ("51680",), "Lynchburg"),
     Bake("newportnewsmetro", "va", ("51700",), "Newport News"),
+    # Bexar alone for now (Comal/Guadalupe slivers of San Antonio not yet included).
+    # Not "sanantonio": that stem is the legacy city's blob.
+    Bake("sanantoniometro", "tx", ("48029",), "San Antonio region"),
+    Bake("brownsvillemetro", "tx", ("48061",), "Cameron County"),
+    # Not "elpaso" / "corpuschristi": the legacy city stems.
+    Bake("elpasometro", "tx", ("48141",), "El Paso County"),
+    # Travis alone for now (Austin's Williamson and Hays parts not yet included).
+    Bake("austinmetro", "tx", ("48453",), "Travis County"),
+    # Not "amarillo": the legacy city stem.
+    Bake("amarillometro", "tx", ("48375", "48381"), "Amarillo region"),
+    # Webb is 3,375 sq mi of mostly ranch land: r11 tiles the whole parcel footprint (3.4M hexes
+    # for 93k parcels) and the tile step ran out of memory. Capping fine hexes drops r11 (r10 max).
+    Bake("laredometro", "tx", ("48479",), "Webb County", hex_fine_cap=50_000),
+    Bake("lubbockmetro", "tx", ("48303",), "Lubbock County"),
+    Bake("corpuschristimetro", "tx", ("48355", "48409"), "Corpus Christi region"),
+    # Not "bcs": that stem is the legacy Bryan-College Station blob.
+    Bake("brazosvalley", "tx", ("48041",), "Brazos County"),
 ]}
 
 

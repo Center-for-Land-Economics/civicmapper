@@ -151,7 +151,7 @@ def get_feature_data_with_geometry(
                 attrs = feature["attributes"]
                 geom = feature.get("geometry", None)
 
-                if geom and "rings" in geom:
+                if geom and geom.get("rings"):  # empty rings: a feature without a shape (Travis taxmaps)
                     # NOTE: This assumes the first ring is outer boundary.
                     # If holes/multi-polygons exist, this is a simplification.
                     ring = geom["rings"][0]

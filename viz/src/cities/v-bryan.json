@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the brazosvalley county bake (Brazos County; docs/county-primitive.md). Data fields come from src/bakes/brazosvalley.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'bcs' city is untouched.",
+    "Values are the Brazos Central Appraisal District's public parcel layer (run_bcs.build(county=True)). The layer has no exemption flag: exempt land is dropped by state class X* plus public-owner keywords."
+  ],
+  "displayName": "Bryan",
+  "state": "tx",
+  "kind": "city",
+  "bake": "brazosvalley",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Bryan"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.37,
+    30.67
+  ]
+}

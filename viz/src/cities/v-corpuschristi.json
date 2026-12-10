@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the corpuschristimetro county bake (Nueces and San Patricio Counties; docs/county-primitive.md). Data fields come from src/bakes/corpuschristimetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'corpuschristi' city is untouched.",
+    "Values are Nueces Appraisal District's 2026 certified export (exported 2026-10-09), joined to the district's web-map parcels on prop_id (county_registry._pacs_rows).",
+    "San Patricio County's 2026 certified export (as of supplement, 2026-07-27) covers Corpus Christi's north-shore parcels; Kleberg's four south-end tracts are not included."
+  ],
+  "displayName": "Corpus Christi",
+  "state": "tx",
+  "kind": "city",
+  "bake": "corpuschristimetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Corpus Christi"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -97.3964,
+    27.8006
+  ]
+}
