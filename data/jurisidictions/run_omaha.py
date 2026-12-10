@@ -546,7 +546,7 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
     rp = final.geometry.representative_point()
     _vc = (rp.x.round(5).astype(str) + "," + rp.y.round(5).astype(str)).value_counts()
     log(f"  stacked footprints: {int((_vc > 1).sum()):,} clusters, max stack {int(_vc.max())}")
-    _sp = final[["geometry"]].to_crs(NE_STATE_PLANE_FT)
+    _sp = final[["geometry"]].reset_index(drop=True).to_crs(NE_STATE_PLANE_FT)
     _sp["geometry"] = _sp.buffer(-1)  # ignore shared edges
     _ov = gpd.sjoin(_sp, _sp, predicate="intersects")
     _ov = _ov[_ov.index < _ov["index_right"]]
