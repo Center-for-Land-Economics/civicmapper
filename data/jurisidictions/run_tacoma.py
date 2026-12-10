@@ -318,8 +318,15 @@ def build(county: bool = False, write: bool = True, src: Path | None = DEFAULT_S
         assert valued.max() <= 1, ("a duplicated TaxParcelNumber has >1 valued row; decide "
                                    "sum vs first before continuing (SKILL §2a)")
         log("  every duplicated id has at most ONE valued row -> summing is exact (no broadcast)")
-    assert not g.loc[g["TaxParcelType"] == "Base Parcel", "TaxParcelNumber"].duplicated().any(), \
-        "Base Parcels with duplicate ids: union geometry + first() values before going on"
+    _bdup = g.loc[g["TaxParcelType"] == "Base Parcel", "TaxParcelNumber"].duplicated()
+    if county:
+        # Countywide, some Base Parcel ids repeat (multi-part polygons). The non-condo dedup below
+        # unions their geometry and sums values, exact because each id has <=1 valued row
+        # (asserted above).
+        log(f"  Base Parcel ids with >1 polygon (unioned below): {int(_bdup.sum()):,}")
+    else:
+        assert not _bdup.any(), \
+            "Base Parcels with duplicate ids: union geometry + first() values before going on"
 
     # ── exemption flag (unit level) ──────────────────────────────────────────
     tot = g["Land_Value"] + g["Improvement_Value"]
