@@ -154,10 +154,23 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def request_json(url: str, params: dict, *, timeout: int = 240) -> dict:
-    response = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
-    response.raise_for_status()
-    payload = response.json()
+def request_json(url: str, params: dict, *, timeout: int = 240, attempts: int = 5) -> dict:
+    """GET with retries: the Multnomah server sometimes stalls on a page (read timeouts, resets, 5xx)."""
+    for attempt in range(1, attempts + 1):
+        try:
+            response = requests.get(url, params=params, headers=HEADERS, timeout=timeout)
+            if response.status_code >= 500:
+                raise requests.HTTPError(f"HTTP {response.status_code}", response=response)
+            response.raise_for_status()
+            payload = response.json()
+            break
+        except (requests.Timeout, requests.ConnectionError, requests.HTTPError, ValueError) as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if attempt == attempts or (status is not None and status < 500):
+                raise
+            wait = 15 * attempt
+            print(f"  request failed ({exc.__class__.__name__}); retry {attempt}/{attempts - 1} in {wait}s")
+            time.sleep(wait)
     if "error" in payload:
         raise RuntimeError(f"ArcGIS error from {url}: {payload['error']}")
     return payload
