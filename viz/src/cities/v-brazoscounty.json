@@ -5,6 +5,9 @@
   ],
   "displayName": "Brazos County",
   "state": "tx",
+  "replaces": [
+    "bcs"
+  ],
   "kind": "county",
   "bake": "brazosvalley",
   "focus": {

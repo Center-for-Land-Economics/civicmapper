@@ -5,6 +5,9 @@
   ],
   "displayName": "Washington",
   "state": "dc",
+  "replaces": [
+    "washington"
+  ],
   "kind": "city",
   "bake": "dcmetro",
   "focus": {

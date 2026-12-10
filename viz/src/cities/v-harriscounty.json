@@ -4,6 +4,9 @@
   ],
   "displayName": "Harris County",
   "state": "tx",
+  "replaces": [
+    "harris"
+  ],
   "kind": "county",
   "bake": "greaterhouston",
   "focus": {
