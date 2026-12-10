@@ -570,6 +570,11 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("18141", "St. Joseph", "in",
            (Source("STJOSEPH", "St. Joseph County Auditor", 2026, frame=lambda d: __import__("run_southbend").build(county=True, write=False)),),
            view="v-stjosephcounty"),
+    # Monongalia WV: appraised values (100%). Land use comes from the WV IAS API in the notebook;
+    # without it, published Morgantown categories by parcel id, else Vacant/Other by building value.
+    County("54061", "Monongalia", "wv",
+           (Source("MONONGALIA", "Monongalia County Assessor", 2026, frame=lambda d: __import__("run_morgantown").build(county=True, write=False)),),
+           view="v-monongaliacounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -646,6 +651,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("columbusmetro", "oh", ("39049",), "Franklin County"),
     Bake("tulsametro", "ok", ("40143",), "Tulsa County"),
     Bake("southbendmetro", "in", ("18141",), "St. Joseph County"),
+    Bake("morgantownmetro", "wv", ("54061",), "Monongalia County", hex_fine_cap=50_000),
 ]}
 
 
