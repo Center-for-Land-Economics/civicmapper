@@ -26,7 +26,7 @@ import * as views from './views';
 import { init3DPrint, type Print3DContext } from './print3d';
 import { sanitizeFeaturesInPlace, urlToFullAsyncBuffer } from './utils.sanitize';
 import { roundGeometryInPlace, trimPropertiesInPlace, bbox, normalizeWindingInPlace } from './utils.geo';
-import { numOrNull, fmt, percentile, quantileBreaks } from './utils.number';
+import { numOrNull, fmt, percentile, quantileBreaks, cdfCurve, curveAt } from './utils.number';
 
 type ParkingModule = typeof import('./parking');
 
@@ -796,7 +796,8 @@ function saveSettings(tab: TabKey) {
     invert: !!invertHeights?.checked,
     smoothHeights: !!smoothHeights?.checked,
     smoothThreshold: heightSmoothingThreshold,
-    colorMode: colorScaleSelect?.value,
+    colorMode,
+    colorModeV: COLOR_MODE_SETTINGS_VERSION,
     colorInvert,                 // "Invert colors" toggle (distinct from `invert` = invertHeights)
     manualFractions,             // Manual scaling handle positions (fractions of the colour domain)
     scaleFiltered: !!scaleFiltered?.checked
@@ -823,18 +824,24 @@ function loadSettings(tab: TabKey) {
       heightSmoothingThreshold = clamped;
       smoothHeightsStrictness.value = String(clamped);
     }
+    let migratedToAuto = false;
     if (obj.colorMode) {
-      // Migrate legacy scaling values to the new set (linear/quantiles/log).
+      // Migrate legacy scaling values to the current set.
       let m = obj.colorMode as string;
       if (m === 'continuous') m = 'linear';
       if (m === 'manual') m = 'quantiles';
-      if (m === 'linear' || m === 'quantiles' || m === 'log') {
+      // Pre-Auto saves (no colorModeV) wrote colorMode on EVERY settings save, so a stored
+      // 'quantiles' — the old default — can't be told apart from a deliberate pick: move it to Auto
+      // once. 'linear' / 'log' could only have been chosen explicitly, so they stay.
+      if (obj.colorModeV !== COLOR_MODE_SETTINGS_VERSION && m === 'quantiles') { m = 'auto'; migratedToAuto = true; }
+      if ((COLOR_MODES as readonly string[]).includes(m)) {
         colorMode = m as ColorMode;
         if (colorScaleSelect) colorScaleSelect.value = m;   // sync the global + the select
       }
     }
     colorInvert = !!obj.colorInvert;
-    manualFractions = Array.isArray(obj.manualFractions) && obj.manualFractions.length
+    // Dragged handle positions were on the old axis; a migration to Auto starts them even again.
+    manualFractions = !migratedToAuto && Array.isArray(obj.manualFractions) && obj.manualFractions.length
       ? obj.manualFractions.map(Number).filter((n: number) => Number.isFinite(n))
       : null;
     if (scaleFiltered) scaleFiltered.checked = !!obj.scaleFiltered;
@@ -897,8 +904,46 @@ let currentUnderMetadataTotals: NormalizedUnderTotals | null = null;
 let normalizationMode: 'asis' | 'perLand' | 'perBuilding' = 'asis';
 // Scaling METHOD = the axis that maps a handle's fraction (0..1) to a break value. Handles are
 // ALWAYS available; the method just changes the mapping + the natural (even-seed) spacing.
-type ColorMode = 'linear' | 'quantiles' | 'log';
-let colorMode: ColorMode = 'quantiles';   // default
+// 'auto' (the default) picks per field — see resolveColorMode().
+type ColorMode = 'auto' | 'equalShare' | 'linear' | 'quantiles' | 'log';
+type AxisMode = Exclude<ColorMode, 'auto'>;
+const COLOR_MODES: readonly ColorMode[] = ['auto', 'equalShare', 'linear', 'quantiles', 'log'];
+let colorMode: ColorMode = 'auto';   // default
+// Bumped when the stored scaling default changes; see loadSettings' migration.
+const COLOR_MODE_SETTINGS_VERSION = 2;
+
+// 0–100 % share fields: Auto shows these linear on a FIXED 0–100 domain (not fitted to the data).
+const PCT_SHARE_FIELDS = new Set(['LAND_PCT_TOTAL', 'IMPR_PCT_TOTAL']);
+// Dollars that weight each field's "equal share" curve: a $/ft² rate by its own dollars (land by
+// land value, improvement by improvement value, market by market value); anything else by land
+// value. First present key wins. Mirrors SHARE_WEIGHT_COLUMNS in parquet_to_pmtiles.py.
+const LAND_WEIGHT_KEYS = ['current_full_land_value', 'REALLANDVA', 'land_value'];
+const IMPR_WEIGHT_KEYS = ['improvement_value', 'REALIMPROV'];
+const MARKET_WEIGHT_KEYS = ['full_market_value', 'TLLDIMPROV'];
+const SHARE_WEIGHT_KEYS: Record<string, string[]> = {
+  land_value_per_sqft: LAND_WEIGHT_KEYS, REALLANDVA_per_sqft: LAND_WEIGHT_KEYS,
+  land_value_per_sqm: LAND_WEIGHT_KEYS, smooth_land_value_per_sqft: LAND_WEIGHT_KEYS,
+  improvement_value_per_sqft: IMPR_WEIGHT_KEYS, REALIMPROV_per_sqft: IMPR_WEIGHT_KEYS,
+  full_market_value_per_sqft: MARKET_WEIGHT_KEYS, TLLDIMPROV_per_sqft: MARKET_WEIGHT_KEYS,
+};
+function shareWeightOf(p: Record<string, any>, field: string): number {
+  const keys = SHARE_WEIGHT_KEYS[field] ?? LAND_WEIGHT_KEYS;
+  for (const k of keys) { const n = Number(p?.[k]); if (p?.[k] != null && Number.isFinite(n)) return n; }
+  if (keys === MARKET_WEIGHT_KEYS) {   // no market column: land + improvement
+    const land = shareWeightOf(p, 'land_value_per_sqft'), impr = shareWeightOf(p, 'improvement_value_per_sqft');
+    if (Number.isFinite(land) && Number.isFinite(impr)) return land + impr;
+  }
+  return NaN;
+}
+
+function isPctShareField(field: string | null): boolean {
+  return !!field && PCT_SHARE_FIELDS.has(field);
+}
+// The method Auto stands for on a field (forced picks pass through).
+function resolveColorMode(field: string | null = currentField): AxisMode {
+  if (colorMode !== 'auto') return colorMode;
+  return isPctShareField(field) ? 'linear' : 'equalShare';
+}
 
 // User "Invert colors" toggle (distinct from invertHeights and from the ratio tab's reverseColors).
 let colorInvert = false;
@@ -907,9 +952,15 @@ let colorInvert = false;
 // them. Because the strip axis IS the method's axis, even fractions are always evenly-spread
 // (grabbable) handles regardless of how skewed the data is.
 let manualFractions: number[] | null = null;
-// Current metric values, needed to map fractions→values on the Quantiles axis (percentile lookup).
-// null on PMTiles (metadata only has p1/p99) → Quantiles there uses the baked breaks, else log.
+// Current metric values (GeoParquet/GeoJSON only; null on PMTiles) — last-resort Quantiles axis.
 let colorVals: number[] | null = null;
+// 101-point curves for the current field (value at cumulative fraction 0, .01, …, 1): `quantile` =
+// parcel-count CDF, `share` = dollar-weighted CDF (equal share). From the bake's metadata on PMTiles
+// (null on blobs baked before the curves existed), computed in the browser for GeoJSON cities.
+let colorCurves: { quantile: number[] | null; share: number[] | null } = { quantile: null, share: null };
+function validCurve(c: unknown): number[] | null {
+  return Array.isArray(c) && c.length >= 2 && c.every(v => typeof v === 'number' && Number.isFinite(v)) ? c : null;
+}
 
 // The ramp with reverse (ratio tab) + user invert applied — the single source of truth so every
 // paint/legend path stays consistent. XOR: inverting an already-reversed ratio ramp un-reverses it.
@@ -927,12 +978,27 @@ function isEvenFractions(fr: number[]): boolean {
   return fr.length > 0 && fr.every((v, i) => Math.abs(v - (i + 1) / (fr.length + 1)) < 1e-6);
 }
 
+// The axis actually used, after falling back for missing data: equal share needs a share curve,
+// else quantiles; quantiles needs a curve / the values / (even handles only) the 4 legacy baked
+// breaks, else log. Old PMTiles metadata (no curves) therefore shows log, as before.
+function axisMode(mode: ColorMode = colorMode): AxisMode {
+  let m: AxisMode = mode === 'auto' ? resolveColorMode() : mode;
+  if (m === 'equalShare' && !colorCurves.share) m = 'quantiles';
+  if (m === 'quantiles' && !colorCurves.quantile && !(colorVals && colorVals.length)) {
+    const pre = pmtilesMetadata?.quantileBreaks?.[currentField ?? ''];
+    const need = manualFractions?.length ?? 0;
+    if (!(pre && need && pre.length === need && isEvenFractions(manualFractions!))) m = 'log';
+  }
+  return m;
+}
+
 // Map level fractions → break VALUES using the chosen scaling method as the AXIS:
-//   linear    — value = lo + f·(hi-lo)                 (equal value spacing)
-//   log       — value = exp(lerp(ln lo, ln hi, f))     (geometric; both ends reachable when skewed)
-//   quantiles — value at the f-th percentile           (equal parcel-share spacing; needs the data)
+//   linear     — value = lo + f·(hi-lo)                 (equal value spacing; 0–100 for % shares)
+//   log        — value = exp(lerp(ln lo, ln hi, f))     (geometric; both ends reachable when skewed)
+//   quantiles  — value at the f-th count quantile       (equal parcel-count bands)
+//   equalShare — value at the f-th dollar-weighted quantile (each band holds an equal share of $)
 // Even fractions reproduce the method's standard scaling; the handles adjust levels within it.
-function breaksFromFractions(fractions: number[], mode: ColorMode): number[] {
+function breaksFromFractions(fractions: number[], mode: ColorMode = colorMode): number[] {
   const hi = Math.max(colorDomain?.hi ?? 1, 1e-6);
   const lo = colorDomain?.lo ?? 0;
   const logBreaks = () => {
@@ -940,16 +1006,21 @@ function breaksFromFractions(fractions: number[], mode: ColorMode): number[] {
     const lgLo = Math.log(loPos), lgHi = Math.log(Math.max(hi, loPos * 1.0001));
     return fractions.map(f => Math.exp(lgLo + f * (lgHi - lgLo)));
   };
-  if (mode === 'log') return logBreaks();
-  if (mode === 'quantiles') {
+  const m = mode === 'auto' ? resolveColorMode() : mode;
+  if (m === 'log') return logBreaks();
+  if (m === 'equalShare' && colorCurves.share) return fractions.map(f => curveAt(colorCurves.share!, f));
+  if (m === 'quantiles' || m === 'equalShare') {
+    if (colorCurves.quantile) return fractions.map(f => curveAt(colorCurves.quantile!, f));
     if (colorVals && colorVals.length) return fractions.map(f => percentile(colorVals as number[], f * 100));
-    // PMTiles (no distribution): use the baked quantile breaks for the default even spacing so the
-    // shipped look is unchanged; once the user drags, approximate with a log axis.
+    // Old PMTiles metadata (no curves): the 4 baked p20–p80 breaks only fit a 5-colour ramp with
+    // even handles; otherwise approximate with a log axis.
     const pre = pmtilesMetadata?.quantileBreaks?.[currentField ?? ''];
     if (pre && pre.length === fractions.length && isEvenFractions(fractions)) return pre.slice();
     return logBreaks();
   }
-  return fractions.map(f => lo + f * (hi - lo)); // linear
+  // linear: % share fields always span a fixed 0–100 (colorDomain is set to that too).
+  if (isPctShareField(currentField)) return fractions.map(f => f * 100);
+  return fractions.map(f => lo + f * (hi - lo));
 }
 
 // Seed fractions for the current ramp size (if needed), then map to break values for colorMode.
@@ -957,6 +1028,28 @@ function currentColorBreaks(colorCount: number): number[] {
   const need = Math.max(1, colorCount - 1);
   if (!manualFractions || manualFractions.length !== need) manualFractions = seedManualFractions(need);
   return breaksFromFractions(manualFractions, colorMode);
+}
+
+// Colour domain for the current field: robust p1–p99.9 of the data, except a % share field on a
+// linear axis, which is pinned to 0–100.
+function setColorDomain(lo: number, hi: number) {
+  colorDomain = (isPctShareField(currentField) && resolveColorMode() === 'linear')
+    ? { lo: 0, hi: 100, label: '0–100%' }
+    : { lo, hi, label: 'p1–p99.9' };
+}
+
+// Short name of the axis in use, for the "Auto (…)" option text.
+function axisLabel(): string {
+  const m = axisMode();
+  if (m === 'equalShare') return 'equal share';
+  if (m === 'linear') return isPctShareField(currentField) ? 'linear 0–100%' : 'linear';
+  return m === 'log' ? 'log' : 'quantiles';
+}
+// Show what Auto resolved to in the scaling select: "Auto (equal share)" etc.
+function updateScaleControlLabel() {
+  const opt = colorScaleSelect?.querySelector('option[value="auto"]') as HTMLOptionElement | null;
+  if (opt) opt.textContent = colorMode === 'auto' && currentField ? `Auto (${axisLabel()})` : 'Auto';
+  if (colorScaleSelect) fitSelectFont(colorScaleSelect, 10);
 }
 
 // For continuous mode we may still show a domain label; optional
@@ -1977,7 +2070,8 @@ function renderMapFor(
   let colorExpr: Expression;
   let legendText = '';
   const colorBaseExpr: Expression = invert ? (['-', max, valueExpr] as any) : valueExpr;
-  if (colorMode === 'quantiles') {
+  if (colorMode !== 'linear' && colorMode !== 'log') {
+    // (auto / equal share use the ramp quantiles here — this secondary map keeps its own scaling.)
     // Color breaks follow raw/inverted-linear values to preserve expected ramp
     const colorScaleVals = invert
       ? (usePctInvert ? vals.map(v => 100 - v) : vals.map(v => (max - v)))
@@ -2953,13 +3047,15 @@ function populateFieldDropdownFromList(list: string[]) {
 // ellipsis-truncated. Shrink the font just enough that the selected label fits on one line.
 // Width scales linearly with font-size, so we measure once at the CSS default size and scale.
 let _fieldFitCanvas: HTMLCanvasElement | null = null;
-function fitFieldSelectFont() {
-  const text = fieldSelect.options[fieldSelect.selectedIndex]?.text ?? '';
-  fieldSelect.style.fontSize = '';            // reset to CSS default (1.3rem) before measuring
+function fitFieldSelectFont() { fitSelectFont(fieldSelect); }
+// Shrink a select's font (down to minPx) so its selected option's text fits without clipping.
+function fitSelectFont(sel: HTMLSelectElement, minPx = 11) {
+  const text = sel.options[sel.selectedIndex]?.text ?? '';
+  sel.style.fontSize = '';                    // reset to CSS default before measuring
   if (!text) return;
-  const cs = getComputedStyle(fieldSelect);
+  const cs = getComputedStyle(sel);
   const basePx = parseFloat(cs.fontSize) || 20.8;
-  const avail = fieldSelect.clientWidth
+  const avail = sel.clientWidth
     - parseFloat(cs.paddingLeft || '0')
     - parseFloat(cs.paddingRight || '0');     // right padding holds the dropdown arrow
   if (avail <= 0) return;                      // not laid out yet; a later resize/change refits
@@ -2967,7 +3063,7 @@ function fitFieldSelectFont() {
   if (!ctx) return;
   ctx.font = `${cs.fontWeight} ${basePx}px ${cs.fontFamily}`;
   const w = ctx.measureText(text).width;
-  if (w > avail) fieldSelect.style.fontSize = `${Math.max(11, basePx * (avail / w))}px`;
+  if (w > avail) sel.style.fontSize = `${Math.max(minPx, basePx * (avail / w))}px`;
 }
 
 // @ts-expect-error TS6133: reserved for future use
@@ -2977,7 +3073,8 @@ function _polygonsOnly(fc: GeoJSON.FeatureCollection) {
   );
 }
 
-function getNumericValuesNormalized(fc: GeoJSON.FeatureCollection, field: string, mode: 'asis'|'perLand'|'perBuilding'): number[] {
+// weightsOut (optional) receives each returned value's equal-share dollars (shareWeightOf), in step.
+function getNumericValuesNormalized(fc: GeoJSON.FeatureCollection, field: string, mode: 'asis'|'perLand'|'perBuilding', weightsOut?: number[]): number[] {
   const vals: number[] = [];
   for (const f of fc.features) {
     const p = (f.properties as any) || {};
@@ -3019,6 +3116,7 @@ function getNumericValuesNormalized(fc: GeoJSON.FeatureCollection, field: string
       base = base / d;
     }
     vals.push(base);
+    if (weightsOut) weightsOut.push(shareWeightOf(p, field));
   }
   return vals;
 }
@@ -3130,17 +3228,23 @@ function computeAndApplyAutoMultiplier(
       const ramp = activeRamp();
 
       // Unified with the geoparquet path: colorMode is the fraction→value axis, breaks come from
-      // the (always-adjustable) handle fractions. colorVals is null here (PMTiles ships only p1/p99),
-      // so breaksFromFractions() uses the baked quantile breaks for the even default and log if dragged.
+      // the (always-adjustable) handle fractions. PMTiles has no value distribution in the browser,
+      // so quantiles / equal share read the bake's 101-point curves (absent on old metadata →
+      // breaksFromFractions falls back to the 4 legacy breaks or log).
       colorVals = null;
+      colorCurves = {
+        quantile: validCurve(pmtilesMetadata.quantileCurve?.[currentField]),
+        share: validCurve(pmtilesMetadata.shareCurve?.[currentField]),
+      };
       // Colour domain tops at a ROBUST high so handles reach the expensive top end without a lone
       // sliver outlier wasting the range: prefer the baked p99.9 (parquet_to_pmtiles.py), then the
       // raw max, then the p99 `hi`. (`hi` above stays p99 for height/smoothing.)
       const p999 = (fieldPcts as any)?.p999 as number | undefined;
       const colorHi = (Number.isFinite(p999) && (p999 as number) > lo) ? (p999 as number)
         : (Number.isFinite(fieldStats.max) && fieldStats.max > lo) ? fieldStats.max : hi;
-      colorDomain = { lo, hi: colorHi, label: 'p1–p99.9' };
+      setColorDomain(lo, colorHi);
       colorBreaks = currentColorBreaks(ramp.length);
+      updateScaleControlLabel();
 
       // "Smooth extreme heights" on PMTiles: cap the displayed metric so the top
       // outliers don't tower over everything. This is only meaningful at parcel
@@ -3213,8 +3317,9 @@ function computeAndApplyAutoMultiplier(
   const src = fcOverride || currentGeoJSON;
   if (!src || !currentField) return;
 
-  // values for the CURRENT normalization mode
-  const vals = getNumericValuesNormalized(src, currentField, normalizationMode);
+  // values for the CURRENT normalization mode (+ each value's dollars, for the equal-share curve)
+  const shareWeights: number[] = [];
+  const vals = getNumericValuesNormalized(src, currentField, normalizationMode, shareWeights);
   const { heightVals, cap } = applyHeightSmoothing(vals);
   heightSmoothingCap = cap;
   let scaleVals = heightVals;
@@ -3246,9 +3351,10 @@ function computeAndApplyAutoMultiplier(
 
   // ---- Color domain / breaks ----
   // Unified: every scaling method shares the p1–p99 domain and is adjustable via the legend
-  // handles. colorMode (linear/quantiles/log) only changes how the handle fractions map to values.
+  // handles. colorMode (auto/equalShare/linear/quantiles/log) only changes how the handle fractions map to values.
   const ramp = activeRamp();
   colorVals = vals;
+  colorCurves = { quantile: cdfCurve(vals), share: cdfCurve(vals, shareWeights) };
   const pLow = percentile(vals, 1);
   let lo = Number.isFinite(pLow) ? pLow : 0;
   // Colour domain tops at p99.9 (a ROBUST high — not the raw max, so a lone sliver-inflated outlier
@@ -3257,8 +3363,9 @@ function computeAndApplyAutoMultiplier(
   let hi = percentile(vals, 99.9);
   if (!Number.isFinite(hi) || !(hi > lo)) hi = vals.reduce((m, v) => (Number.isFinite(v) && v > m ? v : m), -Infinity);
   if (!Number.isFinite(hi) || !(hi > lo)) { lo = 0; hi = 1; }
-  colorDomain = { lo, hi, label: 'p1–p99.9' };
+  setColorDomain(lo, hi);
   colorBreaks = currentColorBreaks(ramp.length);
+  updateScaleControlLabel();
 
   // ---- Height autoscale: anchor p-th percentile to capMeters ----
   let unitKey: keyof typeof UNIT_TO_METERS;
@@ -3725,8 +3832,8 @@ colorScaleSelect?.addEventListener('change', () => {
   // PMTiles cities have no currentGeoJSON but still render from metadata — don't
   // bail early or the Linear/Quantiles dropdown silently does nothing for them.
   if (!currentGeoJSON && !(cityUsesPmtiles() && pmtilesMetadata)) return;
-  const val = colorScaleSelect.value;
-  if (val === 'linear' || val === 'quantiles' || val === 'log') {
+  const val = colorScaleSelect.value as ColorMode;
+  if (COLOR_MODES.includes(val)) {
     colorMode = val;
     // Switching method reseeds the handles evenly = the new method's natural scaling; the user
     // then adjusts levels within it. (Reset does the same.)
@@ -3964,8 +4071,10 @@ fieldSelect.addEventListener('change', () => {
 let _fieldFitRaf = 0;
 window.addEventListener('resize', () => {
   if (_fieldFitRaf) cancelAnimationFrame(_fieldFitRaf);
-  _fieldFitRaf = requestAnimationFrame(() => { _fieldFitRaf = 0; fitFieldSelectFont(); });
+  _fieldFitRaf = requestAnimationFrame(() => { _fieldFitRaf = 0; fitFieldSelectFont(); if (colorScaleSelect) fitSelectFont(colorScaleSelect, 10); });
 });
+// The scaling select sits in the collapsed "Advanced" fold (width 0 until opened): refit on open.
+document.getElementById('heroAdvanced')?.addEventListener('toggle', () => { if (colorScaleSelect) fitSelectFont(colorScaleSelect, 10); });
 
 // PMTiles metadata type
 type PmtilesMetadata = {
@@ -3976,6 +4085,11 @@ type PmtilesMetadata = {
   };
   underutilizedTotals?: Record<string, number>;
   quantileBreaks?: Record<string, number[]>;
+  /** 101-point colour curves per field (value at cumulative fraction 0, .01, …, 1; capped at p99.9):
+   *  quantileCurve = parcel-count CDF, shareCurve = dollar-weighted CDF (equal share). Baked by
+   *  parquet_to_pmtiles.py / refresh_metadata_percentiles.py; absent on older metadata. */
+  quantileCurve?: Record<string, number[]>;
+  shareCurve?: Record<string, number[]>;
   percentiles?: Record<string, { p1: number; p99: number; p999?: number }>;
   /** Geographic extent of the dataset as [minLon, minLat, maxLon, maxLat] (EPSG:4326). */
   bounds?: [number, number, number, number];

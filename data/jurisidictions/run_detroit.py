@@ -31,15 +31,12 @@ Detroit is large (~378k parcels) -> ship PMTiles. Bake + upload separately:
     python data/scripts/parquet_to_pmtiles.py --city detroit --h3 --wsl --upload --overwrite
 
 County mode (build(county=True) / --county), for county_registry's Wayne County (26163):
-Michigan cities and townships assess themselves and Wayne County publishes NO county-wide parcel
-layer with values (checked 2026-12: the only county-wide layers reachable are polygon-only
-mirrors of the county parcel file — packed PIN, address, owner, last edited 2018-08 — e.g.
-services1.arcgis.com/b6rkZNtCd6Mx2gvB .../Wayne_County_Parcel_Shape_File, 768,119 polygons).
-So county mode returns the City of Detroit's own assessed parcels (~50% of Wayne County's
-parcel polygons, the city's ~385k), built exactly as in city mode; the other 42 Wayne
-units are left empty. It skips the (unneeded) city clip as city mode does, shares the city
-caches read-only (same source data), and keeps the tax-status exemption rule (no owner
-keywords exist to broaden).
+Michigan cities and townships assess themselves. This source `covers` the Detroit place
+(2622000) only; the other 42 Wayne units come from Wayne County Equalization's 2026 roll joined
+to the county's 2018 parcel polygons (run_wayne.py). County mode returns the City of Detroit's
+own assessed parcels built exactly as in city mode: it skips the (unneeded) city clip as city
+mode does (build_county keeps the parcels inside the Detroit place), shares the city caches
+read-only (same source data), and keeps the tax-status exemption rule.
 
 Outputs:
 - data/jurisidictions/data/detroit/detroit-mi-parcels.parquet
@@ -194,8 +191,8 @@ COLUMNS = ["geometry", "exemption_flag", "property_land_use_category", "property
 
 
 def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
-    """City of Detroit parcels. county=True is for county_registry's Wayne County (26163): no
-    county-wide valued source exists, so it returns the same Detroit-assessed frame (the source
+    """City of Detroit parcels. county=True is for county_registry's Wayne County (26163), where
+    this source covers the Detroit place: it returns the same Detroit-assessed frame (the source
     is already city-only, so neither mode clips). write=False returns without saving."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     # ── 1. Parcel geometry + attributes (cached) ─────────────────────────────────
@@ -331,8 +328,8 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
         final = final.to_crs("EPSG:4326")
 
     if county:
-        log(f"County mode (Wayne 26163): Detroit-assessed parcels only ({len(final):,}); no "
-            "county-wide valued source, the rest of Wayne County is left empty")
+        log(f"County mode (Wayne 26163): Detroit-assessed parcels ({len(final):,}); the rest of "
+            "Wayne County comes from run_wayne.py")
     if write:
         stem = "wayne-mi-county-parcels" if county else "detroit-mi-parcels"
         out = DATA_DIR / f"{stem}.parquet"
@@ -355,8 +352,8 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Build Detroit, MI canonical parcel parquet.")
     ap.add_argument("--county", action="store_true",
-                    help="Wayne County (26163) frame: Detroit-assessed parcels only (no county-wide "
-                         "valued source); writes wayne-mi-county-parcels.")
+                    help="Wayne County (26163) frame: Detroit-assessed parcels (the Detroit part of "
+                         "Wayne; run_wayne.py builds the rest); writes wayne-mi-county-parcels.")
     args = ap.parse_args()
     build(county=args.county, write=True)
 
