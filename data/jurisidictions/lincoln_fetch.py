@@ -88,18 +88,26 @@ def fetch_boundary(cache: Path) -> gpd.GeoDataFrame:
     return b
 
 
+def _envelope_params(bounds) -> dict:
+    """Envelope spatial filter for `bounds`; bounds=None -> no filter (whole countywide layer)."""
+    if bounds is None:
+        return {}
+    minx, miny, maxx, maxy = bounds
+    return {"geometry": json.dumps({"xmin": minx, "ymin": miny, "xmax": maxx, "ymax": maxy,
+                                    "spatialReference": {"wkid": 4326}}),
+            "geometryType": "esriGeometryEnvelope", "inSR": 4326,
+            "spatialRel": "esriSpatialRelIntersects"}
+
+
 def fetch_county_parcels(cache: Path, bounds, page: int = 2000) -> gpd.GeoDataFrame:
-    """County TaxParcels in the city's envelope (geometry + attributes), cached."""
+    """County TaxParcels in the city's envelope (geometry + attributes), cached.
+    bounds=None pulls the whole (countywide) layer."""
     if cache.exists():
         log(f"Using cached county parcels: {cache.name}")
         return gpd.read_parquet(cache)
-    minx, miny, maxx, maxy = bounds
-    gp = {"geometry": json.dumps({"xmin": minx, "ymin": miny, "xmax": maxx, "ymax": maxy,
-                                  "spatialReference": {"wkid": 4326}}),
-          "geometryType": "esriGeometryEnvelope", "inSR": 4326,
-          "spatialRel": "esriSpatialRelIntersects"}
+    gp = _envelope_params(bounds)
     total = _get(COUNTY_URL, {**gp, "where": "1=1", "returnCountOnly": "true", "f": "json"})["count"]
-    log(f"Pulling {total:,} county parcels in the Lincoln envelope...")
+    log(f"Pulling {total:,} county parcels in the {'Lincoln envelope' if gp else 'whole layer'}...")
     pages, off = [], 0
     while off < total:
         body = _get(COUNTY_URL, {**gp, "where": "1=1", "outFields": COUNTY_FIELDS,
@@ -165,15 +173,21 @@ INSTITUTIONAL_OWNER_KEYWORDS = (
     "CHURCH", "CONGREGATION", "DIOCESE", "MEDICAL CENTER", "HOSPITAL", "COMM HEALTH",
     "MADONNA", "TABITHA",
 )
+# County mode only (run_lincoln.build(county=True)): the other Lancaster municipalities
+# (Hickman, Waverly, Bennet, ...) and public districts, in either "CITY OF X" or "X CITY OF" form.
+COUNTY_EXTRA_OWNER_KEYWORDS = (
+    "CITY OF", "VILLAGE OF", "TOWN OF", "COUNTY OF", "SCHOOL DIST", "PUBLIC SCHOOLS",
+    "FIRE DIST", "IMPROVEMENT DIST",
+)
 # A for-profit company can carry one of those words (NEBRASKA HEART HOSPITAL LLC is taxable).
 FOR_PROFIT_MARKERS = (" LLC", " L L C", " INC", " LP", " LTD", " CORP")
 
 
-def institutional_keyword(name) -> str | None:
+def institutional_keyword(name, extra_keywords=()) -> str | None:
     if not isinstance(name, str):
         return None
     n = " " + name.upper().strip() + " "
-    for kw in INSTITUTIONAL_OWNER_KEYWORDS:
+    for kw in INSTITUTIONAL_OWNER_KEYWORDS + tuple(extra_keywords):
         if kw in n:
             if kw in ("MEDICAL CENTER", "HOSPITAL", "COMM HEALTH", "MADONNA", "TABITHA",
                       "COLLEGE", "UNIVERSITY") and any(f in n for f in FOR_PROFIT_MARKERS):
@@ -182,16 +196,13 @@ def institutional_keyword(name) -> str | None:
     return None
 
 
-def fetch_owner_flags(cache: Path, bounds, page: int = 5000) -> pd.DataFrame:
-    """PARCELID -> matched institutional-owner keyword (or None). Names are not cached."""
+def fetch_owner_flags(cache: Path, bounds, page: int = 5000, extra_keywords=()) -> pd.DataFrame:
+    """PARCELID -> matched institutional-owner keyword (or None). Names are not cached.
+    bounds=None scans the whole (countywide) layer; extra_keywords are matched after the base list."""
     if cache.exists():
         log(f"Using cached owner flags: {cache.name}")
         return pd.read_parquet(cache)
-    minx, miny, maxx, maxy = bounds
-    gp = {"geometry": json.dumps({"xmin": minx, "ymin": miny, "xmax": maxx, "ymax": maxy,
-                                  "spatialReference": {"wkid": 4326}}),
-          "geometryType": "esriGeometryEnvelope", "inSR": 4326,
-          "spatialRel": "esriSpatialRelIntersects"}
+    gp = _envelope_params(bounds)
     rows, off = [], 0
     while True:
         body = _get(COUNTY_URL, {**gp, "where": "1=1", "outFields": "OBJECTID,PARCELID,OWNERNME1",
@@ -203,7 +214,7 @@ def fetch_owner_flags(cache: Path, bounds, page: int = 5000) -> pd.DataFrame:
         for f in feats:
             a = f["attributes"]
             rows.append({"PARCELID": a["PARCELID"],
-                         "inst_owner_kw": institutional_keyword(a.get("OWNERNME1"))})
+                         "inst_owner_kw": institutional_keyword(a.get("OWNERNME1"), extra_keywords)})
         off += len(feats)
     df = pd.DataFrame(rows).drop_duplicates("PARCELID")
     df.to_parquet(cache, index=False)

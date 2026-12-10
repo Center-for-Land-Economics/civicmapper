@@ -138,18 +138,23 @@ LIVE_FIELDS = ["TaxParcelNumber", "TaxParcelType", "TaxParcelUnitType", "Retired
                "Tax_Area_Code", "Landuse_Description", "Exemption_Code"]
 
 
-def fetch_live(cache: Path) -> gpd.GeoDataFrame:
+def fetch_live(cache: Path, county: bool = False) -> gpd.GeoDataFrame:
     """Page the READ_BBOX window out of the live Tax Parcels service (f=geojson, 2000/page),
     caching to `cache` so re-runs skip the download. Only the fields the ETL uses are pulled
-    (the layer also carries taxpayer name/mailing address, which we never want on disk)."""
+    (the layer also carries taxpayer name/mailing address, which we never want on disk).
+    county=True: no READ_BBOX envelope -- the whole Pierce County layer."""
     import requests
     if cache.exists():
         log(f"Using cached live pull {cache}")
         return gpd.read_parquet(cache)
-    q = {"where": "1=1", "geometry": ",".join(map(str, READ_BBOX)),
-         "geometryType": "esriGeometryEnvelope", "inSR": 4326,
-         "spatialRel": "esriSpatialRelIntersects", "outFields": ",".join(LIVE_FIELDS),
-         "outSR": 4326, "orderByFields": "OBJECTID", "f": "geojson"}
+    if county:
+        q = {"where": "1=1", "outFields": ",".join(LIVE_FIELDS),
+             "outSR": 4326, "orderByFields": "OBJECTID", "f": "geojson"}
+    else:
+        q = {"where": "1=1", "geometry": ",".join(map(str, READ_BBOX)),
+             "geometryType": "esriGeometryEnvelope", "inSR": 4326,
+             "spatialRel": "esriSpatialRelIntersects", "outFields": ",".join(LIVE_FIELDS),
+             "outSR": 4326, "orderByFields": "OBJECTID", "f": "geojson"}
     total = requests.get(f"{PARCELS_SERVICE}/query", timeout=120,
                          params={**q, "returnCountOnly": "true", "f": "json"}).json()["count"]
     parts, offset = [], 0
@@ -159,7 +164,10 @@ def fetch_live(cache: Path) -> gpd.GeoDataFrame:
                 r = requests.get(f"{PARCELS_SERVICE}/query", timeout=180,
                                  params={**q, "resultOffset": offset, "resultRecordCount": 2000})
                 r.raise_for_status()
-                page = gpd.read_file(io.BytesIO(r.content))
+                if county:  # from_features sidesteps GDAL's "URL rejected: No host part" on big pulls
+                    page = gpd.GeoDataFrame.from_features(r.json()["features"], crs=4326)
+                else:
+                    page = gpd.read_file(io.BytesIO(r.content))
                 break
             except Exception as e:  # noqa: BLE001 — transient AGOL errors; retry the page
                 log(f"  page @{offset} failed ({e}); retry {attempt + 1}")
@@ -184,9 +192,12 @@ def fetch_live(cache: Path) -> gpd.GeoDataFrame:
     return g
 
 
-def load_parcels(src: Path | None, cache: Path) -> gpd.GeoDataFrame:
+def load_parcels(src: Path | None, cache: Path, county: bool = False) -> gpd.GeoDataFrame:
     if src is None:
-        g = fetch_live(cache)
+        g = fetch_live(cache, county=county)
+    elif county:
+        log(f"Reading {src} (all of Pierce County)...")
+        g = gpd.read_file(src)
     else:
         window = gpd.GeoSeries([box(*READ_BBOX)], crs=4326)
         log(f"Reading {src} (Tacoma window)...")
@@ -264,27 +275,27 @@ def categorize(code: str, desc: str) -> str:
     return "Other"
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--src", type=Path, default=DEFAULT_SRC,
-                    help="Pierce Tax Parcels shapefile / gpkg / geojson")
-    ap.add_argument("--live", action="store_true",
-                    help="pull parcels from the live Pierce County Tax Parcels service instead "
-                         "of --src (cached to <out-dir>/tacoma-wa-geometry.parquet)")
-    ap.add_argument("--tac-clip", action="store_true",
-                    help="clip on Tacoma tax-area codes instead of the city boundary "
-                         "(offline fallback; boundary clip is preferred)")
-    ap.add_argument("--out-dir", type=Path, default=DATA_DIR)
-    args = ap.parse_args()
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-
-    raw = load_parcels(None if args.live else args.src.expanduser(),
-                       args.out_dir / "tacoma-wa-geometry.parquet")
+def build(county: bool = False, write: bool = True, src: Path | None = DEFAULT_SRC,
+          live: bool = False, tac_clip: bool = False, out_dir: Path = DATA_DIR) -> gpd.GeoDataFrame:
+    """City of Tacoma parcels; county=True keeps all of Pierce County (no city clip, no READ_BBOX
+    window, separate live cache) for county_registry's 53053 source. write=False returns the
+    frame without saving. In county mode a missing local `src` export falls back to the live
+    service (cached to <out_dir>/tacoma-wa-county-geometry.parquet)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    src = None if (live or src is None) else Path(src).expanduser()
+    if county and src is not None and not src.exists():
+        log(f"{src} not found -> pulling Pierce County from the live service")
+        src = None
+    cache = out_dir / ("tacoma-wa-county-geometry.parquet" if county else "tacoma-wa-geometry.parquet")
+    raw = load_parcels(src, cache, county=county)
     work_crs = raw.crs                        # WA South state plane, US feet
     rep = raw.geometry.representative_point()
 
     # ── clip to the City of Tacoma ───────────────────────────────────────────
-    if args.tac_clip:
+    if county:  # the county builder clips to the Census county and tags cities itself
+        inside = pd.Series(True, index=raw.index)
+        log(f"County mode: no city clip ({len(raw):,} Pierce County polygons)")
+    elif tac_clip:
         inside = raw["Tax_Area_Code"].isin(TACOMA_TACS)
         log(f"TAC clip: {int(inside.sum()):,} of {len(raw):,}")
     else:
@@ -460,10 +471,27 @@ def main():
     log(f"category: {final['property_land_use_category'].value_counts().to_dict()}")
     log(f"refined: {final['property_land_use_refined'].value_counts(dropna=False).to_dict()}")
 
-    out = args.out_dir / "tacoma-wa-parcels.parquet"
-    final.to_parquet(out, index=False)
-    final.to_parquet(args.out_dir / f"tacoma-wa-parcels_{datetime.now():%Y_%m_%d}.parquet", index=False)
-    log(f"SAVED {out}")
+    if write:
+        out = out_dir / "tacoma-wa-parcels.parquet"
+        final.to_parquet(out, index=False)
+        final.to_parquet(out_dir / f"tacoma-wa-parcels_{datetime.now():%Y_%m_%d}.parquet", index=False)
+        log(f"SAVED {out}")
+    return final
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", type=Path, default=DEFAULT_SRC,
+                    help="Pierce Tax Parcels shapefile / gpkg / geojson")
+    ap.add_argument("--live", action="store_true",
+                    help="pull parcels from the live Pierce County Tax Parcels service instead "
+                         "of --src (cached to <out-dir>/tacoma-wa-geometry.parquet)")
+    ap.add_argument("--tac-clip", action="store_true",
+                    help="clip on Tacoma tax-area codes instead of the city boundary "
+                         "(offline fallback; boundary clip is preferred)")
+    ap.add_argument("--out-dir", type=Path, default=DATA_DIR)
+    args = ap.parse_args()
+    build(src=args.src, live=args.live, tac_clip=args.tac_clip, out_dir=args.out_dir)
 
 
 if __name__ == "__main__":

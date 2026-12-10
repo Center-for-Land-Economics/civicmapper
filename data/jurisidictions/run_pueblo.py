@@ -608,12 +608,17 @@ def classify_refined(row: pd.Series) -> str | None:
     return None
 
 
-def build_export(raw_gdf: gpd.GeoDataFrame, boundary_gdf: gpd.GeoDataFrame, zoning_gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+def build_export(raw_gdf: gpd.GeoDataFrame, boundary_gdf: gpd.GeoDataFrame | None,
+                 zoning_gdf: gpd.GeoDataFrame, county: bool = False) -> gpd.GeoDataFrame:
     gdf = raw_gdf.copy()
     gdf = gdf[gdf.geometry.notna()].copy()
 
-    boundary_union = unary_union(boundary_gdf.geometry)
-    gdf = gdf[gdf.geometry.intersects(boundary_union)].copy()
+    if county:
+        # No city clip: the county builder clips to the Census county and tags cities.
+        print(f"County mode: no city-limits clip ({len(gdf):,} parcels)")
+    else:
+        boundary_union = unary_union(boundary_gdf.geometry)
+        gdf = gdf[gdf.geometry.intersects(boundary_union)].copy()
 
     for col in ["LandActualValue", "ImprovementsActualValue"]:
         gdf[col] = pd.to_numeric(gdf.get(col), errors="coerce").fillna(0)
@@ -738,21 +743,34 @@ def build_export(raw_gdf: gpd.GeoDataFrame, boundary_gdf: gpd.GeoDataFrame, zoni
     return export
 
 
-def main() -> None:
-    args = parse_args()
+def build(county: bool = False, write: bool = True,
+          use_cache: bool | None = None) -> gpd.GeoDataFrame:
+    """Pueblo parcels; county=True keeps all of Pueblo County (08101, no city clip) for
+    county_registry. write=False returns the frame without saving.
+
+    The parcel layer is already countywide, so county mode differs only in skipping the
+    city-limits clip and using separate countywide raw/zoning caches. use_cache defaults
+    to False in city mode (historical CLI default) and True in county mode."""
+    if use_cache is None:
+        use_cache = county
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     today = datetime.now().strftime("%Y_%m_%d")
-    raw_glob = str(OUTPUT_DIR / "pueblo-co-raw_*.parquet")
-    raw_path = OUTPUT_DIR / f"pueblo-co-raw_{today}.parquet"
-    zoning_path = OUTPUT_DIR / f"pueblo-co-zoning_{today}.parquet"
-    output_path = OUTPUT_DIR / "pueblo-co-parcels.parquet"
-    dated_path = OUTPUT_DIR / f"pueblo-co-parcels_{today}.parquet"
+    # County caches use a distinct prefix so the city glob "pueblo-co-raw_*" never sees them.
+    pfx = "pueblo-co-countywide" if county else "pueblo-co"
+    raw_glob = str(OUTPUT_DIR / f"{pfx}-raw_*.parquet")
+    raw_path = OUTPUT_DIR / f"{pfx}-raw_{today}.parquet"
+    zoning_path = OUTPUT_DIR / f"{pfx}-zoning_{today}.parquet"
+    out_stem = "pueblo-co-county-parcels" if county else "pueblo-co-parcels"
+    output_path = OUTPUT_DIR / f"{out_stem}.parquet"
+    dated_path = OUTPUT_DIR / f"{out_stem}_{today}.parquet"
 
-    boundary = fetch_pueblo_boundary()
-    print(f"Fetched Pueblo boundary fragments: {len(boundary):,}")
+    boundary = None
+    if not county:
+        boundary = fetch_pueblo_boundary()
+        print(f"Fetched Pueblo boundary fragments: {len(boundary):,}")
 
     raw_gdf: gpd.GeoDataFrame
-    if args.use_cache:
+    if use_cache:
         cached = latest_cached_raw(raw_glob)
         if cached and cached.exists():
             print(f"Using cached raw parcels: {cached}")
@@ -766,17 +784,24 @@ def main() -> None:
     zoning_gdf = zoning_gdf.rename(columns={"ZONE_CODE": "zone_code", "ZoningURL": "zoning_url"})
     zoning_gdf = zoning_gdf[zoning_gdf.geometry.notna()].copy()
 
-    export = build_export(raw_gdf, boundary, zoning_gdf)
-    export.to_parquet(output_path, index=False)
-    export.to_parquet(dated_path, index=False)
+    export = build_export(raw_gdf, boundary, zoning_gdf, county=county)
+    if write:
+        export.to_parquet(output_path, index=False)
+        export.to_parquet(dated_path, index=False)
 
-    print(f"Saved canonical parquet: {output_path}")
-    print(f"Saved dated snapshot : {dated_path}")
+        print(f"Saved canonical parquet: {output_path}")
+        print(f"Saved dated snapshot : {dated_path}")
     print(f"Final parcel count   : {len(export):,}")
     print("\nRefined category counts:")
     print(export["property_land_use_refined"].value_counts(dropna=False).to_string())
     print("\nOriginal category counts:")
     print(export["property_land_use_category"].value_counts(dropna=False).head(20).to_string())
+    return export
+
+
+def main() -> None:
+    args = parse_args()
+    build(use_cache=args.use_cache)
 
 
 if __name__ == "__main__":

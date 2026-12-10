@@ -146,6 +146,9 @@ UTM_EPSG = 32613  # UTM 13N, Colorado Front Range
 
 OUTPUT_DIR = Path("data/jurisidictions/data/lakewood")
 RAW_PATH = OUTPUT_DIR / "lakewood-co-raw-parcels.parquet"
+# County mode (all of Jefferson County, FIPS 08059): separate raw cache so the city
+# cache above is never overwritten.
+COUNTY_RAW_PATH = OUTPUT_DIR / "jefferson-co-county-raw-parcels.parquet"
 OUT_PATH = OUTPUT_DIR / "lakewood-co-parcels.parquet"
 
 RAW_FIELDS = [
@@ -226,6 +229,15 @@ GOV_OWNER_PATTERNS = [
     r"^REGENTS OF THE UNIVERSITY\b",
     r"^COLORADO SCHOOL OF MINES\b",
 ]
+# County mode only: the other Jeffco municipalities and special districts. Anchored /
+# word-bounded for the same false-positive reasons as above; class 9xxx remains the
+# primary exemption test.
+COUNTY_GOV_OWNER_PATTERNS = [
+    r"^CITY OF\b", r"^TOWN OF\b", r"^CITY AND COUNTY OF\b",
+    r"\bPARK AND RECREATION DISTRICT\b", r"\bRECREATION AND PARK DISTRICT\b",
+    r"\bWATER AND SANITATION DISTRICT\b", r"\bSANITATION DISTRICT\b",
+    r"\bWATER DISTRICT\b", r"\bHOUSING AUTHORITY\b",
+]
 
 
 def parse_args() -> argparse.Namespace:
@@ -259,23 +271,28 @@ def fetch_boundary() -> gpd.GeoDataFrame:
     return gdf
 
 
-def download_parcels(boundary: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+def download_parcels(boundary: gpd.GeoDataFrame | None, county: bool = False) -> gpd.GeoDataFrame:
     """Fetch every county parcel whose geometry intersects the Lakewood bbox.
 
     The bbox is a coarse server-side prefilter only; the authoritative
     centroid-within clip happens locally in restrict_to_city().
+    county=True drops the bbox and pulls the whole Jefferson County layer
+    into COUNTY_RAW_PATH (boundary is ignored).
     """
-    xmin, ymin, xmax, ymax = unary_union(boundary.geometry).bounds
     base = {
         "f": "geojson", "where": "1=1", "outFields": ",".join(RAW_FIELDS),
-        "returnGeometry": "true", "outSR": 4326,
-        "geometry": f"{xmin},{ymin},{xmax},{ymax}",
-        "geometryType": "esriGeometryEnvelope", "inSR": 4326,
-        "spatialRel": "esriSpatialRelIntersects", "orderByFields": "OBJECTID",
+        "returnGeometry": "true", "outSR": 4326, "orderByFields": "OBJECTID",
     }
+    if not county:
+        xmin, ymin, xmax, ymax = unary_union(boundary.geometry).bounds
+        base.update({
+            "geometry": f"{xmin},{ymin},{xmax},{ymax}",
+            "geometryType": "esriGeometryEnvelope", "inSR": 4326,
+            "spatialRel": "esriSpatialRelIntersects",
+        })
     total = request_json(PARCEL_QUERY_URL,
                          {**base, "f": "json", "returnCountOnly": "true"})["count"]
-    print(f"Parcels intersecting the Lakewood bbox: {total:,}")
+    print(f"Parcels {'in Jefferson County' if county else 'intersecting the Lakewood bbox'}: {total:,}")
 
     frames, offset = [], 0
     while offset < total:
@@ -303,8 +320,9 @@ def download_parcels(boundary: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
         if f not in raw.columns:
             raw[f] = np.nan
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    raw.to_parquet(RAW_PATH, index=False)
-    print(f"Saved raw cache: {RAW_PATH} ({len(raw):,} rows)")
+    raw_path = COUNTY_RAW_PATH if county else RAW_PATH
+    raw.to_parquet(raw_path, index=False)
+    print(f"Saved raw cache: {raw_path} ({len(raw):,} rows)")
     return raw
 
 
@@ -766,13 +784,15 @@ def classify_refined(row: pd.Series) -> str | None:
     return None
 
 
-def flag_exempt(gdf: gpd.GeoDataFrame) -> pd.Series:
-    """exemption_flag: class 9xxx, plus a government-owner safety net."""
+def flag_exempt(gdf: gpd.GeoDataFrame, county: bool = False) -> pd.Series:
+    """exemption_flag: class 9xxx, plus a government-owner safety net.
+
+    county=True adds COUNTY_GOV_OWNER_PATTERNS (other municipalities/districts)."""
     tax = gdf["TAXCLS"].fillna("").astype(str).str.strip()
     owner = gdf["OWNNAM"].fillna("").astype(str).str.upper()
     by_class = tax.str.startswith("9")
     by_owner = pd.Series(False, index=gdf.index)
-    for pat in GOV_OWNER_PATTERNS:
+    for pat in GOV_OWNER_PATTERNS + (COUNTY_GOV_OWNER_PATTERNS if county else []):
         by_owner |= owner.str.contains(pat, regex=True, na=False)
     flag = (by_class | by_owner).astype(int)
     print("\n--- exemptions ---")
@@ -790,8 +810,14 @@ def flag_exempt(gdf: gpd.GeoDataFrame) -> pd.Series:
 # --------------------------------------------------------------------------- #
 # build
 # --------------------------------------------------------------------------- #
-def build_export(raw: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    gdf = restrict_to_city(raw, boundary)
+def build_export(raw: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame | None,
+                 county: bool = False) -> gpd.GeoDataFrame:
+    if county:
+        # No city clip: the county builder clips to the Census county and tags cities.
+        gdf = raw[raw.geometry.notna() & ~raw.geometry.is_empty].copy()
+        print(f"County mode: no city-limits clip ({len(gdf):,} parcels)")
+    else:
+        gdf = restrict_to_city(raw, boundary)
 
     # Drop right-of-way / water sentinels: not assessable parcels.
     pin = gdf["PIN"].fillna("").astype(str).str.strip()
@@ -805,7 +831,7 @@ def build_export(raw: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame) -> gpd.GeoDa
     for c in ["TOTACTLNDV", "TOTACTIMPV", "TOTACTVAL"]:
         gdf[c] = pd.to_numeric(gdf[c], errors="coerce").fillna(0)
 
-    gdf["exemption_flag"] = flag_exempt(gdf)
+    gdf["exemption_flag"] = flag_exempt(gdf, county=county)
 
     def clean(s: pd.Series) -> pd.Series:
         t = s.fillna("").astype(str).str.strip()
@@ -1010,27 +1036,46 @@ def report_quality(out: gpd.GeoDataFrame) -> None:
     print("================================================\n")
 
 
-def main() -> None:
-    args = parse_args()
+def build(county: bool = False, write: bool = True,
+          use_cache: bool | None = None) -> gpd.GeoDataFrame:
+    """Lakewood parcels; county=True keeps all of Jefferson County (08059, no city clip)
+    for county_registry. write=False returns the frame without saving.
+
+    use_cache: reuse the raw parquet instead of re-downloading. Defaults to False in
+    city mode (the historical CLI default) and True in county mode (whole-county pull
+    is ~259k rows; delete COUNTY_RAW_PATH to refresh)."""
+    if use_cache is None:
+        use_cache = county
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    boundary = fetch_boundary()
+    boundary = None if county else fetch_boundary()
+    raw_path = COUNTY_RAW_PATH if county else RAW_PATH
 
-    if args.use_cache and RAW_PATH.exists():
-        raw = gpd.read_parquet(RAW_PATH)
+    if use_cache and raw_path.exists():
+        raw = gpd.read_parquet(raw_path)
         raw = gpd.GeoDataFrame(raw, geometry="geometry", crs="EPSG:4326")
-        print(f"Loaded raw cache: {RAW_PATH} ({len(raw):,} rows)")
+        print(f"Loaded raw cache: {raw_path} ({len(raw):,} rows)")
     else:
-        raw = download_parcels(boundary)
+        raw = download_parcels(boundary, county=county)
 
-    out = build_export(raw, boundary)
+    out = build_export(raw, boundary, county=county)
     report_quality(out)
 
-    out.to_parquet(OUT_PATH, index=False)
-    stamp = datetime.now().strftime("%Y_%m_%d")
-    snap = OUTPUT_DIR / f"lakewood-co-parcels_{stamp}.parquet"
-    out.to_parquet(snap, index=False)
-    print(f"Wrote {OUT_PATH} ({len(out):,} parcels)")
-    print(f"Wrote {snap}")
+    if write:
+        # County mode writes under a county name so the shipped city parquet is untouched.
+        stem = "jefferson-co-county-parcels" if county else "lakewood-co-parcels"
+        out_path = OUTPUT_DIR / f"{stem}.parquet"
+        out.to_parquet(out_path, index=False)
+        stamp = datetime.now().strftime("%Y_%m_%d")
+        snap = OUTPUT_DIR / f"{stem}_{stamp}.parquet"
+        out.to_parquet(snap, index=False)
+        print(f"Wrote {out_path} ({len(out):,} parcels)")
+        print(f"Wrote {snap}")
+    return out
+
+
+def main() -> None:
+    args = parse_args()
+    build(use_cache=args.use_cache)
 
 
 if __name__ == "__main__":
