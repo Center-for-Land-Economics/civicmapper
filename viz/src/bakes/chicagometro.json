@@ -53,6 +53,11 @@
    "field": "school_district",
    "label": "School District",
    "overlayUrl": "chicagometro-school_district-overlay.geojson"
+  },
+  {
+   "field": "school_district_secondary",
+   "label": "High School District",
+   "overlayUrl": "chicagometro-school_district_secondary-overlay.geojson"
   }
  ],
  "partial": {
@@ -145,6 +150,19 @@
    "Chicago Public School District 299",
    "Community Unit School District 300",
    "Elmhurst School District 205",
+   "Hinsdale Community Consolidated School District 181",
+   "Lemont-Bromberek Combined School District 113A",
+   "School District U-46",
+   "Steger School District 194"
+  ],
+  "school_district_secondary": [
+   "Barrington Community Unit School District 220",
+   "Bloom Township High School District 206",
+   "Chicago Public School District 299",
+   "Community Unit School District 300",
+   "Elmhurst School District 205",
+   "Hinsdale Township High School District 86",
+   "Lemont Township High School District 210",
    "School District U-46"
   ]
  },
@@ -1606,11 +1624,113 @@
    ]
   },
   "school_district": {
+   "Alsip-Hazelgreen-Oaklawn School District 126": [
+    -87.7786,
+    41.6614,
+    -87.7192,
+    41.6984
+   ],
+   "Arbor Park School District 145": [
+    -87.7753,
+    41.566,
+    -87.7263,
+    41.6106
+   ],
+   "Arlington Heights School District 25": [
+    -88.005,
+    42.0587,
+    -87.9368,
+    42.1317
+   ],
+   "Atwood Heights School District 125": [
+    -87.7303,
+    41.6694,
+    -87.6858,
+    41.699
+   ],
+   "Avoca School District 37": [
+    -87.7785,
+    42.0722,
+    -87.7245,
+    42.1087
+   ],
    "Barrington Community Unit School District 220": [
     -88.2385,
     42.0563,
     -88.0814,
     42.1542
+   ],
+   "Bellwood School District 88": [
+    -87.8931,
+    41.8637,
+    -87.8579,
+    41.9079
+   ],
+   "Berkeley School District 87": [
+    -87.9206,
+    41.8767,
+    -87.8833,
+    41.9147
+   ],
+   "Berwyn North School District 98": [
+    -87.8042,
+    41.8504,
+    -87.7786,
+    41.8654
+   ],
+   "Berwyn South School District 100": [
+    -87.8037,
+    41.8212,
+    -87.7778,
+    41.8508
+   ],
+   "Brookfield Lagrange Park SD 95": [
+    -87.8619,
+    41.82,
+    -87.8415,
+    41.8425
+   ],
+   "Brookwood School District 167": [
+    -87.6457,
+    41.5207,
+    -87.5678,
+    41.5606
+   ],
+   "Burbank School District 111": [
+    -87.8007,
+    41.7335,
+    -87.7409,
+    41.7711
+   ],
+   "Burnham School District 154-5": [
+    -87.5593,
+    41.6301,
+    -87.525,
+    41.6446
+   ],
+   "Calumet City School District 155": [
+    -87.5593,
+    41.6154,
+    -87.525,
+    41.6373
+   ],
+   "Calumet Public School District 132": [
+    -87.671,
+    41.6482,
+    -87.6367,
+    41.6775
+   ],
+   "Central Stickney School District 110": [
+    -87.8008,
+    41.7698,
+    -87.7421,
+    41.822
+   ],
+   "Chicago Heights School District 170": [
+    -87.6745,
+    41.4826,
+    -87.6161,
+    41.5279
    ],
    "Chicago Public School District 299": [
     -87.9401,
@@ -1618,11 +1738,89 @@
     -87.5237,
     42.0231
    ],
+   "Chicago Ridge School District 127-5": [
+    -87.7899,
+    41.6904,
+    -87.7592,
+    41.7074
+   ],
+   "Cicero School District 99": [
+    -87.779,
+    41.8215,
+    -87.7387,
+    41.866
+   ],
+   "Community Consolidated School District 146": [
+    -87.8148,
+    41.5585,
+    -87.7583,
+    41.6465
+   ],
+   "Community Consolidated School District 168": [
+    -87.5872,
+    41.47,
+    -87.5255,
+    41.5136
+   ],
+   "Community Consolidated School District 59": [
+    -88.0313,
+    41.9925,
+    -87.9204,
+    42.0666
+   ],
    "Community Unit School District 300": [
     -88.2382,
     42.0669,
     -88.1832,
     42.0959
+   ],
+   "Cook County School District 130": [
+    -87.777,
+    41.6402,
+    -87.67,
+    41.6774
+   ],
+   "Country Club Hills School District 160": [
+    -87.7652,
+    41.5279,
+    -87.7133,
+    41.5737
+   ],
+   "Des Plaines Community Consolidated School District 62": [
+    -87.9214,
+    41.9951,
+    -87.8594,
+    42.0662
+   ],
+   "Dolton School District 148": [
+    -87.6696,
+    41.6167,
+    -87.5881,
+    41.6487
+   ],
+   "Dolton School District 149": [
+    -87.6171,
+    41.6009,
+    -87.559,
+    41.6448
+   ],
+   "East Maine School District 63": [
+    -87.865,
+    42.026,
+    -87.806,
+    42.0659
+   ],
+   "East Prairie School District 73": [
+    -87.743,
+    42.0118,
+    -87.7087,
+    42.0228
+   ],
+   "Elementary School District 159": [
+    -87.7928,
+    41.4697,
+    -87.7225,
+    41.5589
    ],
    "Elmhurst School District 205": [
     -87.9203,
@@ -1636,11 +1834,733 @@
     -87.8058,
     41.9379
    ],
+   "Evanston Community Consolidated School District 65": [
+    -87.7325,
+    42.0191,
+    -87.6651,
+    42.0717
+   ],
+   "Evergreen Park Elementary School District 124": [
+    -87.7216,
+    41.7061,
+    -87.6818,
+    41.7354
+   ],
+   "Flossmoor School District 161": [
+    -87.7138,
+    41.5205,
+    -87.6406,
+    41.5645
+   ],
+   "Ford Heights School District 169": [
+    -87.6163,
+    41.4986,
+    -87.5679,
+    41.5209
+   ],
+   "Forest Park School District 91": [
+    -87.8287,
+    41.85,
+    -87.8038,
+    41.887
+   ],
+   "Forest Ridge School District 142": [
+    -87.7768,
+    41.6099,
+    -87.7171,
+    41.6407
+   ],
+   "Franklin Park School District 84": [
+    -87.8768,
+    41.9088,
+    -87.8496,
+    41.9443
+   ],
+   "General George Patton School District 133": [
+    -87.6525,
+    41.6445,
+    -87.6172,
+    41.6617
+   ],
+   "Glencoe School District 35": [
+    -87.7901,
+    42.1193,
+    -87.7409,
+    42.1525
+   ],
+   "Glenview Community Consolidated School District 34": [
+    -87.8883,
+    42.0552,
+    -87.7707,
+    42.1055
+   ],
+   "Golf Elementary School District 67": [
+    -87.8064,
+    42.0336,
+    -87.766,
+    42.0654
+   ],
+   "Harvey School District 152": [
+    -87.6753,
+    41.5918,
+    -87.6266,
+    41.6368
+   ],
+   "Hazel Crest School District 152-5": [
+    -87.6865,
+    41.5718,
+    -87.6363,
+    41.5936
+   ],
+   "Hillside School District 93": [
+    -87.9205,
+    41.8264,
+    -87.8821,
+    41.8778
+   ],
+   "Hinsdale Community Consolidated School District 181": [
+    -87.9182,
+    41.7671,
+    -87.9046,
+    41.8185
+   ],
+   "Homewood School District 153": [
+    -87.6851,
+    41.5388,
+    -87.6267,
+    41.5719
+   ],
+   "Hoover-Schrum Memorial School District 157": [
+    -87.5774,
+    41.5814,
+    -87.5252,
+    41.6082
+   ],
+   "Indian Springs School District 109": [
+    -87.849,
+    41.7326,
+    -87.7991,
+    41.7627
+   ],
+   "Kenilworth School District 38": [
+    -87.7267,
+    42.0827,
+    -87.7028,
+    42.0954
+   ],
+   "Kirby School District 140": [
+    -87.8631,
+    41.5575,
+    -87.7927,
+    41.6021
+   ],
+   "Komarek School District 94": [
+    -87.8816,
+    41.8417,
+    -87.823,
+    41.8574
+   ],
+   "LaGrange Highlands School District 106": [
+    -87.9082,
+    41.7676,
+    -87.8778,
+    41.803
+   ],
+   "LaGrange School District 102": [
+    -87.9006,
+    41.8028,
+    -87.8497,
+    41.8455
+   ],
+   "LaGrange School District 105": [
+    -87.8822,
+    41.7393,
+    -87.826,
+    41.8055
+   ],
+   "Lansing School District 158": [
+    -87.5784,
+    41.5575,
+    -87.5253,
+    41.5953
+   ],
+   "Lemont-Bromberek Combined School District 113A": [
+    -88.029,
+    41.6415,
+    -87.9119,
+    41.7166
+   ],
+   "Lincoln Elementary School District 156": [
+    -87.5591,
+    41.601,
+    -87.5251,
+    41.6155
+   ],
+   "Lincolnwood School District 74": [
+    -87.7623,
+    41.9972,
+    -87.7091,
+    42.0154
+   ],
+   "Lindop School District 92": [
+    -87.8661,
+    41.8528,
+    -87.8428,
+    41.8643
+   ],
+   "Lyons School District 103": [
+    -87.8503,
+    41.7909,
+    -87.7821,
+    41.8215
+   ],
+   "Mannheim School District 83": [
+    -87.9204,
+    41.9076,
+    -87.8693,
+    41.9582
+   ],
+   "Matteson Elementary School District 162": [
+    -87.7325,
+    41.4697,
+    -87.6743,
+    41.528
+   ],
+   "Maywood-Melrose Park-Broadview School District 89": [
+    -87.8644,
+    41.857,
+    -87.8227,
+    41.9086
+   ],
+   "Midlothian School District 143": [
+    -87.7378,
+    41.6108,
+    -87.6976,
+    41.6475
+   ],
+   "Morton Grove School District 70": [
+    -87.7961,
+    42.0264,
+    -87.7639,
+    42.0519
+   ],
+   "Mount Prospect School District 57": [
+    -87.9702,
+    42.0474,
+    -87.9174,
+    42.0808
+   ],
+   "Niles Elementary School District 71": [
+    -87.8067,
+    42.0,
+    -87.7767,
+    42.0336
+   ],
+   "Norridge School District 80": [
+    -87.8466,
+    41.9522,
+    -87.8072,
+    41.974
+   ],
+   "North Palos School District 117": [
+    -87.8569,
+    41.6959,
+    -87.7979,
+    41.7335
+   ],
+   "Northbrook Elementary School District 27": [
+    -87.8878,
+    42.1166,
+    -87.8482,
+    42.1529
+   ],
+   "Northbrook School District 28": [
+    -87.8487,
+    42.1135,
+    -87.7798,
+    42.1528
+   ],
+   "Northbrook/Glenview School District 30": [
+    -87.8542,
+    42.094,
+    -87.799,
+    42.1238
+   ],
+   "Oak Lawn-Hometown School District 123": [
+    -87.7607,
+    41.6979,
+    -87.7206,
+    41.7349
+   ],
+   "Oak Park Elementary School District 97": [
+    -87.8058,
+    41.865,
+    -87.7741,
+    41.9093
+   ],
+   "Orland School District 135": [
+    -87.9119,
+    41.5568,
+    -87.7952,
+    41.6463
+   ],
+   "Palatine Community Consolidated School District 15": [
+    -88.1246,
+    42.0509,
+    -87.9987,
+    42.1539
+   ],
+   "Palos Community Consolidated School District 118": [
+    -87.9135,
+    41.6439,
+    -87.7957,
+    41.697
+   ],
+   "Palos Heights School District 128": [
+    -87.7969,
+    41.6462,
+    -87.7576,
+    41.6761
+   ],
+   "Park Forest School District 163": [
+    -87.7033,
+    41.4698,
+    -87.6515,
+    41.4991
+   ],
+   "Park Ridge Consolidated Community School District 64": [
+    -87.8749,
+    41.9845,
+    -87.8064,
+    42.0399
+   ],
+   "Pennoyer School District 79": [
+    -87.8466,
+    41.967,
+    -87.8071,
+    41.9838
+   ],
+   "Pleasantdale School District 107": [
+    -87.9162,
+    41.7166,
+    -87.8765,
+    41.7725
+   ],
+   "Posen-Robbins Elementary School District 143-5": [
+    -87.7186,
+    41.608,
+    -87.6753,
+    41.6482
+   ],
+   "Prairie-Hills Elementary School District 144": [
+    -87.7359,
+    41.5572,
+    -87.675,
+    41.6114
+   ],
+   "Prospect Heights School District 23": [
+    -87.966,
+    42.0879,
+    -87.927,
+    42.1311
+   ],
+   "Rhodes School District 84-5": [
+    -87.8704,
+    41.9078,
+    -87.8255,
+    41.9289
+   ],
+   "Ridgeland School District 122": [
+    -87.7991,
+    41.7044,
+    -87.7598,
+    41.7342
+   ],
+   "River Forest School District 90": [
+    -87.8347,
+    41.8792,
+    -87.805,
+    41.9089
+   ],
+   "River Grove School District 85-5": [
+    -87.8522,
+    41.9104,
+    -87.8255,
+    41.9378
+   ],
+   "River Trails School District 26": [
+    -87.9368,
+    42.066,
+    -87.888,
+    42.0989
+   ],
+   "Riverside School District 96": [
+    -87.8423,
+    41.8165,
+    -87.8026,
+    41.8504
+   ],
+   "Rosemont Elementary School District 78": [
+    -87.8801,
+    41.9738,
+    -87.8557,
+    41.9958
+   ],
+   "Sandridge School District 172": [
+    -87.5679,
+    41.4986,
+    -87.5255,
+    41.536
+   ],
+   "Schaumburg Community Consolidated School District 54": [
+    -88.1451,
+    41.9882,
+    -88.0238,
+    42.0672
+   ],
+   "Schiller Park School District 81": [
+    -87.8857,
+    41.9431,
+    -87.8474,
+    41.9767
+   ],
    "School District U-46": [
     -88.2636,
     41.9864,
     -88.1446,
     42.0704
+   ],
+   "Skokie School District 68": [
+    -87.7664,
+    42.0371,
+    -87.7274,
+    42.065
+   ],
+   "Skokie School District 69": [
+    -87.7769,
+    42.0224,
+    -87.7375,
+    42.0409
+   ],
+   "Skokie School District 73-5": [
+    -87.7428,
+    42.0224,
+    -87.7087,
+    42.0373
+   ],
+   "Skokie-Fairview School District 72": [
+    -87.7769,
+    42.0033,
+    -87.7428,
+    42.0229
+   ],
+   "South Holland School District 150": [
+    -87.6122,
+    41.5779,
+    -87.5587,
+    41.5973
+   ],
+   "South Holland School District 151": [
+    -87.6364,
+    41.5823,
+    -87.5773,
+    41.6206
+   ],
+   "Steger School District 194": [
+    -87.6742,
+    41.4698,
+    -87.5867,
+    41.4987
+   ],
+   "Summit School District 104": [
+    -87.8485,
+    41.7616,
+    -87.782,
+    41.8065
+   ],
+   "Sunnybrook School District 171": [
+    -87.5735,
+    41.5282,
+    -87.5254,
+    41.5575
+   ],
+   "Sunset Ridge School District 29": [
+    -87.8043,
+    42.0941,
+    -87.7703,
+    42.1235
+   ],
+   "Thornton School District 154": [
+    -87.6364,
+    41.5573,
+    -87.5781,
+    41.5828
+   ],
+   "Union Ridge School District 86": [
+    -87.8073,
+    41.9539,
+    -87.7868,
+    41.9689
+   ],
+   "West Harvey-Dixmoor Public School District 147": [
+    -87.6797,
+    41.6045,
+    -87.656,
+    41.6482
+   ],
+   "West Northfield School District 31": [
+    -87.8881,
+    42.0865,
+    -87.8492,
+    42.1239
+   ],
+   "Westchester School District 92-5": [
+    -87.9029,
+    41.8336,
+    -87.8656,
+    41.8711
+   ],
+   "Western Springs School District 101": [
+    -87.9186,
+    41.7896,
+    -87.8886,
+    41.8264
+   ],
+   "Wheeling Community Consolidated School District 21": [
+    -88.0047,
+    42.0948,
+    -87.8873,
+    42.1536
+   ],
+   "Willow Springs School District 108": [
+    -87.9143,
+    41.6875,
+    -87.8475,
+    41.768
+   ],
+   "Wilmette School District 39": [
+    -87.7715,
+    42.0639,
+    -87.6793,
+    42.0897
+   ],
+   "Winnetka School District 36": [
+    -87.7707,
+    42.0935,
+    -87.7108,
+    42.1275
+   ],
+   "Worth School District 127": [
+    -87.8072,
+    41.6753,
+    -87.7687,
+    41.7049
+   ]
+  },
+  "school_district_secondary": {
+   "Argo Community High School District 217": [
+    -87.8865,
+    41.7316,
+    -87.7991,
+    41.8065
+   ],
+   "Barrington Community Unit School District 220": [
+    -88.2385,
+    42.0563,
+    -88.0814,
+    42.1542
+   ],
+   "Bloom Township High School District 206": [
+    -87.6745,
+    41.4698,
+    -87.5255,
+    41.5576
+   ],
+   "Bremen Community High School District 228": [
+    -87.7952,
+    41.557,
+    -87.6749,
+    41.6409
+   ],
+   "Chicago Public School District 299": [
+    -87.9401,
+    41.6443,
+    -87.5237,
+    42.0231
+   ],
+   "Community High School District 218": [
+    -87.7984,
+    41.6316,
+    -87.6414,
+    41.7132
+   ],
+   "Community Unit School District 300": [
+    -88.2382,
+    42.0669,
+    -88.1832,
+    42.0959
+   ],
+   "Consolidated High School District 230": [
+    -87.9143,
+    41.5568,
+    -87.7752,
+    41.7335
+   ],
+   "Elmhurst School District 205": [
+    -87.9203,
+    41.8586,
+    -87.9194,
+    41.8619
+   ],
+   "Elmwood Park Community Unit School District 401": [
+    -87.8334,
+    41.9085,
+    -87.8058,
+    41.9379
+   ],
+   "Evanston Township High School District 202": [
+    -87.7325,
+    42.0191,
+    -87.6651,
+    42.0717
+   ],
+   "Evergreen Park Community High School District 231": [
+    -87.7216,
+    41.7061,
+    -87.6818,
+    41.7354
+   ],
+   "Hinsdale Township High School District 86": [
+    -87.9182,
+    41.7671,
+    -87.9046,
+    41.8185
+   ],
+   "Homewood-Flossmoor Community High School District 233": [
+    -87.7136,
+    41.5206,
+    -87.6264,
+    41.5719
+   ],
+   "J. Sterling Morton High School District 201": [
+    -87.8405,
+    41.7978,
+    -87.7387,
+    41.866
+   ],
+   "Lemont Township High School District 210": [
+    -88.029,
+    41.6415,
+    -87.9119,
+    41.7166
+   ],
+   "Leyden Community High School District 212": [
+    -87.9204,
+    41.9068,
+    -87.8255,
+    41.9958
+   ],
+   "Lyons Township High School District 204": [
+    -87.9186,
+    41.7166,
+    -87.8176,
+    41.8455
+   ],
+   "Maine Township High School District 207": [
+    -87.9214,
+    41.967,
+    -87.806,
+    42.0806
+   ],
+   "New Trier Township High School District 203": [
+    -87.8043,
+    42.0639,
+    -87.6793,
+    42.1525
+   ],
+   "Niles Township Community High School District 219": [
+    -87.8067,
+    41.9972,
+    -87.7087,
+    42.0654
+   ],
+   "Northfield Township High School District 225": [
+    -87.8883,
+    42.0552,
+    -87.7707,
+    42.1529
+   ],
+   "Oak Lawn Community High School District 229": [
+    -87.7991,
+    41.7119,
+    -87.7211,
+    41.7349
+   ],
+   "Oak Park and River Forest District 200": [
+    -87.8347,
+    41.865,
+    -87.7741,
+    41.9093
+   ],
+   "Proviso Township High School District 209": [
+    -87.9206,
+    41.8264,
+    -87.8038,
+    41.9086
+   ],
+   "Reavis Township High School District 220": [
+    -87.8008,
+    41.7335,
+    -87.7409,
+    41.8134
+   ],
+   "Rich Township High School District 227": [
+    -87.7928,
+    41.4697,
+    -87.6515,
+    41.5589
+   ],
+   "Ridgewood Community High School District 234": [
+    -87.8466,
+    41.9522,
+    -87.7868,
+    41.974
+   ],
+   "Riverside Brookfield Township School District 208": [
+    -87.8651,
+    41.8165,
+    -87.8026,
+    41.8504
+   ],
+   "School District U-46": [
+    -88.2636,
+    41.9864,
+    -88.1446,
+    42.0704
+   ],
+   "Thornton Fractional Township High School District 215": [
+    -87.583,
+    41.5282,
+    -87.525,
+    41.6446
+   ],
+   "Thornton Township High School District 205": [
+    -87.6797,
+    41.5573,
+    -87.5586,
+    41.6617
+   ],
+   "Township High School District 211": [
+    -88.1451,
+    41.9882,
+    -88.0031,
+    42.1539
+   ],
+   "Township High School District 214": [
+    -88.0314,
+    41.9925,
+    -87.8873,
+    42.1536
    ]
   }
  }
