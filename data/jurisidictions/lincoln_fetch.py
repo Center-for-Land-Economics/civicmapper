@@ -25,7 +25,7 @@ import pandas as pd
 import requests
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36",
+    "User-Agent": "civicmapper-etl/1.0",
     "Accept": "application/json, text/plain, */*",
 }
 COUNTY_URL = ("https://gis.lincoln.ne.gov/public/rest/services/Assessor/TaxParcels/"
