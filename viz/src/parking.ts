@@ -21,7 +21,6 @@ import { compressors } from 'hyparquet-compressors';
 
 import {
   PARKING_BASEMAP_STYLE,
-  COLOR_RAMPS,
   PARKING_DATASET_URL,
   LOCAL_PARKING_DATASET_PATH,
   resolveLocalFirst,
@@ -164,7 +163,7 @@ function computeCategoryStats(features: GeoJSON.Feature[], cat: ParkingCategory)
 }
 
 // YlOrRd ramp (low → high land value)
-const RAMP = COLOR_RAMPS['YlOrRd'];   // ['#FFFFB2','#FECC5C','#FD8D3C','#F03B20','#BD0026']
+const RAMP = ['#FFFFB2', '#FECC5C', '#FD8D3C', '#F03B20', '#BD0026'];
 
 // ---------------------------------------------------------------------------
 // Helpers
