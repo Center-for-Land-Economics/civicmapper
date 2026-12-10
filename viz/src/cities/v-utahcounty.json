@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the provometro county bake (Utah County; docs/county-primitive.md). Data fields come from src/bakes/provometro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'provo' city is untouched.",
+    "Values are the Utah County Assessor parcel layer (maps.utahcounty.gov; run_provo.build(county=True))."
+  ],
+  "displayName": "Utah County",
+  "state": "ut",
+  "kind": "county",
+  "bake": "provometro",
+  "focus": {
+    "field": "county",
+    "value": "Utah County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -111.5359,
+    40.1744
+  ]
+}

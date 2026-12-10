@@ -106,6 +106,14 @@ LV_CACHE = DATA_DIR / "duluth-ga-landvalue.parquet"
 TM_PIN_CACHE = DATA_DIR / "duluth-ga-taxmaster-by-pin.parquet"
 AP_CACHE = DATA_DIR / "duluth-ga-address-points.parquet"
 UNIT_CACHE = DATA_DIR / "duluth-ga-condo-units.parquet"
+# County mode (all of Gwinnett County, FIPS 13135): separate caches so the city caches
+# above are never overwritten.
+COUNTY_GEOM_CACHE = DATA_DIR / "gwinnett-ga-county-geometry.parquet"
+COUNTY_TM_CACHE = DATA_DIR / "gwinnett-ga-county-taxmaster.parquet"
+COUNTY_LV_CACHE = DATA_DIR / "gwinnett-ga-county-landvalue.parquet"
+COUNTY_TM_PIN_CACHE = DATA_DIR / "gwinnett-ga-county-taxmaster-by-pin.parquet"
+COUNTY_AP_CACHE = DATA_DIR / "gwinnett-ga-county-address-points.parquet"
+COUNTY_UNIT_CACHE = DATA_DIR / "gwinnett-ga-county-condo-units.parquet"
 
 ORG = "https://services3.arcgis.com/RfpmnkSAQleRbndX/arcgis/rest/services"
 PT = f"{ORG}/Property_and_Tax/FeatureServer"
@@ -113,7 +121,7 @@ CITY_AREA = f"{ORG}/City_Area/FeatureServer/0/query"
 # Address Points is layer 16 (NOT 0) on its FeatureServer — the service exposes a single
 # layer at that id, so /0 answers "Invalid URL".
 ADDR_PTS = f"{ORG}/Address_Points/FeatureServer/16/query"
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36",
+HEADERS = {"User-Agent": "civicmapper-etl/1.0",
            "Accept": "application/json, text/plain, */*"}
 SQFT_PER_ACRE = 43560.0
 PAGE = 2000
@@ -149,30 +157,39 @@ def fetch_boundary():
 
 
 # ── fetch: parcel geometry within the Duluth envelope ────────────────────────
-def fetch_parcels(bd):
-    if GEOM_CACHE.exists():
-        log(f"Using cached geometry: {GEOM_CACHE.name}")
-        return gpd.read_parquet(GEOM_CACHE)
-    xmin, ymin, xmax, ymax = bd.total_bounds
-    env = {"xmin": xmin, "ymin": ymin, "xmax": xmax, "ymax": ymax,
-           "spatialReference": {"wkid": 4326}}
-    log("Pulling Gwinnett parcels intersecting the Duluth envelope...")
+def fetch_parcels(bd, county: bool = False):
+    """Parcels in the Duluth envelope; county=True pulls all of Gwinnett (no envelope)."""
+    cache = COUNTY_GEOM_CACHE if county else GEOM_CACHE
+    if cache.exists():
+        log(f"Using cached geometry: {cache.name}")
+        return gpd.read_parquet(cache)
+    spatial = {}
+    if not county:
+        xmin, ymin, xmax, ymax = bd.total_bounds
+        env = {"xmin": xmin, "ymin": ymin, "xmax": xmax, "ymax": ymax,
+               "spatialReference": {"wkid": 4326}}
+        spatial = {"geometry": json.dumps(env), "geometryType": "esriGeometryEnvelope",
+                   "inSR": 4326, "spatialRel": "esriSpatialRelIntersects"}
+        log("Pulling Gwinnett parcels intersecting the Duluth envelope...")
+    else:
+        log("Pulling ALL Gwinnett County parcels (county mode)...")
     pages, off = [], 0
     while True:
         g = None
         for attempt in range(5):
             try:
                 r = requests.get(f"{PT}/0/query", params={
-                    "where": "1=1", "geometry": json.dumps(env),
-                    "geometryType": "esriGeometryEnvelope", "inSR": 4326,
-                    "spatialRel": "esriSpatialRelIntersects",
+                    "where": "1=1", **spatial,
                     "outFields": ("PIN,TAXPIN,LRSN,ADDRESS,PARCELTYPE,EXEMPTION_TYPE,"
                                   "DEEDEDACREAGE,CALCULATEDACREAGE"),
                     "returnGeometry": "true", "resultOffset": off, "resultRecordCount": PAGE,
                     "outSR": 4326, "orderByFields": "OBJECTID", "f": "geojson",
                 }, headers=HEADERS, timeout=240)
                 r.raise_for_status()
-                g = gpd.read_file(io.BytesIO(r.content))
+                if county:  # large pulls: avoid GDAL's "URL rejected: No host part"
+                    g = gpd.GeoDataFrame.from_features(r.json()["features"], crs="EPSG:4326")
+                else:
+                    g = gpd.read_file(io.BytesIO(r.content))
                 break
             except Exception as e:  # noqa: BLE001
                 log(f"  retry {attempt+1} @off {off}: {type(e).__name__}: {e}")
@@ -188,8 +205,8 @@ def fetch_parcels(bd):
         if len(g) < PAGE:
             break
     geom = gpd.GeoDataFrame(pd.concat(pages, ignore_index=True), crs="EPSG:4326")
-    geom.to_parquet(GEOM_CACHE, index=False)
-    log(f"  cached geometry -> {GEOM_CACHE.name} ({len(geom):,} rows)")
+    geom.to_parquet(cache, index=False)
+    log(f"  cached geometry -> {cache.name} ({len(geom):,} rows)")
     return geom
 
 
@@ -275,132 +292,9 @@ def fetch_table(layer, fields, lrsns, cache):
     log(f"  cached -> {cache.name} ({len(df):,} rows)")
     return df
 
-
-bd = fetch_boundary()
-geom = fetch_parcels(bd)
-
-# ── clip to the city limits (centroid-within the authoritative boundary) ─────
-poly = bd.to_crs("EPSG:4326").geometry.union_all()
-geom = geom[geom.geometry.notnull() & ~geom.geometry.is_empty].copy()
-geom["geometry"] = geom["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
-inside = geom.geometry.representative_point().within(poly)
-parcel = geom[inside].copy()
-log(f"Parcels in envelope {len(geom):,} -> centroid-within Duluth {len(parcel):,}")
-
-# Rights-of-way carry no assessment and are not real estate holdings; drop them up front.
-n_row = int(parcel["PARCELTYPE"].astype(str).str.strip().eq("R/W").sum())
-parcel = parcel[parcel["PARCELTYPE"].astype(str).str.strip().ne("R/W")].copy()
-log(f"Dropped {n_row:,} R/W (right-of-way) parcels -> {len(parcel):,}")
-
 TM_FIELDS = ("LRSN,PIN,LOCADDR,LOCCITY,OWNER1,LEGALAC,ZONING,ZONEDESC,"
              "DWLGVAL1,LANDVAL1,TOTVAL1,TAXTOT1,PROPCLAS,PCDESC")
-parcel["LRSN"] = pd.to_numeric(parcel["LRSN"], errors="coerce")
-parcel["PIN"] = parcel["PIN"].astype(str).str.strip()
 
-# Backfill the null GIS LRSNs from the Tax Master via PIN (see fetch_taxmaster_by_pin).
-missing = parcel["LRSN"].isna() & parcel["PIN"].ne("") & ~parcel["PIN"].isin(["R/W", "nan", "None"])
-if missing.any():
-    pins = sorted(set(parcel.loc[missing, "PIN"]))
-    if TM_PIN_CACHE.exists():
-        log(f"Using cached PIN lookup: {TM_PIN_CACHE.name}")
-        by_pin = pd.read_parquet(TM_PIN_CACHE)
-    else:
-        by_pin = fetch_taxmaster_by_pin(pins, TM_FIELDS)
-        by_pin.to_parquet(TM_PIN_CACHE, index=False)
-    by_pin["PIN"] = by_pin["PIN"].astype(str).str.strip()
-    pin2lrsn = (by_pin.dropna(subset=["LRSN"]).groupby("PIN")["LRSN"].first())
-    filled = parcel.loc[missing, "PIN"].map(pin2lrsn)
-    parcel.loc[missing, "LRSN"] = pd.to_numeric(filled, errors="coerce").values
-    log(f"Recovered LRSN by PIN for {int(filled.notna().sum()):,} of {int(missing.sum()):,} "
-        "null-LRSN parcels")
-
-n_nolrsn = int(parcel["LRSN"].isna().sum())
-parcel = parcel[parcel["LRSN"].notna()].copy()
-parcel["LRSN"] = parcel["LRSN"].astype(np.int64)
-log(f"Dropped {n_nolrsn:,} parcels still with no tax record -> {len(parcel):,}")
-
-lrsns = sorted(set(int(x) for x in parcel["LRSN"].unique()))
-tm = fetch_table(3, TM_FIELDS, lrsns, TM_CACHE)
-lv = fetch_table(10, "LRSN,PIN,SQFT,ACRES,APPUPDD,NUMIMP,NUMDWLG", lrsns, LV_CACHE)
-
-# ── join values onto geometry (LRSN) ─────────────────────────────────────────
-# Both tables can carry >1 row per LRSN (appraisal history / multiple land segments).
-# Values are ACCOUNT-LEVEL and identical across an LRSN's rows, so take `first` — summing
-# here is the Dallas N-times-inflation bug (add-city skill §2). Land segments are the one
-# exception: stated SQFT is per-segment and must SUM to the account's land area.
-tm["LRSN"] = pd.to_numeric(tm["LRSN"], errors="coerce").astype("Int64")
-lv["LRSN"] = pd.to_numeric(lv["LRSN"], errors="coerce").astype("Int64")
-for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1", "TAXTOT1", "LEGALAC"]:
-    tm[c] = pd.to_numeric(tm[c].astype(str).str.strip(), errors="coerce")
-for c in ["PROPCLAS", "PCDESC", "OWNER1", "LOCADDR", "LOCCITY", "ZONING", "ZONEDESC"]:
-    tm[c] = tm[c].astype(str).str.strip()
-lv["SQFT"] = pd.to_numeric(lv["SQFT"].astype(str).str.strip(), errors="coerce")
-lv["ACRES"] = pd.to_numeric(lv["ACRES"].astype(str).str.strip(), errors="coerce")
-
-tm_first = tm.sort_values("LRSN").groupby("LRSN", as_index=False).first()
-lv_sum = lv.groupby("LRSN", as_index=False).agg(stated_sqft=("SQFT", "sum"),
-                                                stated_acres=("ACRES", "sum"))
-log(f"Tax Master rows {len(tm):,} -> {len(tm_first):,} accounts; "
-    f"Land Value rows {len(lv):,} -> {len(lv_sum):,} accounts")
-
-parcel = parcel.merge(tm_first, on="LRSN", how="left", suffixes=("", "_tm"))
-parcel = parcel.merge(lv_sum, on="LRSN", how="left")
-n_noval = int(parcel["TOTVAL1"].isna().sum())
-log(f"Joined values; {n_noval:,} parcels have NO tax-master record")
-
-# Sanity-check the Georgia 40% ratio so a source change can never silently flip the
-# meaning of these columns (see the module docstring).
-_ok = parcel[(parcel["TOTVAL1"] > 0) & parcel["TAXTOT1"].notna()]
-if len(_ok):
-    ratio40 = (_ok["TAXTOT1"] / _ok["TOTVAL1"]).median()
-    log(f"GA assessment-ratio check: median TAXTOT1/TOTVAL1 = {ratio40:.3f} (expect ~0.40)")
-    if not 0.38 <= ratio40 <= 0.42:
-        raise RuntimeError(f"Unexpected assessment ratio {ratio40:.3f} — TOTVAL1 may no longer "
-                           "be fair market value. Re-check the Tax Master schema before shipping.")
-
-parcel = parcel.rename(columns={"LANDVAL1": "land_val", "DWLGVAL1": "bld_val",
-                                "TOTVAL1": "tot_appr_val"})
-
-# ── dedup: one account split across several GIS polygons ─────────────────────
-# Values are `first` (account-level, broadcast onto every polygon); per-polygon stated area
-# already summed at the account level above, so it is `first` here too.
-ndup = int(parcel.duplicated(subset=["LRSN"], keep=False).sum())
-log(f"Rows sharing an LRSN (multi-polygon accounts): {ndup:,}")
-if ndup:
-    first_cols = [c for c in parcel.columns if c not in ("geometry", "LRSN")]
-    agg = {c: "first" for c in first_cols}
-    coll = parcel.groupby("LRSN", dropna=False).agg(agg).reset_index()
-    gu = parcel.groupby("LRSN", dropna=False)["geometry"].apply(
-        lambda gs: unary_union([x for x in gs if x is not None]))
-    coll["geometry"] = gu.values
-    parcel = gpd.GeoDataFrame(coll, geometry="geometry", crs="EPSG:4326")
-log(f"After LRSN dedup -> {len(parcel):,}")
-
-# ── exemption flag ───────────────────────────────────────────────────────────
-# Gwinnett encodes exemption TWO ways and neither alone is sufficient:
-#  1. PROPCLAS 600-699 is the exempt block (600 Vacant Exempt, 612 School, 620 Religious,
-#     650-665 Gwinnett County departments, 671-686 the cities, 690/691 State of Georgia
-#     and GDOT, 699 Exemption Pending). This is the RELIABLE signal.
-#  2. The parcel layer's EXEMPTION_TYPE (E0-E9 / ST / SV / SH) is populated on only a
-#     handful of records — 'NE' (Not Exempt) on almost everything — so it is a supplement,
-#     not the test. Using it alone would leave every school, church and city park in.
-# Utilities (700-799) are excluded as well: per the playbook their assessed values are not
-# comparable real-estate values (same rule as the Texas 'J' state class).
-pc = pd.to_numeric(parcel["PROPCLAS"], errors="coerce")
-exempt_class = pc.between(600, 699)
-exempt_code = parcel["EXEMPTION_TYPE"].astype(str).str.strip().isin(
-    ["E0", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "ST", "SH", "SV"])
-utility_class = pc.between(700, 799)
-parcel["exemption_flag"] = (exempt_class | exempt_code).astype(int)
-log(f"Exempt by PROPCLAS 6xx: {int(exempt_class.sum()):,}; "
-    f"by EXEMPTION_TYPE code: {int(exempt_code.sum()):,}; "
-    f"union: {int(parcel['exemption_flag'].sum()):,}; utility 7xx: {int(utility_class.sum()):,}")
-parcel = parcel[(parcel["exemption_flag"] == 0) & ~utility_class].copy()
-log(f"After exempt + utility filter -> {len(parcel):,}")
-
-# Parcels with no tax record at all carry no value and cannot be placed on a value map.
-parcel = parcel[parcel["tot_appr_val"].notna()].copy()
-log(f"After dropping value-less records -> {len(parcel):,}")
 
 # ── CONDO RECOVERY: merge unmapped unit records onto their common-area parcel ─
 # Gwinnett gives condo units no polygon, but the county's ADDRESS POINTS layer closes the
@@ -416,13 +310,19 @@ log(f"After dropping value-less records -> {len(parcel):,}")
 # Runs AFTER the exempt filter (common-area parcels are class 122/322, so they survive it —
 # the playbook's Fort Collins rule) and BEFORE classification, so merged developments get
 # categorized from their units' own class.
-def fetch_address_points(bd):
-    if AP_CACHE.exists():
-        log(f"Using cached address points: {AP_CACHE.name}")
-        return gpd.read_parquet(AP_CACHE)
-    xmin, ymin, xmax, ymax = bd.total_bounds
-    env = json.dumps({"xmin": xmin, "ymin": ymin, "xmax": xmax, "ymax": ymax,
-                      "spatialReference": {"wkid": 4326}})
+def fetch_address_points(bd, county: bool = False):
+    """COMMONPIN address points in the Duluth envelope; county=True pulls all of Gwinnett."""
+    cache = COUNTY_AP_CACHE if county else AP_CACHE
+    if cache.exists():
+        log(f"Using cached address points: {cache.name}")
+        return gpd.read_parquet(cache)
+    spatial = {}
+    if not county:
+        xmin, ymin, xmax, ymax = bd.total_bounds
+        env = json.dumps({"xmin": xmin, "ymin": ymin, "xmax": xmax, "ymax": ymax,
+                          "spatialReference": {"wkid": 4326}})
+        spatial = {"geometry": env, "geometryType": "esriGeometryEnvelope", "inSR": 4326,
+                   "spatialRel": "esriSpatialRelIntersects"}
     log("Pulling address points carrying a COMMONPIN...")
     pages, off = [], 0
     while True:
@@ -430,15 +330,16 @@ def fetch_address_points(bd):
         for attempt in range(4):
             try:
                 r = requests.post(ADDR_PTS, data={
-                    "where": "COMMONPIN IS NOT NULL", "geometry": env,
-                    "geometryType": "esriGeometryEnvelope", "inSR": 4326,
-                    "spatialRel": "esriSpatialRelIntersects",
+                    "where": "COMMONPIN IS NOT NULL", **spatial,
                     "outFields": "PIN,COMMONPIN,FULLADDR,POINTTYPE,STATUS,MUNICIPALITY",
                     "returnGeometry": "true", "outSR": 4326, "resultOffset": off,
                     "resultRecordCount": PAGE, "orderByFields": "OBJECTID", "f": "geojson",
                 }, headers=HEADERS, timeout=300)
                 r.raise_for_status()
-                g = gpd.read_file(io.BytesIO(r.content))
+                if county:  # avoid GDAL's "URL rejected: No host part" on big pulls
+                    g = gpd.GeoDataFrame.from_features(r.json()["features"], crs="EPSG:4326")
+                else:
+                    g = gpd.read_file(io.BytesIO(r.content))
                 break
             except Exception as e:  # noqa: BLE001
                 log(f"  retry {attempt+1} @off {off}: {type(e).__name__}: {e}")
@@ -452,115 +353,10 @@ def fetch_address_points(bd):
         if len(g) < PAGE:
             break
     ap = gpd.GeoDataFrame(pd.concat(pages, ignore_index=True), crs="EPSG:4326")
-    ap.to_parquet(AP_CACHE, index=False)
-    log(f"  cached address points -> {AP_CACHE.name} ({len(ap):,} rows)")
+    ap.to_parquet(cache, index=False)
+    log(f"  cached address points -> {cache.name} ({len(ap):,} rows)")
     return ap
 
-
-parcel["_condo_merged"] = 0
-ap = fetch_address_points(bd)
-ap = ap[ap.geometry.notnull()].copy()
-ap["PIN"] = ap["PIN"].astype(str).str.strip()
-ap["COMMONPIN"] = ap["COMMONPIN"].astype(str).str.strip()
-ap = ap[ap.geometry.within(poly)].copy()          # SPATIAL clip, never MUNICIPALITY
-log(f"Address points with COMMONPIN inside Duluth: {len(ap):,} "
-    f"({ap['COMMONPIN'].nunique()} developments)")
-
-mapped_pins = set(parcel["PIN"])
-unit_pins = sorted(set(ap["PIN"]) - mapped_pins)   # already-mapped PINs would double-count
-log(f"  of which unmapped unit records to recover: {len(unit_pins):,}")
-if unit_pins:
-    if UNIT_CACHE.exists():
-        log(f"Using cached unit values: {UNIT_CACHE.name}")
-        units = pd.read_parquet(UNIT_CACHE)
-    else:
-        units = fetch_taxmaster_by_pin(unit_pins, TM_FIELDS)
-        units.to_parquet(UNIT_CACHE, index=False)
-    units["PIN"] = units["PIN"].astype(str).str.strip()
-    for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1"]:
-        units[c] = pd.to_numeric(units[c].astype(str).str.strip(), errors="coerce")
-    units["PROPCLAS"] = pd.to_numeric(units["PROPCLAS"], errors="coerce")
-    units = units.groupby("PIN", as_index=False).first()
-    # Same exempt/utility rule as the main pipeline, so a church or city-owned unit inside a
-    # development cannot sneak value back in through the side door.
-    n_before = len(units)
-    units = units[~(units["PROPCLAS"].between(600, 699)
-                    | units["PROPCLAS"].between(700, 799))].copy()
-    log(f"  dropped {n_before - len(units):,} exempt/utility unit records -> {len(units):,}")
-    # Common-area and HOA records are NOT units — they are the land shells themselves, and a
-    # stray one carries $0 while still winning the dominant-class vote for a single-record
-    # "development". That silently re-labelled Duluth's one hotel as 'Common Area' (it gained
-    # $0 and lost its real class). Only genuine unit records may merge.
-    NON_UNIT_CLASSES = {119, 120, 122, 322, 520}
-    n_before = len(units)
-    units = units[~units["PROPCLAS"].isin(NON_UNIT_CLASSES)].copy()
-    log(f"  dropped {n_before - len(units):,} common-area/HOA records (not units) "
-        f"-> {len(units):,}")
-
-    units = units.merge(ap[["PIN", "COMMONPIN"]].drop_duplicates("PIN"), on="PIN", how="inner")
-    # Fallback for a development whose COMMONPIN names no mapped parcel: attach the units to
-    # the parcel that spatially CONTAINS their address points.
-    unresolved = sorted(set(units["COMMONPIN"]) - mapped_pins)
-    if unresolved:
-        cont = gpd.sjoin(ap[ap["COMMONPIN"].isin(unresolved)][["COMMONPIN", "geometry"]],
-                         parcel[["PIN", "geometry"]], predicate="within", how="inner")
-        remap = cont.groupby("COMMONPIN")["PIN"].agg(
-            lambda s: s.value_counts().idxmax()).to_dict()
-        units["COMMONPIN"] = units["COMMONPIN"].replace(remap)
-        log(f"  resolved {len(remap)} development(s) by point-in-parcel containment: {remap}")
-
-    agg = units.groupby("COMMONPIN").agg(
-        u_land=("LANDVAL1", "sum"), u_bld=("DWLGVAL1", "sum"), u_tot=("TOTVAL1", "sum"),
-        u_n=("PIN", "size"), u_class=("PROPCLAS", lambda s: s.value_counts().idxmax()))
-    agg = agg[agg.index.isin(mapped_pins)]
-    log(f"  merging {int(agg['u_n'].sum()):,} units into {len(agg):,} developments: "
-        f"land ${agg['u_land'].sum():,.0f} + improvements ${agg['u_bld'].sum():,.0f}")
-    lost = units[~units["COMMONPIN"].isin(agg.index)]
-    if len(lost):
-        log(f"  UNRECOVERED: {len(lost):,} units (land ${lost['LANDVAL1'].sum():,.0f}) — "
-            "no mapped parcel for their development")
-
-    hit = parcel["PIN"].isin(agg.index)
-    idx = parcel.loc[hit, "PIN"]
-    for col, src in [("land_val", "u_land"), ("bld_val", "u_bld"), ("tot_appr_val", "u_tot")]:
-        parcel.loc[hit, col] = (pd.to_numeric(parcel.loc[hit, col], errors="coerce").fillna(0.0)
-                                + idx.map(agg[src]).to_numpy())
-    # Re-class the host to its units' own class so a merged development is categorized as the
-    # condominium it is, not as the empty 'Common Area' shell the assessor mapped.
-    parcel.loc[hit, "PROPCLAS"] = idx.map(agg["u_class"]).astype("Int64").astype(str).to_numpy()
-    parcel.loc[hit, "_condo_merged"] = 1
-    log(f"  hosts updated: {int(hit.sum()):,} parcels")
-
-# ── condo / stacked-footprint diagnostic (add-city skill §6a) ────────────────
-rp = parcel.geometry.representative_point()
-parcel["_rpkey"] = rp.x.round(5).astype(str) + "," + rp.y.round(5).astype(str)
-vc = parcel["_rpkey"].value_counts()
-stacked_keys = vc[vc > 1].index
-log(f"Stacked footprints: {len(stacked_keys):,}; max stack: {int(vc.max())}; "
-    f"parcels involved: {int(vc[vc > 1].sum()):,}")
-if len(stacked_keys):
-    # Per-unit condo records sharing one ground polygon: SUM values and stated area across
-    # the stack, union the geometry. (Gwinnett maps most condo complexes at the building
-    # level, so this normally touches only a small tail — the log line above is the check.)
-    is_stacked = parcel["_rpkey"].isin(stacked_keys)
-    single = parcel[~is_stacked].copy()
-    single["_collapsed"] = 0
-    multi = parcel[is_stacked].copy()
-    sum_cols = ["land_val", "bld_val", "tot_appr_val", "stated_sqft", "stated_acres"]
-    first_cols = [c for c in multi.columns if c not in (["geometry", "_rpkey"] + sum_cols)]
-    agg = {c: "sum" for c in sum_cols if c in multi.columns}
-    agg.update({c: "first" for c in first_cols})
-    coll = multi.groupby("_rpkey", dropna=False).agg(agg).reset_index()
-    coll["geometry"] = multi.groupby("_rpkey", dropna=False)["geometry"].apply(
-        lambda gs: unary_union([x for x in gs if x is not None])).values
-    coll["_collapsed"] = 1
-    parcel = gpd.GeoDataFrame(pd.concat([single, gpd.GeoDataFrame(coll, geometry="geometry",
-                              crs="EPSG:4326")], ignore_index=True),
-                              geometry="geometry", crs="EPSG:4326")
-else:
-    parcel["_collapsed"] = 0
-parcel = parcel.drop(columns=["_rpkey"], errors="ignore")
-log(f"After condo footprint collapse -> {len(parcel):,}")
 
 
 # ── classification (Gwinnett PROPCLAS, a numeric statewide-style block scheme) ─
@@ -616,21 +412,6 @@ def categorize(code, desc):
     return "Other"
 
 
-parcel["PROPERTY_CATEGORY"] = [categorize(c, d) for c, d in
-                               zip(parcel["PROPCLAS"], parcel["PCDESC"])]
-
-ex = parcel.copy()
-ex["property_land_use_category"] = ex["PROPERTY_CATEGORY"]
-ex["land_value"] = pd.to_numeric(ex["land_val"], errors="coerce")
-ex["improvement_value"] = pd.to_numeric(ex["bld_val"], errors="coerce")
-ex["property_land_use_refined"] = classify_property_refined(
-    ex, sf_cutoff=0.67, other_cutoff=0.50,
-    exclude_categories=("Other", "Common Area"),
-    category_col="property_land_use_category",
-    land_col="land_value", improvement_col="improvement_value",
-    fetch_footprints=False)
-log(f"Classified {len(ex):,} taxable parcels")
-
 
 # ── land area: stated assessor SQFT, geodesic polygon area as the fallback ───
 def gis_area_sqft(geom):
@@ -645,69 +426,340 @@ def gis_area_sqft(geom):
     return np.nan
 
 
-ex["geometry"] = ex["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
-log("Computing GIS areas...")
-ex["geom_area_sqft"] = ex["geometry"].apply(gis_area_sqft)
-ex.loc[ex["geom_area_sqft"] < 1, "geom_area_sqft"] = np.nan
-ex["reported_sqft"] = pd.to_numeric(ex.get("stated_sqft", np.nan), errors="coerce")
-ex.loc[ex["reported_sqft"] < 1, "reported_sqft"] = np.nan
 
-# Collapsed stacks: the denominator is the SHARED footprint, not one unit's share.
-col = ex["_collapsed"] == 1
-ex.loc[col, "reported_sqft"] = np.maximum(
-    pd.to_numeric(ex.loc[col, "reported_sqft"], errors="coerce").fillna(0.0),
-    pd.to_numeric(ex.loc[col, "geom_area_sqft"], errors="coerce").fillna(0.0))
-ex.loc[ex["reported_sqft"] < 1, "reported_sqft"] = np.nan
+def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
+    """Duluth parcels; county=True keeps all of Gwinnett County (13135, no city clip) for
+    county_registry. write=False returns the frame without saving."""
+    tm_cache = COUNTY_TM_CACHE if county else TM_CACHE
+    lv_cache = COUNTY_LV_CACHE if county else LV_CACHE
+    tm_pin_cache = COUNTY_TM_PIN_CACHE if county else TM_PIN_CACHE
+    unit_cache = COUNTY_UNIT_CACHE if county else UNIT_CACHE
 
-# The assessor's stated SQFT is a land-segment figure and for condo / apartment / common-area
-# records it is a PER-UNIT SHARE against the real shared polygon, which produces absurd
-# $/sqft (smoke alarms #2/#4). The mapped polygon is authoritative, so stated area is used
-# only when it sits in a sane band around the polygon; otherwise fall back to geodesic area.
-ratio = ex["reported_sqft"] / ex["geom_area_sqft"].replace(0, np.nan)
-use_reported = (ex["reported_sqft"] > 0) & ratio.between(0.5, 2.0)
-ex["land_area_sqft"] = np.where(use_reported, ex["reported_sqft"], ex["geom_area_sqft"])
-ex["area_source"] = np.where(use_reported, "reported", "gis")
-log(f"Area denominator: reported={int(use_reported.sum()):,} "
-    f"gis-fallback={int((~use_reported).sum()):,} "
-    f"(rejected stated area: {int(((ex['reported_sqft'] > 0) & ~ratio.between(0.5, 2.0)).sum()):,})")
-ex["land_area_acres"] = ex["land_area_sqft"] / SQFT_PER_ACRE
-ex["likely_remnant"] = (ex["land_area_sqft"] < 500).astype(int)
+    bd = None if county else fetch_boundary()
+    geom = fetch_parcels(bd, county=county)
 
-ex["full_market_value"] = pd.to_numeric(ex.get("tot_appr_val", np.nan), errors="coerce")
-den = ex["land_area_sqft"].replace(0, np.nan)
-ex["full_market_value_per_sqft"] = ex["full_market_value"] / den
-ex["land_value_per_sqft"] = ex["land_value"] / den
-ex["improvement_value_per_sqft"] = ex["improvement_value"] / den
-ex = add_improvement_ratio_fields(ex, land_col="land_value", improvement_col="improvement_value")
+    # ── clip to the city limits (centroid-within the authoritative boundary) ─────
+    geom = geom[geom.geometry.notnull() & ~geom.geometry.is_empty].copy()
+    geom["geometry"] = geom["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
+    if county:
+        # No city clip: the county builder clips to the Census county and tags cities.
+        poly = None
+        parcel = geom.copy()
+        log(f"County mode: no city-limits clip ({len(parcel):,} parcels)")
+    else:
+        poly = bd.to_crs("EPSG:4326").geometry.union_all()
+        inside = geom.geometry.representative_point().within(poly)
+        parcel = geom[inside].copy()
+        log(f"Parcels in envelope {len(geom):,} -> centroid-within Duluth {len(parcel):,}")
 
-ex["link"] = SEARCH_URL
+    # Rights-of-way carry no assessment and are not real estate holdings; drop them up front.
+    n_row = int(parcel["PARCELTYPE"].astype(str).str.strip().eq("R/W").sum())
+    parcel = parcel[parcel["PARCELTYPE"].astype(str).str.strip().ne("R/W")].copy()
+    log(f"Dropped {n_row:,} R/W (right-of-way) parcels -> {len(parcel):,}")
 
-# ── export ───────────────────────────────────────────────────────────────────
-COLUMNS = ["geometry", "exemption_flag", "property_land_use_category", "property_land_use_refined",
-           "full_market_value", "full_market_value_per_sqft", "land_value", "land_value_per_sqft",
-           "improvement_value", "improvement_value_per_sqft", "TLLDIMPROV", "IMPR_LAND_RATIO",
-           "IMPR_LAND_PCT", "IMPR_PCT_TOTAL", "link", "land_area_acres", "area_source",
-           "likely_remnant"]
-for c in COLUMNS:
-    if c not in ex.columns:
-        ex[c] = np.nan
-final = ex[COLUMNS].rename(columns={"land_value": "current_full_land_value"})
-final["geometry"] = final["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
-final = gpd.GeoDataFrame(final, geometry="geometry", crs=ex.crs)
-if final.crs is None or final.crs.to_epsg() != 4326:
-    final = final.to_crs("EPSG:4326")
-out = DATA_DIR / "duluth-ga-parcels.parquet"
-final.to_parquet(out, index=False)
-final.to_parquet(DATA_DIR / f"duluth-ga-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet",
-                 index=False)
-log(f"SAVED {out} | rows {len(final):,}")
-log(f"category: {final['property_land_use_category'].value_counts().to_dict()}")
-log(f"refined: {final['property_land_use_refined'].value_counts(dropna=False).to_dict()}")
-log(f"area_source: {final['area_source'].value_counts().to_dict()}")
-log(f"likely_remnant: {int(final['likely_remnant'].sum()):,}")
-log(f"land_value_per_sqft: p50=${final['land_value_per_sqft'].median():.2f} "
-    f"p99=${final['land_value_per_sqft'].quantile(.99):.2f} "
-    f"max=${final['land_value_per_sqft'].max():.2f}")
-log(f"TOTAL land value: ${final['current_full_land_value'].sum():,.0f} over "
-    f"{final['land_area_acres'].sum():,.0f} acres")
-log("DONE")
+    parcel["LRSN"] = pd.to_numeric(parcel["LRSN"], errors="coerce")
+    parcel["PIN"] = parcel["PIN"].astype(str).str.strip()
+
+    # Backfill the null GIS LRSNs from the Tax Master via PIN (see fetch_taxmaster_by_pin).
+    missing = parcel["LRSN"].isna() & parcel["PIN"].ne("") & ~parcel["PIN"].isin(["R/W", "nan", "None"])
+    if missing.any():
+        pins = sorted(set(parcel.loc[missing, "PIN"]))
+        if tm_pin_cache.exists():
+            log(f"Using cached PIN lookup: {tm_pin_cache.name}")
+            by_pin = pd.read_parquet(tm_pin_cache)
+        else:
+            by_pin = fetch_taxmaster_by_pin(pins, TM_FIELDS)
+            by_pin.to_parquet(tm_pin_cache, index=False)
+        by_pin["PIN"] = by_pin["PIN"].astype(str).str.strip()
+        pin2lrsn = (by_pin.dropna(subset=["LRSN"]).groupby("PIN")["LRSN"].first())
+        filled = parcel.loc[missing, "PIN"].map(pin2lrsn)
+        parcel.loc[missing, "LRSN"] = pd.to_numeric(filled, errors="coerce").values
+        log(f"Recovered LRSN by PIN for {int(filled.notna().sum()):,} of {int(missing.sum()):,} "
+            "null-LRSN parcels")
+
+    n_nolrsn = int(parcel["LRSN"].isna().sum())
+    parcel = parcel[parcel["LRSN"].notna()].copy()
+    parcel["LRSN"] = parcel["LRSN"].astype(np.int64)
+    log(f"Dropped {n_nolrsn:,} parcels still with no tax record -> {len(parcel):,}")
+
+    lrsns = sorted(set(int(x) for x in parcel["LRSN"].unique()))
+    tm = fetch_table(3, TM_FIELDS, lrsns, tm_cache)
+    lv = fetch_table(10, "LRSN,PIN,SQFT,ACRES,APPUPDD,NUMIMP,NUMDWLG", lrsns, lv_cache)
+
+    # ── join values onto geometry (LRSN) ─────────────────────────────────────────
+    # Both tables can carry >1 row per LRSN (appraisal history / multiple land segments).
+    # Values are ACCOUNT-LEVEL and identical across an LRSN's rows, so take `first` — summing
+    # here is the Dallas N-times-inflation bug (add-city skill §2). Land segments are the one
+    # exception: stated SQFT is per-segment and must SUM to the account's land area.
+    tm["LRSN"] = pd.to_numeric(tm["LRSN"], errors="coerce").astype("Int64")
+    lv["LRSN"] = pd.to_numeric(lv["LRSN"], errors="coerce").astype("Int64")
+    for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1", "TAXTOT1", "LEGALAC"]:
+        tm[c] = pd.to_numeric(tm[c].astype(str).str.strip(), errors="coerce")
+    for c in ["PROPCLAS", "PCDESC", "OWNER1", "LOCADDR", "LOCCITY", "ZONING", "ZONEDESC"]:
+        tm[c] = tm[c].astype(str).str.strip()
+    lv["SQFT"] = pd.to_numeric(lv["SQFT"].astype(str).str.strip(), errors="coerce")
+    lv["ACRES"] = pd.to_numeric(lv["ACRES"].astype(str).str.strip(), errors="coerce")
+
+    tm_first = tm.sort_values("LRSN").groupby("LRSN", as_index=False).first()
+    lv_sum = lv.groupby("LRSN", as_index=False).agg(stated_sqft=("SQFT", "sum"),
+                                                    stated_acres=("ACRES", "sum"))
+    log(f"Tax Master rows {len(tm):,} -> {len(tm_first):,} accounts; "
+        f"Land Value rows {len(lv):,} -> {len(lv_sum):,} accounts")
+
+    parcel = parcel.merge(tm_first, on="LRSN", how="left", suffixes=("", "_tm"))
+    parcel = parcel.merge(lv_sum, on="LRSN", how="left")
+    n_noval = int(parcel["TOTVAL1"].isna().sum())
+    log(f"Joined values; {n_noval:,} parcels have NO tax-master record")
+
+    # Sanity-check the Georgia 40% ratio so a source change can never silently flip the
+    # meaning of these columns (see the module docstring).
+    _ok = parcel[(parcel["TOTVAL1"] > 0) & parcel["TAXTOT1"].notna()]
+    if len(_ok):
+        ratio40 = (_ok["TAXTOT1"] / _ok["TOTVAL1"]).median()
+        log(f"GA assessment-ratio check: median TAXTOT1/TOTVAL1 = {ratio40:.3f} (expect ~0.40)")
+        if not 0.38 <= ratio40 <= 0.42:
+            raise RuntimeError(f"Unexpected assessment ratio {ratio40:.3f} — TOTVAL1 may no longer "
+                               "be fair market value. Re-check the Tax Master schema before shipping.")
+
+    parcel = parcel.rename(columns={"LANDVAL1": "land_val", "DWLGVAL1": "bld_val",
+                                    "TOTVAL1": "tot_appr_val"})
+
+    # ── dedup: one account split across several GIS polygons ─────────────────────
+    # Values are `first` (account-level, broadcast onto every polygon); per-polygon stated area
+    # already summed at the account level above, so it is `first` here too.
+    ndup = int(parcel.duplicated(subset=["LRSN"], keep=False).sum())
+    log(f"Rows sharing an LRSN (multi-polygon accounts): {ndup:,}")
+    if ndup:
+        first_cols = [c for c in parcel.columns if c not in ("geometry", "LRSN")]
+        agg = {c: "first" for c in first_cols}
+        coll = parcel.groupby("LRSN", dropna=False).agg(agg).reset_index()
+        gu = parcel.groupby("LRSN", dropna=False)["geometry"].apply(
+            lambda gs: unary_union([x for x in gs if x is not None]))
+        coll["geometry"] = gu.values
+        parcel = gpd.GeoDataFrame(coll, geometry="geometry", crs="EPSG:4326")
+    log(f"After LRSN dedup -> {len(parcel):,}")
+
+    # ── exemption flag ───────────────────────────────────────────────────────────
+    # Gwinnett encodes exemption TWO ways and neither alone is sufficient:
+    #  1. PROPCLAS 600-699 is the exempt block (600 Vacant Exempt, 612 School, 620 Religious,
+    #     650-665 Gwinnett County departments, 671-686 the cities, 690/691 State of Georgia
+    #     and GDOT, 699 Exemption Pending). This is the RELIABLE signal.
+    #  2. The parcel layer's EXEMPTION_TYPE (E0-E9 / ST / SV / SH) is populated on only a
+    #     handful of records — 'NE' (Not Exempt) on almost everything — so it is a supplement,
+    #     not the test. Using it alone would leave every school, church and city park in.
+    # Utilities (700-799) are excluded as well: per the playbook their assessed values are not
+    # comparable real-estate values (same rule as the Texas 'J' state class).
+    pc = pd.to_numeric(parcel["PROPCLAS"], errors="coerce")
+    exempt_class = pc.between(600, 699)
+    exempt_code = parcel["EXEMPTION_TYPE"].astype(str).str.strip().isin(
+        ["E0", "E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "ST", "SH", "SV"])
+    utility_class = pc.between(700, 799)
+    parcel["exemption_flag"] = (exempt_class | exempt_code).astype(int)
+    log(f"Exempt by PROPCLAS 6xx: {int(exempt_class.sum()):,}; "
+        f"by EXEMPTION_TYPE code: {int(exempt_code.sum()):,}; "
+        f"union: {int(parcel['exemption_flag'].sum()):,}; utility 7xx: {int(utility_class.sum()):,}")
+    parcel = parcel[(parcel["exemption_flag"] == 0) & ~utility_class].copy()
+    log(f"After exempt + utility filter -> {len(parcel):,}")
+
+    # Parcels with no tax record at all carry no value and cannot be placed on a value map.
+    parcel = parcel[parcel["tot_appr_val"].notna()].copy()
+    log(f"After dropping value-less records -> {len(parcel):,}")
+
+    parcel["_condo_merged"] = 0
+    ap = fetch_address_points(bd, county=county)
+    ap = ap[ap.geometry.notnull()].copy()
+    ap["PIN"] = ap["PIN"].astype(str).str.strip()
+    ap["COMMONPIN"] = ap["COMMONPIN"].astype(str).str.strip()
+    if not county:
+        ap = ap[ap.geometry.within(poly)].copy()      # SPATIAL clip, never MUNICIPALITY
+    log(f"Address points with COMMONPIN inside {'Gwinnett' if county else 'Duluth'}: {len(ap):,} "
+        f"({ap['COMMONPIN'].nunique()} developments)")
+
+    mapped_pins = set(parcel["PIN"])
+    unit_pins = sorted(set(ap["PIN"]) - mapped_pins)   # already-mapped PINs would double-count
+    log(f"  of which unmapped unit records to recover: {len(unit_pins):,}")
+    if unit_pins:
+        if unit_cache.exists():
+            log(f"Using cached unit values: {unit_cache.name}")
+            units = pd.read_parquet(unit_cache)
+        else:
+            units = fetch_taxmaster_by_pin(unit_pins, TM_FIELDS)
+            units.to_parquet(unit_cache, index=False)
+        units["PIN"] = units["PIN"].astype(str).str.strip()
+        for c in ["DWLGVAL1", "LANDVAL1", "TOTVAL1"]:
+            units[c] = pd.to_numeric(units[c].astype(str).str.strip(), errors="coerce")
+        units["PROPCLAS"] = pd.to_numeric(units["PROPCLAS"], errors="coerce")
+        units = units.groupby("PIN", as_index=False).first()
+        # Same exempt/utility rule as the main pipeline, so a church or city-owned unit inside a
+        # development cannot sneak value back in through the side door.
+        n_before = len(units)
+        units = units[~(units["PROPCLAS"].between(600, 699)
+                        | units["PROPCLAS"].between(700, 799))].copy()
+        log(f"  dropped {n_before - len(units):,} exempt/utility unit records -> {len(units):,}")
+        # Common-area and HOA records are NOT units — they are the land shells themselves, and a
+        # stray one carries $0 while still winning the dominant-class vote for a single-record
+        # "development". That silently re-labelled Duluth's one hotel as 'Common Area' (it gained
+        # $0 and lost its real class). Only genuine unit records may merge.
+        NON_UNIT_CLASSES = {119, 120, 122, 322, 520}
+        n_before = len(units)
+        units = units[~units["PROPCLAS"].isin(NON_UNIT_CLASSES)].copy()
+        log(f"  dropped {n_before - len(units):,} common-area/HOA records (not units) "
+            f"-> {len(units):,}")
+
+        units = units.merge(ap[["PIN", "COMMONPIN"]].drop_duplicates("PIN"), on="PIN", how="inner")
+        # Fallback for a development whose COMMONPIN names no mapped parcel: attach the units to
+        # the parcel that spatially CONTAINS their address points.
+        unresolved = sorted(set(units["COMMONPIN"]) - mapped_pins)
+        if unresolved:
+            cont = gpd.sjoin(ap[ap["COMMONPIN"].isin(unresolved)][["COMMONPIN", "geometry"]],
+                             parcel[["PIN", "geometry"]], predicate="within", how="inner")
+            remap = cont.groupby("COMMONPIN")["PIN"].agg(
+                lambda s: s.value_counts().idxmax()).to_dict()
+            units["COMMONPIN"] = units["COMMONPIN"].replace(remap)
+            log(f"  resolved {len(remap)} development(s) by point-in-parcel containment: {remap}")
+
+        agg = units.groupby("COMMONPIN").agg(
+            u_land=("LANDVAL1", "sum"), u_bld=("DWLGVAL1", "sum"), u_tot=("TOTVAL1", "sum"),
+            u_n=("PIN", "size"), u_class=("PROPCLAS", lambda s: s.value_counts().idxmax()))
+        agg = agg[agg.index.isin(mapped_pins)]
+        log(f"  merging {int(agg['u_n'].sum()):,} units into {len(agg):,} developments: "
+            f"land ${agg['u_land'].sum():,.0f} + improvements ${agg['u_bld'].sum():,.0f}")
+        lost = units[~units["COMMONPIN"].isin(agg.index)]
+        if len(lost):
+            log(f"  UNRECOVERED: {len(lost):,} units (land ${lost['LANDVAL1'].sum():,.0f}) — "
+                "no mapped parcel for their development")
+
+        hit = parcel["PIN"].isin(agg.index)
+        idx = parcel.loc[hit, "PIN"]
+        for col, src in [("land_val", "u_land"), ("bld_val", "u_bld"), ("tot_appr_val", "u_tot")]:
+            parcel.loc[hit, col] = (pd.to_numeric(parcel.loc[hit, col], errors="coerce").fillna(0.0)
+                                    + idx.map(agg[src]).to_numpy())
+        # Re-class the host to its units' own class so a merged development is categorized as the
+        # condominium it is, not as the empty 'Common Area' shell the assessor mapped.
+        parcel.loc[hit, "PROPCLAS"] = idx.map(agg["u_class"]).astype("Int64").astype(str).to_numpy()
+        parcel.loc[hit, "_condo_merged"] = 1
+        log(f"  hosts updated: {int(hit.sum()):,} parcels")
+
+    # ── condo / stacked-footprint diagnostic (add-city skill §6a) ────────────────
+    rp = parcel.geometry.representative_point()
+    parcel["_rpkey"] = rp.x.round(5).astype(str) + "," + rp.y.round(5).astype(str)
+    vc = parcel["_rpkey"].value_counts()
+    stacked_keys = vc[vc > 1].index
+    log(f"Stacked footprints: {len(stacked_keys):,}; max stack: {int(vc.max())}; "
+        f"parcels involved: {int(vc[vc > 1].sum()):,}")
+    if len(stacked_keys):
+        # Per-unit condo records sharing one ground polygon: SUM values and stated area across
+        # the stack, union the geometry. (Gwinnett maps most condo complexes at the building
+        # level, so this normally touches only a small tail — the log line above is the check.)
+        is_stacked = parcel["_rpkey"].isin(stacked_keys)
+        single = parcel[~is_stacked].copy()
+        single["_collapsed"] = 0
+        multi = parcel[is_stacked].copy()
+        sum_cols = ["land_val", "bld_val", "tot_appr_val", "stated_sqft", "stated_acres"]
+        first_cols = [c for c in multi.columns if c not in (["geometry", "_rpkey"] + sum_cols)]
+        agg = {c: "sum" for c in sum_cols if c in multi.columns}
+        agg.update({c: "first" for c in first_cols})
+        coll = multi.groupby("_rpkey", dropna=False).agg(agg).reset_index()
+        coll["geometry"] = multi.groupby("_rpkey", dropna=False)["geometry"].apply(
+            lambda gs: unary_union([x for x in gs if x is not None])).values
+        coll["_collapsed"] = 1
+        parcel = gpd.GeoDataFrame(pd.concat([single, gpd.GeoDataFrame(coll, geometry="geometry",
+                                  crs="EPSG:4326")], ignore_index=True),
+                                  geometry="geometry", crs="EPSG:4326")
+    else:
+        parcel["_collapsed"] = 0
+    parcel = parcel.drop(columns=["_rpkey"], errors="ignore")
+    log(f"After condo footprint collapse -> {len(parcel):,}")
+
+
+    parcel["PROPERTY_CATEGORY"] = [categorize(c, d) for c, d in
+                                   zip(parcel["PROPCLAS"], parcel["PCDESC"])]
+
+    ex = parcel.copy()
+    ex["property_land_use_category"] = ex["PROPERTY_CATEGORY"]
+    ex["land_value"] = pd.to_numeric(ex["land_val"], errors="coerce")
+    ex["improvement_value"] = pd.to_numeric(ex["bld_val"], errors="coerce")
+    ex["property_land_use_refined"] = classify_property_refined(
+        ex, sf_cutoff=0.67, other_cutoff=0.50,
+        exclude_categories=("Other", "Common Area"),
+        category_col="property_land_use_category",
+        land_col="land_value", improvement_col="improvement_value",
+        fetch_footprints=False)
+    log(f"Classified {len(ex):,} taxable parcels")
+
+
+
+    ex["geometry"] = ex["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
+    log("Computing GIS areas...")
+    ex["geom_area_sqft"] = ex["geometry"].apply(gis_area_sqft)
+    ex.loc[ex["geom_area_sqft"] < 1, "geom_area_sqft"] = np.nan
+    ex["reported_sqft"] = pd.to_numeric(ex.get("stated_sqft", np.nan), errors="coerce")
+    ex.loc[ex["reported_sqft"] < 1, "reported_sqft"] = np.nan
+
+    # Collapsed stacks: the denominator is the SHARED footprint, not one unit's share.
+    col = ex["_collapsed"] == 1
+    ex.loc[col, "reported_sqft"] = np.maximum(
+        pd.to_numeric(ex.loc[col, "reported_sqft"], errors="coerce").fillna(0.0),
+        pd.to_numeric(ex.loc[col, "geom_area_sqft"], errors="coerce").fillna(0.0))
+    ex.loc[ex["reported_sqft"] < 1, "reported_sqft"] = np.nan
+
+    # The assessor's stated SQFT is a land-segment figure and for condo / apartment / common-area
+    # records it is a PER-UNIT SHARE against the real shared polygon, which produces absurd
+    # $/sqft (smoke alarms #2/#4). The mapped polygon is authoritative, so stated area is used
+    # only when it sits in a sane band around the polygon; otherwise fall back to geodesic area.
+    ratio = ex["reported_sqft"] / ex["geom_area_sqft"].replace(0, np.nan)
+    use_reported = (ex["reported_sqft"] > 0) & ratio.between(0.5, 2.0)
+    ex["land_area_sqft"] = np.where(use_reported, ex["reported_sqft"], ex["geom_area_sqft"])
+    ex["area_source"] = np.where(use_reported, "reported", "gis")
+    log(f"Area denominator: reported={int(use_reported.sum()):,} "
+        f"gis-fallback={int((~use_reported).sum()):,} "
+        f"(rejected stated area: {int(((ex['reported_sqft'] > 0) & ~ratio.between(0.5, 2.0)).sum()):,})")
+    ex["land_area_acres"] = ex["land_area_sqft"] / SQFT_PER_ACRE
+    ex["likely_remnant"] = (ex["land_area_sqft"] < 500).astype(int)
+
+    ex["full_market_value"] = pd.to_numeric(ex.get("tot_appr_val", np.nan), errors="coerce")
+    den = ex["land_area_sqft"].replace(0, np.nan)
+    ex["full_market_value_per_sqft"] = ex["full_market_value"] / den
+    ex["land_value_per_sqft"] = ex["land_value"] / den
+    ex["improvement_value_per_sqft"] = ex["improvement_value"] / den
+    ex = add_improvement_ratio_fields(ex, land_col="land_value", improvement_col="improvement_value")
+
+    ex["link"] = SEARCH_URL
+
+    # ── export ───────────────────────────────────────────────────────────────────
+    COLUMNS = ["geometry", "exemption_flag", "property_land_use_category", "property_land_use_refined",
+               "full_market_value", "full_market_value_per_sqft", "land_value", "land_value_per_sqft",
+               "improvement_value", "improvement_value_per_sqft", "TLLDIMPROV", "IMPR_LAND_RATIO",
+               "IMPR_LAND_PCT", "IMPR_PCT_TOTAL", "link", "land_area_acres", "area_source",
+               "likely_remnant"]
+    for c in COLUMNS:
+        if c not in ex.columns:
+            ex[c] = np.nan
+    final = ex[COLUMNS].rename(columns={"land_value": "current_full_land_value"})
+    final["geometry"] = final["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
+    final = gpd.GeoDataFrame(final, geometry="geometry", crs=ex.crs)
+    if final.crs is None or final.crs.to_epsg() != 4326:
+        final = final.to_crs("EPSG:4326")
+    if write:
+        # County mode writes under a county name so the shipped city parquet is untouched.
+        stem = "gwinnett-ga-county-parcels" if county else "duluth-ga-parcels"
+        out = DATA_DIR / f"{stem}.parquet"
+        final.to_parquet(out, index=False)
+        final.to_parquet(DATA_DIR / f"{stem}_{datetime.now().strftime('%Y_%m_%d')}.parquet",
+                         index=False)
+        log(f"SAVED {out} | rows {len(final):,}")
+    log(f"category: {final['property_land_use_category'].value_counts().to_dict()}")
+    log(f"refined: {final['property_land_use_refined'].value_counts(dropna=False).to_dict()}")
+    log(f"area_source: {final['area_source'].value_counts().to_dict()}")
+    log(f"likely_remnant: {int(final['likely_remnant'].sum()):,}")
+    log(f"land_value_per_sqft: p50=${final['land_value_per_sqft'].median():.2f} "
+        f"p99=${final['land_value_per_sqft'].quantile(.99):.2f} "
+        f"max=${final['land_value_per_sqft'].max():.2f}")
+    log(f"TOTAL land value: ${final['current_full_land_value'].sum():,.0f} over "
+        f"{final['land_area_acres'].sum():,.0f} acres")
+    log("DONE")
+    return final
+
+
+if __name__ == "__main__":
+    build()

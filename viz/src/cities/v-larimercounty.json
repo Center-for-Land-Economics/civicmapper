@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the larimermetro county bake (Larimer County; docs/county-primitive.md). Data fields come from src/bakes/larimermetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'fortcollins' city is untouched.",
+    "Values are the Larimer County Assessor (maps1.larimer.org parcels + lc-public assessor CSVs; run_fort_collins.build(county=True)). Outside platted subdivisions a tax parcel keeps its own shape (county mode only)."
+  ],
+  "displayName": "Larimer County",
+  "state": "co",
+  "kind": "county",
+  "bake": "larimermetro",
+  "focus": {
+    "field": "county",
+    "value": "Larimer County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -105.5623,
+    40.6285
+  ]
+}

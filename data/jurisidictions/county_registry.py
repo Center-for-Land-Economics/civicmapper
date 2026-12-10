@@ -481,6 +481,47 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                          "BROWNSVILLE HOUSING AUTHORITY", "BROWNSVILLE COMMUNITY IMPROVEMENT CORP",
                          "CITY OF HARLINGEN", "CITY OF SAN BENITO", "CITY OF PORT ISABEL",
                          "CITY OF SOUTH PADRE ISLAND", "CITY OF LOS FRESNOS")),
+    # ── Group D legacy cities as counties: each run_<city>.build(county=True) pulls the whole
+    # county from the source the city script already used and skips the city-limits clip.
+    County("53033", "King", "wa",
+           (Source("KING", "King County Assessor", 2026, frame=lambda d: __import__("run_seattle").build(county=True, write=False)),),
+           view="v-kingcounty"),
+    County("53053", "Pierce", "wa",
+           (Source("PIERCE", "Pierce County Assessor-Treasurer", 2026, frame=lambda d: __import__("run_tacoma").build(county=True, write=False)),),
+           view="v-piercecounty"),
+    County("53067", "Thurston", "wa",
+           (Source("THURSTON", "Thurston County Assessor", 2026, frame=lambda d: __import__("run_olympia").build(county=True, write=False)),),
+           view="v-thurstoncounty"),
+    County("53011", "Clark", "wa",
+           (Source("CLARK", "Clark County Assessor", 2026, frame=lambda d: __import__("run_vancouver").build(county=True, write=False)),),
+           view="v-clarkcounty"),
+    County("08059", "Jefferson", "co",
+           (Source("JEFFERSON", "Jefferson County Assessor", 2026, frame=lambda d: __import__("run_lakewood").build(county=True, write=False)),),
+           view="v-jeffersoncounty"),
+    County("08101", "Pueblo", "co",
+           (Source("PUEBLO", "Pueblo County Assessor", 2026, frame=lambda d: __import__("run_pueblo").build(county=True, write=False)),),
+           view="v-pueblocounty"),
+    County("08069", "Larimer", "co",
+           (Source("LARIMER", "Larimer County Assessor", 2026, frame=lambda d: __import__("run_fort_collins").build(county=True, write=False)),),
+           view="v-larimercounty"),
+    County("49049", "Utah", "ut",
+           (Source("UTAH", "Utah County Assessor", 2026, frame=lambda d: __import__("run_provo").build(county=True, write=False)),),
+           view="v-utahcounty"),
+    County("31055", "Douglas", "ne",
+           (Source("DOUGLAS", "Douglas County Assessor", 2026, frame=lambda d: __import__("run_omaha").build(county=True, write=False)),),
+           view="v-douglascounty"),
+    County("31109", "Lancaster", "ne",
+           (Source("LANCASTER", "Lancaster County Assessor", 2026, frame=lambda d: __import__("run_lincoln").build(county=True, write=False)),),
+           view="v-lancastercounty"),
+    County("13135", "Gwinnett", "ga",
+           (Source("GWINNETT", "Gwinnett County Tax Assessor", 2026, frame=lambda d: __import__("run_duluth").build(county=True, write=False)),),
+           view="v-gwinnettcounty"),
+    County("35001", "Bernalillo", "nm",
+           (Source("BERNALILLO", "Bernalillo County Assessor", 2026, frame=lambda d: __import__("run_albuquerque").build(county=True, write=False)),),
+           view="v-bernalillocounty"),
+    County("39035", "Cuyahoga", "oh",
+           (Source("CUYAHOGA", "Cuyahoga County Fiscal Officer", 2026, frame=lambda d: __import__("run_cleveland").build(county=True, write=False)),),
+           view="v-cuyahogacounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -527,6 +568,25 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("corpuschristimetro", "tx", ("48355", "48409"), "Corpus Christi region"),
     # Not "bcs": that stem is the legacy Bryan-College Station blob.
     Bake("brazosvalley", "tx", ("48041",), "Brazos County"),
+    # Group D. New stems, not the legacy city blobs (seattle-wa-parcels...). Big rural/mountain
+    # counties cap fine hexes (no r11) like laredometro: Pueblo alone tiled 2M r11 hexes and the
+    # tile step was OOM-killed.
+    # ~900k parcels: under the 1M default fine cap, and r11 (2.4M hexes) OOM-killed the tile step.
+    Bake("pugetsound", "wa", ("53033", "53053"), "Puget Sound", hex_fine_cap=500_000),
+    # Thurston: tconline.co.thurston.wa.us resets connections from the build host (Dec 2026).
+    # Its own bake so it can land later without re-uploading pugetsound.
+    Bake("olympiametro", "wa", ("53067",), "Thurston County"),
+    Bake("clarkcountywa", "wa", ("53011",), "Clark County"),
+    # Jefferson stays out of denvermetro for now: adding it would overwrite the live denvermetro blobs.
+    Bake("jeffcometro", "co", ("08059",), "Jefferson County", hex_fine_cap=50_000),
+    Bake("pueblometro", "co", ("08101",), "Pueblo County", hex_fine_cap=50_000),
+    Bake("larimermetro", "co", ("08069",), "Larimer County", hex_fine_cap=50_000),
+    Bake("provometro", "ut", ("49049",), "Utah County", hex_fine_cap=50_000),
+    Bake("omahametro", "ne", ("31055",), "Douglas County"),
+    Bake("lincolnmetro", "ne", ("31109",), "Lancaster County"),
+    Bake("gwinnettmetro", "ga", ("13135",), "Gwinnett County"),
+    Bake("albuquerquemetro", "nm", ("35001",), "Bernalillo County"),
+    Bake("clevelandmetro", "oh", ("39035",), "Cuyahoga County"),
 ]}
 
 
