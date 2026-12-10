@@ -182,6 +182,132 @@ def compute_render_percentiles(gdf: gpd.GeoDataFrame):
     return out
 
 
+# ---- Colour curves (quantileCurve / shareCurve) --------------------------------------------
+# The frontend maps legend fractions (0..1) to break values through these 101-point curves
+# (value at cumulative fraction 0, 0.01, ..., 1). quantileCurve is the plain parcel-count CDF;
+# shareCurve is the DOLLAR-weighted CDF, so even fractions give bands that each hold an equal
+# share of the field's own dollars ("equal share", the default Auto mode for $/ft² fields).
+CURVE_POINTS = 101
+# Curve fields beyond RENDER_PERCENTILE_FIELDS: the 0-100% share fields (no percentiles — Auto
+# shows them linear on a fixed 0-100 domain — but a forced quantiles / equal share needs a curve).
+SHARE_PCT_FIELDS = ["LAND_PCT_TOTAL", "IMPR_PCT_TOTAL"]
+_LAND_COLS = ("current_full_land_value", "REALLANDVA", "land_value")
+_IMPR_COLS = ("improvement_value", "REALIMPROV")
+_MARKET_COLS = ("full_market_value", "TLLDIMPROV")
+# Which dollars weight each rate: land $/ft² by land value, improvement $/ft² by improvement value,
+# market $/ft² by market value. Anything else (ratios, the % shares) is weighted by land value.
+SHARE_WEIGHT_COLUMNS = {
+    "land_value_per_sqft": _LAND_COLS,
+    "REALLANDVA_per_sqft": _LAND_COLS,
+    "improvement_value_per_sqft": _IMPR_COLS,
+    "REALIMPROV_per_sqft": _IMPR_COLS,
+    "full_market_value_per_sqft": _MARKET_COLS,
+    "TLLDIMPROV_per_sqft": _MARKET_COLS,
+}
+# Mirror of viz/src/main.ts PER_SQFT_SRC: these rates aren't baked into the tiles — the frontend
+# computes value / (land_area_acres*43560), falling back to the stored column when there is no
+# lot area. The curves must be computed on the SAME rate the map colours.
+PER_SQFT_SRC = {
+    "land_value_per_sqft": "current_full_land_value",
+    "improvement_value_per_sqft": "improvement_value",
+    "full_market_value_per_sqft": "full_market_value",
+}
+
+
+def _first_col(gdf: pd.DataFrame, cols: tuple[str, ...]) -> pd.Series | None:
+    for c in cols:
+        if c in gdf.columns:
+            return pd.to_numeric(gdf[c], errors="coerce")
+    return None
+
+
+def _share_weights(gdf: pd.DataFrame, field: str) -> tuple[pd.Series | None, str | None]:
+    """(dollar weights, name of the column used) for a field's share curve."""
+    cols = SHARE_WEIGHT_COLUMNS.get(field, _LAND_COLS)
+    for c in cols:
+        if c in gdf.columns:
+            return pd.to_numeric(gdf[c], errors="coerce"), c
+    if cols is _MARKET_COLS:  # no market column: land + improvement
+        land, impr = _first_col(gdf, _LAND_COLS), _first_col(gdf, _IMPR_COLS)
+        if land is not None and impr is not None:
+            return land.fillna(0) + impr.fillna(0), "land+improvement"
+    return None, None
+
+
+def _render_values(gdf: pd.DataFrame, field: str) -> pd.Series | None:
+    """The per-parcel value the frontend colours for `field` (NaN where it has none)."""
+    if field in SHARE_PCT_FIELDS:
+        land, impr = _first_col(gdf, _LAND_COLS), _first_col(gdf, _IMPR_COLS)
+        if land is None or impr is None:
+            return None
+        total = land + impr
+        part = land if field == "LAND_PCT_TOTAL" else impr
+        return (part / total.where(total > 0)) * 100
+    stored = pd.to_numeric(gdf[field], errors="coerce") if field in gdf.columns else None
+    src = PER_SQFT_SRC.get(field)
+    if src and src in gdf.columns and "land_area_acres" in gdf.columns:
+        sqft = pd.to_numeric(gdf["land_area_acres"], errors="coerce") * 43560
+        rate = pd.to_numeric(gdf[src], errors="coerce") / sqft.where(sqft > 0)
+        return rate.fillna(stored) if stored is not None else rate
+    return stored
+
+
+def _round_curve(a: np.ndarray) -> list[float]:
+    return [float(f"{x:.6g}") for x in a]
+
+
+def compute_render_curves(gdf: pd.DataFrame) -> dict[str, dict]:
+    """For each render field: {"quantile": [101 values], "share": [101 values] | None, "weight": col}.
+
+    quantile = np.quantile of the rate at 0, 1, ..., 100 %. share = the weighted quantile with
+    weight = the parcel's dollars (SHARE_WEIGHT_COLUMNS): the rate below which that fraction of
+    the field's total dollars sits. Both are capped at the count p99.9 — the same robust top the
+    colour domain uses — so a lone sliver-inflated outlier can't stretch the top band (parcels
+    above the cap still count toward the dollars; they all land in the top band).
+    Shared by the full bake AND the metadata-only refresh so the two never drift.
+    """
+    out: dict[str, dict] = {}
+    fr = np.linspace(0.0, 1.0, CURVE_POINTS)
+    for field in RENDER_PERCENTILE_FIELDS + SHARE_PCT_FIELDS:
+        vals = _render_values(gdf, field)
+        if vals is None:
+            continue
+        v = vals.to_numpy(dtype=float)
+        ok = np.isfinite(v)
+        if not ok.any():
+            continue
+        cap = float(np.percentile(v[ok], 99.9))
+        entry: dict = {"quantile": _round_curve(np.minimum(np.quantile(v[ok], fr), cap)),
+                       "share": None, "weight": None}
+        w_series, w_col = _share_weights(gdf, field)
+        if w_series is not None:
+            w = w_series.to_numpy(dtype=float)
+            m = ok & np.isfinite(w) & (w > 0)
+            if m.any():
+                order = np.argsort(v[m], kind="stable")
+                vs, cw = v[m][order], np.cumsum(w[m][order])
+                idx = np.searchsorted(cw, fr * cw[-1], side="left").clip(0, len(vs) - 1)
+                scurve = vs[idx]
+                scurve[0] = vs[0]
+                entry["share"] = _round_curve(np.minimum(scurve, cap))
+                entry["weight"] = w_col
+        out[field] = entry
+    return out
+
+
+def apply_render_curves(metadata: dict, gdf: pd.DataFrame) -> dict[str, dict]:
+    """Write quantileCurve / shareCurve (+ shareWeights) into a metadata dict; returns the curves."""
+    curves = compute_render_curves(gdf)
+    for key in ("quantileCurve", "shareCurve", "shareWeights"):
+        metadata.setdefault(key, {})
+    for field, c in curves.items():
+        metadata["quantileCurve"][field] = c["quantile"]
+        if c["share"] is not None:
+            metadata["shareCurve"][field] = c["share"]
+            metadata["shareWeights"][field] = c["weight"]
+    return curves
+
+
 def compute_metadata(gdf: gpd.GeoDataFrame, dev_category_field: str, orig_category_field: str) -> dict:
     """Compute metadata: statistics, categories, underutilized totals, quantile breaks."""
     metadata: dict = {
@@ -258,6 +384,8 @@ def compute_metadata(gdf: gpd.GeoDataFrame, dev_category_field: str, orig_catego
     for field, pct, breaks in compute_render_percentiles(gdf):
         metadata["quantileBreaks"][field] = breaks
         metadata["percentiles"][field] = pct
+    # 101-point count + dollar-weighted CDFs: the frontend's quantiles / equal-share axes.
+    apply_render_curves(metadata, gdf)
 
     # Geographic extent in EPSG:4326 ([minLon, minLat, maxLon, maxLat]). The web
     # client uses this to fit the map to the city instead of hard-coding per-city
