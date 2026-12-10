@@ -565,6 +565,11 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("40143", "Tulsa", "ok",
            (Source("TULSA", "Tulsa County Assessor (INCOG)", 2026, frame=lambda d: __import__("run_tulsa").build(county=True, write=False)),),
            view="v-tulsacounty"),
+    # St. Joseph County IN. The live layer's value year is unclear (PAYYEAR 2028, TAXPAYYR
+    # "2025 Payable 2026"); house improvement values run ~13% below the published South Bend file.
+    County("18141", "St. Joseph", "in",
+           (Source("STJOSEPH", "St. Joseph County Auditor", 2026, frame=lambda d: __import__("run_southbend").build(county=True, write=False)),),
+           view="v-stjosephcounty"),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -640,6 +645,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("flintmetro", "mi", ("26049",), "Flint"),
     Bake("columbusmetro", "oh", ("39049",), "Franklin County"),
     Bake("tulsametro", "ok", ("40143",), "Tulsa County"),
+    Bake("southbendmetro", "in", ("18141",), "St. Joseph County"),
 ]}
 
 
