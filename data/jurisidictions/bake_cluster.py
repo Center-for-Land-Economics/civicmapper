@@ -237,6 +237,8 @@ def write_county_index() -> None:
     """All counties of all bakes, so the map can offer 'jump to <neighbouring county>'."""
     rows = []
     for b in BAKES.values():
+        if b.frozen:
+            continue
         for fips in b.counties:
             c = COUNTIES[fips]
             g = tiger("county", fips[:2])
@@ -263,6 +265,8 @@ def main() -> None:
                     help="bake whichever counties are built so far (dev/testing: a partial bake)")
     args, passthrough = ap.parse_known_args()
     b = BAKES[args.bake]
+    if b.frozen:
+        sys.exit(f"{b.key} is frozen (its published files must not change); see county_registry.py")
     log(f"=== Bake {b.key}: {b.label} ===")
     if args.mark_parking_lots:
         mark_parking_lots(b)
