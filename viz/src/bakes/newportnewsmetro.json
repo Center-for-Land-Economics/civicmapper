@@ -6,7 +6,7 @@
  "state": "va",
  "filename": "newportnewsmetro-va-parcels.parquet",
  "pmtilesFilename": "newportnewsmetro-va-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-county",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "newportnewsmetro-va-parking-lots.parquet",
  "parkingVersion": "2026-12-09-legacy",
  "counties": [

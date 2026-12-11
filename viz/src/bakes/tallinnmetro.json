@@ -10,7 +10,7 @@
  "unitSystem": "metric",
  "filename": "tallinnmetro-ee-parcels.parquet",
  "pmtilesFilename": "tallinnmetro-ee-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "tallinnmetro-ee-parking-lots.parquet",
  "parkingVersion": "2026-12-11-initial",
  "counties": [

@@ -6,7 +6,7 @@
  "state": "ri",
  "filename": "providencemetro-ri-parcels.parquet",
  "pmtilesFilename": "providencemetro-ri-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "providencemetro-ri-parking-lots.parquet",
  "parkingVersion": "2026-12-10-initial",
  "counties": [

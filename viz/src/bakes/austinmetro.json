@@ -6,7 +6,7 @@
  "state": "tx",
  "filename": "austinmetro-tx-parcels.parquet",
  "pmtilesFilename": "austinmetro-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "austinmetro-tx-parking-lots.parquet",
  "parkingVersion": "2026-12-09-initial",
  "counties": [

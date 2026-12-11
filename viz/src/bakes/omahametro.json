@@ -6,7 +6,7 @@
  "state": "ne",
  "filename": "omahametro-ne-parcels.parquet",
  "pmtilesFilename": "omahametro-ne-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "omahametro-ne-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

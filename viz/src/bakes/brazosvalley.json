@@ -6,7 +6,7 @@
  "state": "tx",
  "filename": "brazosvalley-tx-parcels.parquet",
  "pmtilesFilename": "brazosvalley-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "brazosvalley-tx-parking-lots.parquet",
  "parkingVersion": "2026-12-09-initial",
  "counties": [

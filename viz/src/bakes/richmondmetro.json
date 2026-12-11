@@ -6,7 +6,7 @@
  "state": "va",
  "filename": "richmondmetro-va-parcels.parquet",
  "pmtilesFilename": "richmondmetro-va-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-county",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "richmondmetro-va-parking-lots.parquet",
  "parkingVersion": "2026-12-09-legacy",
  "counties": [

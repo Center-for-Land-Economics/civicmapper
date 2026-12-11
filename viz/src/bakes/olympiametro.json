@@ -6,7 +6,7 @@
  "state": "wa",
  "filename": "olympiametro-wa-parcels.parquet",
  "pmtilesFilename": "olympiametro-wa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "olympiametro-wa-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

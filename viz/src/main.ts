@@ -955,6 +955,44 @@ let colorVals: number[] | null = null;
 // parcel-count CDF, `share` = dollar-weighted CDF (equal share). From the bake's metadata on PMTiles
 // (null on blobs baked before the curves existed), computed in the browser for GeoJSON cities.
 let colorCurves: { quantile: number[] | null; share: number[] | null } = { quantile: null, share: null };
+// Per-region curves (sidecar file named by metadata.regionCurvesUrl): group field -> region name ->
+// render field -> { q: quantile curve, s: share curve }. When the map shows exactly ONE region of the
+// active group (a city view; or one region lit in the panel), colours fit that region alone instead
+// of the whole bake. Missing file / region / field -> the bake-wide curves, as before.
+type RegionCurve = { q?: number[]; s?: number[] };
+let regionCurves: Record<string, Record<string, Record<string, RegionCurve>>> | null = null;
+let regionCurvesFor: string | null = null;   // metadata URL the loaded curves belong to
+// Region the current colours are fitted to (null = whole bake), for the scaling-select label.
+let colorBasisRegion: string | null = null;
+
+async function loadRegionCurves(meta: PmtilesMetadata): Promise<void> {
+  regionCurves = null;
+  const name = meta.regionCurvesUrl;
+  if (!name) return;
+  const key = getPmtilesUrl(name);
+  regionCurvesFor = key;
+  try {
+    const r = await fetch(key);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    if (regionCurvesFor !== key) return;      // city switched while loading
+    regionCurves = data;
+    if (currentField) applyFilterAndScaling();
+  } catch (e) {
+    console.warn('[PMTiles] region curves unavailable, colouring by the whole bake:', e);
+  }
+}
+
+/** The curve for `field` over the single region the map shows, or null (show the bake's). */
+function activeRegionCurve(field: string): { region: string; curve: RegionCurve } | null {
+  if (!regionCurves || !jurisdiction.isActive()) return null;
+  const sel = jurisdiction.getSelected();
+  if (sel.size !== 1) return null;
+  const region = sel.values().next().value as string;
+  const curve = regionCurves[jurisdiction.getActiveField()]?.[region]?.[field];
+  return curve ? { region, curve } : null;
+}
+
 function validCurve(c: unknown): number[] | null {
   return Array.isArray(c) && c.length >= 2 && c.every(v => typeof v === 'number' && Number.isFinite(v)) ? c : null;
 }
@@ -1046,6 +1084,9 @@ function axisLabel(): string {
 function updateScaleControlLabel() {
   const opt = colorScaleSelect?.querySelector('option[value="auto"]') as HTMLOptionElement | null;
   if (opt) opt.textContent = colorMode === 'auto' && currentField ? `Auto (${axisLabel()})` : 'Auto';
+  if (colorScaleSelect) colorScaleSelect.title = colorBasisRegion && axisMode() !== 'linear'
+    ? `Colour levels fitted to ${colorBasisRegion} (the one region shown)`
+    : 'Colour levels fitted to the whole dataset';
   if (colorScaleSelect) fitSelectFont(colorScaleSelect, 10);
 }
 
@@ -3234,17 +3275,24 @@ function computeAndApplyAutoMultiplier(
       // so quantiles / equal share read the bake's 101-point curves (absent on old metadata →
       // breaksFromFractions falls back to the 4 legacy breaks or log).
       colorVals = null;
+      // One region on screen: fit to that region's curves (and its p1 / p99.9 domain) when the
+      // sidecar has them; otherwise the bake-wide curves.
+      const rc = activeRegionCurve(currentField);
+      const rq = validCurve(rc?.curve.q), rs = validCurve(rc?.curve.s);
+      colorBasisRegion = rq ? rc!.region : null;
       colorCurves = {
-        quantile: validCurve(pmtilesMetadata.quantileCurve?.[currentField]),
-        share: validCurve(pmtilesMetadata.shareCurve?.[currentField]),
+        quantile: rq ?? validCurve(pmtilesMetadata.quantileCurve?.[currentField]),
+        share: rq ? rs : validCurve(pmtilesMetadata.shareCurve?.[currentField]),
       };
       // Colour domain tops at a ROBUST high so handles reach the expensive top end without a lone
       // sliver outlier wasting the range: prefer the baked p99.9 (parquet_to_pmtiles.py), then the
       // raw max, then the p99 `hi`. (`hi` above stays p99 for height/smoothing.)
       const p999 = (fieldPcts as any)?.p999 as number | undefined;
-      const colorHi = (Number.isFinite(p999) && (p999 as number) > lo) ? (p999 as number)
+      let colorLo = lo;
+      let colorHi = (Number.isFinite(p999) && (p999 as number) > lo) ? (p999 as number)
         : (Number.isFinite(fieldStats.max) && fieldStats.max > lo) ? fieldStats.max : hi;
-      setColorDomain(lo, colorHi);
+      if (rq && rq[100] > rq[1]) { colorLo = rq[1]; colorHi = rq[100]; }  // region p1 / p99.9
+      setColorDomain(colorLo, colorHi);
       colorBreaks = currentColorBreaks(ramp.length);
       updateScaleControlLabel();
 
@@ -3356,6 +3404,7 @@ function computeAndApplyAutoMultiplier(
   // handles. colorMode (auto/equalShare/linear/quantiles/log) only changes how the handle fractions map to values.
   const ramp = activeRamp();
   colorVals = vals;
+  colorBasisRegion = null;
   colorCurves = { quantile: cdfCurve(vals), share: cdfCurve(vals, shareWeights) };
   const pLow = percentile(vals, 1);
   let lo = Number.isFinite(pLow) ? pLow : 0;
@@ -4094,6 +4143,9 @@ type PmtilesMetadata = {
    *  parquet_to_pmtiles.py / refresh_metadata_percentiles.py; absent on older metadata. */
   quantileCurve?: Record<string, number[]>;
   shareCurve?: Record<string, number[]>;
+  /** Sidecar file with the same curves per region of every region group
+   *  (<stem>-region-curves.json); see loadRegionCurves(). Absent on older metadata. */
+  regionCurvesUrl?: string;
   percentiles?: Record<string, { p1: number; p99: number; p999?: number }>;
   /** Geographic extent of the dataset as [minLon, minLat, maxLon, maxLat] (EPSG:4326). */
   bounds?: [number, number, number, number];
@@ -4296,6 +4348,7 @@ async function loadPmtilesDataset() {
       throw new Error('Failed to load PMTiles metadata');
     }
     pmtilesMetadata = metadata;
+    void loadRegionCurves(metadata);   // sidecar; recolours when it arrives
 
     // Construct PMTiles URL (use API proxy URL for the pmtiles:// protocol)
     const pmtilesFileUrl = getPmtilesUrl(config.pmtilesUrl);

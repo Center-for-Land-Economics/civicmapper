@@ -6,7 +6,7 @@
  "state": "tx",
  "filename": "amarillometro-tx-parcels.parquet",
  "pmtilesFilename": "amarillometro-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "amarillometro-tx-parking-lots.parquet",
  "parkingVersion": "2026-12-09-initial",
  "counties": [

@@ -6,7 +6,7 @@
  "state": "tx",
  "filename": "greaterhouston-tx-parcels.parquet",
  "pmtilesFilename": "greaterhouston-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-cityhex",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "greaterhouston-tx-parking-lots.parquet",
  "parkingVersion": "2026-12-08-initial",
  "counties": [

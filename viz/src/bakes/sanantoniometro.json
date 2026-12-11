@@ -6,7 +6,7 @@
  "state": "tx",
  "filename": "sanantoniometro-tx-parcels.parquet",
  "pmtilesFilename": "sanantoniometro-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "sanantoniometro-tx-parking-lots.parquet",
  "parkingVersion": "2026-12-09-initial",
  "counties": [

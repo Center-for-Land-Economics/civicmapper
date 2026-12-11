@@ -6,7 +6,7 @@
  "state": "ut",
  "filename": "saltlakemetro-ut-parcels.parquet",
  "pmtilesFilename": "saltlakemetro-ut-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "saltlakemetro-ut-parking-lots.parquet",
  "parkingVersion": "2026-12-11",
  "counties": [

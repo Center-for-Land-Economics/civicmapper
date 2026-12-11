@@ -6,7 +6,7 @@
  "state": "nj",
  "filename": "centralnj-nj-parcels.parquet",
  "pmtilesFilename": "centralnj-nj-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "centralnj-nj-parking-lots.parquet",
  "parkingVersion": "2026-12-10-initial",
  "counties": [
