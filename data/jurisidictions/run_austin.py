@@ -70,6 +70,7 @@ PROP_FIELDS = [
     ("legal_acreage", 1660, 1675),
     ("land_hstd_val", 1796, 1810), ("land_non_hstd_val", 1811, 1825),
     ("imprv_hstd_val", 1826, 1840), ("imprv_non_hstd_val", 1841, 1855),
+    ("ag_market", 1871, 1885), ("timber_market", 1901, 1915),
     ("appraised_val", 1916, 1930), ("ex_exempt", 2671, 2671),
     ("land_state_cd", 2742, 2751), ("land_acres", 2772, 2791),
     ("market_value", 4214, 4227),
@@ -77,7 +78,7 @@ PROP_FIELDS = [
 COLSPECS = [(s - 1, e) for (_, s, e) in PROP_FIELDS]
 NAMES = [n for (n, _, _) in PROP_FIELDS]
 VALUE_COLS = ["land_hstd_val", "land_non_hstd_val", "imprv_hstd_val",
-              "imprv_non_hstd_val", "appraised_val", "market_value"]
+              "imprv_non_hstd_val", "ag_market", "timber_market", "appraised_val", "market_value"]
 
 JURIS = ("https://services.arcgis.com/0L95CJ0VTaxqcmED/ArcGIS/rest/services/"
          "BOUNDARIES_jurisdictions/FeatureServer/0/query")
@@ -126,7 +127,11 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
     prop_df["reported_ac"] = prop_df["land_acres_ac"].where(prop_df["land_acres_ac"] > 0, prop_df["legal_acres_ac"])
     prop_df["prop_id"] = pd.to_numeric(prop_df["prop_id"], errors="coerce").astype("Int64")
     prop_df = prop_df.dropna(subset=["prop_id"]).drop_duplicates("prop_id")
-    prop_df["_land_value"] = prop_df["land_hstd_val"] + prop_df["land_non_hstd_val"]
+    # Land MARKET value includes 1-d-1 open-space (ag) and timber land at market, which PACS reports
+    # in separate columns from the homestead / non-homestead land splits (same as pacs_city.py).
+    # Leaving them out put qualified ag/timber land at ~$0 while market_value still counted it.
+    prop_df["_land_value"] = (prop_df["land_hstd_val"] + prop_df["land_non_hstd_val"]
+                              + prop_df["ag_market"] + prop_df["timber_market"])
     prop_df["_imp_value"] = prop_df["imprv_hstd_val"] + prop_df["imprv_non_hstd_val"]
     prop_df["_market"] = prop_df["market_value"].where(prop_df["market_value"] > 0,
                                                         prop_df["_land_value"] + prop_df["_imp_value"])

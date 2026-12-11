@@ -21,7 +21,9 @@ City mode (default): the City of Rochester's own assessment roll as published by
   so exemption amounts are never summed across codes.
 - Rochester's own layer has no full-market value. Full value = AV / ny_rps.EQ_RATES['261400'];
   that rate is NOT configured yet (the ORPTS rate table is on hosts not reachable here), so city
-  mode currently ships UNEQUALIZED assessed values (value_equalized = 0) and logs a warning.
+  mode STOPS with an error until ny_rps.EQ_RATES['261400'] is filled in for the roll year.
+  `--allow-unequalized` overrides that and ships assessed values flagged value_equalized = 0
+  (not comparable with other jurisdictions; for inspection only).
   A 2024-25 sales check (median AV / sale price of 1-3 family sales > $30k, not screened for
   arm's length) gives ~0.82-0.88, i.e. assessments trail market by roughly 15%.
 
@@ -152,14 +154,18 @@ def normalize_city(raw: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return out
 
 
-def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
+def build(county: bool = False, write: bool = True,
+          allow_unequalized: bool = False) -> gpd.GeoDataFrame:
     """City of Rochester parcels (the city's own roll); county=True pulls all of Monroe County
-    (36055) from the NYS public tax-parcel layer, no city clip. write=False returns the frame."""
+    (36055) from the NYS public tax-parcel layer, no city clip. write=False returns the frame.
+    City mode needs ny_rps.EQ_RATES['261400'] unless allow_unequalized=True."""
     if county:
         raw = ny_rps.fetch_nys_parcels(MONROE_SWIS_PREFIX, COUNTY_GEOM_CACHE)
-        final = ny_rps.canonical_frame(ny_rps.normalize_nys(raw), label="Monroe County")
+        final = ny_rps.canonical_frame(ny_rps.normalize_nys(raw), label="Monroe County",
+                                       allow_unequalized=allow_unequalized)
     else:
-        final = ny_rps.canonical_frame(normalize_city(fetch_city_parcels()), label="City of Rochester")
+        final = ny_rps.canonical_frame(normalize_city(fetch_city_parcels()), label="City of Rochester",
+                                       allow_unequalized=allow_unequalized)
     if write:
         ny_rps.save(final, DATA_DIR, COUNTY_STEM if county else CITY_STEM)
     log("DONE")
@@ -170,7 +176,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Build the Rochester, NY canonical parcel parquet.")
     ap.add_argument("--county", action="store_true",
                     help=f"All of Monroe County (no city clip); writes {COUNTY_STEM}.")
-    build(county=ap.parse_args().county)
+    ap.add_argument("--allow-unequalized", action="store_true",
+                    help="Ship parcels with no equalization rate at bare assessed value "
+                         "(value_equalized = 0) instead of stopping.")
+    args = ap.parse_args()
+    build(county=args.county, allow_unequalized=args.allow_unequalized)
 
 
 if __name__ == "__main__":

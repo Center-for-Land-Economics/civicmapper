@@ -72,7 +72,7 @@ and condo land is often a CivicMapper estimate.
 | Orleans | ÷ 0.10 for everything. Commercial and industrial improvements are at 15% by law, so they come out 1.5× too high. Land is fine except marsh and farm. |
 | Somerset, Mercer NJ | Grossed up by county equalization ratio. Class 3B farmland is left at use value, so the basis is mixed. |
 | Cuyahoga | Uses `certified_tax_*`, not `gross_certified_*`. The data shows market level (single-family median $135k), not 35% assessed. Abated improvements are probably understated; land is probably fine. |
-| Travis (`austin`, `austinmetro`) | **Confirmed in data:** land = homestead + non-homestead land only, leaving out ag and timber market value (`run_austin.py:129`). Among Agricultural/Rural parcels over 10 acres, 39% have land ≤ $1 and the median is about $1,450/acre. |
+| Travis (`austin`, `austinmetro`) | **Confirmed in data:** land = homestead + non-homestead land only, leaving out ag and timber market value. Among Agricultural/Rural parcels over 10 acres, 39% have land ≤ $1 and the median is about $1,450/acre. **Fixed in code** (`run_austin.py`, `austin.ipynb`): land now adds `ag_market` + `timber_market`, recovering $8.62B on 4,571 accounts. Checked on the certified 2026 export: land + improvements = market on all 453,783 real-property and mobile-home accounts. **The shipped parquets still need a rebuild.** |
 | Bexar (`sanantonio*`) | A 2022 GIS snapshot from a third-party layer, four years older than the rest of Texas. The legacy city build also drops about 44k in-city parcels through an owner-mailing-city filter. |
 | Brazos (`bcs`, `brazosvalley`) | Third-party layer, tax year not established in code. |
 | Bernalillo | `LANDVALUE`/`IMPTVALUE` basis undocumented. By inference these are full values, but residential is under New Mexico's 3% cap and farm land may be in `AGVALUE`. |
@@ -85,7 +85,7 @@ and condo land is often a CivicMapper estimate.
 |---|---|
 | **Los Angeles** (`culvercity`, `lacounty`) | Prop 13 factored base-year values, not market. The repo's own caveat: median single-family land is $11.91/sqft at a 1975–79 base year against $238/sqft at 2020+. Nothing imputes market value. |
 | **Allegheny** (`greaterpittsburgh`) | 2012 base-year "fair market" values. Needs the state common-level ratio. |
-| **Rochester, Syracuse** (and their county bakes) | Unequalized assessed values. `ny_rps.EQ_RATES` is empty, and the bakes come through `_legacy_frame`, not the equalizing `ny_rps.py`. Rochester's own sales check shows assessed value ÷ price of 0.82–0.88. |
+| **Rochester, Syracuse** (and their county bakes) | Unequalized assessed values. Rochester's own sales check shows assessed value ÷ price of 0.82–0.88. **Fixed in code:** the Monroe and Onondaga registry sources now use the `ny_rps.py` county builds, which equalize with ORPTS's per-parcel `FULL_MARKET_VAL`, and `ny_rps.canonical_frame` now refuses to ship unequalized values unless told to. **Not yet rebuilt:** the NYS tax-parcel service drops connections from this cloud environment, so the rebuild has to run where that host is reachable. City-mode Rochester also needs `EQ_RATES['261400']` (the ORPTS rate) before it will build. |
 | `nyc-ibx`, pre-October 2026 `nyc-ny` | Fractional assessed values (6% / 45%). Superseded. |
 
 ### Tier D: provenance unknown, so exclude until traced
@@ -131,7 +131,9 @@ From the schemas of all 134 files:
 - **Market area or neighborhood codes:** 15 files (`neighborhood`, `Nhood`, `subdivision`…). Nearly
   every source's raw data has them; the ETLs drop them.
 - **Building characteristics:** year built in 7 files, building sqft in 3. Quality and condition: none.
-- **Sales:** one file has a sales field. No Texas source has prices; Texas is a non-disclosure state,
+- **Sales:** one file has a sales field. The City of Rochester's open-data parcel layer, already used by
+  `run_rochester.py`, publishes `SALE_PRICE`, `SALE_DATE`, a `VALID` flag, `LOT_FRONTAGE` and `LOT_DEPTH`
+  per parcel, so Rochester is a ready-made Phase 4 candidate. No Texas source has prices; Texas is a non-disclosure state,
   so that is expected.
 - **Land detail:** front feet / depth in one file; no land-unit or schedule codes anywhere.
 
@@ -169,9 +171,12 @@ properly.
 
 ## Recommended next steps
 
-1. Fix or flag the confirmed distortions before analysis: Travis ag land, Rochester/Syracuse
-   equalization (populate `EQ_RATES` and route the bakes through `ny_rps.py`), the Cook incentive-class
-   divisors, Orleans commercial improvements, and the Cuyahoga `gross_certified_*` fields.
+1. Fix or flag the confirmed distortions before analysis. Travis ag land and Rochester/Syracuse
+   equalization are fixed in code (December 2026) but still need rebuilds: run `build_county.py 48453`,
+   then rebake `austinmetro` and rebuild the legacy `austin` city. Run `build_county.py 36055` and `36067`
+   from a machine that can reach `gisservices.its.ny.gov`, then rebake `rochestermetro` and `syracusemetro`.
+   Still open: the Cook incentive-class divisors, Orleans commercial improvements, and the Cuyahoga
+   `gross_certified_*` fields.
 2. Verify the four sum-on-merge ETLs against raw data.
 3. Trace or retire the Tier D files.
 4. Add a `value_basis` attribute to `Source` in `county_registry.py`, using this audit's vocabulary,

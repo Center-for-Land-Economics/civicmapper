@@ -11,8 +11,10 @@ comparable across municipalities until they are equalized:
 Value semantics used here (the same for every NY county built with this module):
 - full_market_value: the roll's FULL_MARKET_VAL when the source publishes one (the NYS tax
   parcel layer carries ORPTS' own full value = TOTAL_AV / that roll's equalization rate);
-  otherwise TOTAL_AV / EQ_RATES[swis] when a rate is configured; otherwise the bare TOTAL_AV
-  (logged as UNEQUALIZED).
+  otherwise TOTAL_AV / EQ_RATES[swis] when a rate is configured; otherwise the build STOPS
+  (canonical_frame raises) unless the caller passes allow_unequalized=True, which ships the bare
+  TOTAL_AV flagged value_equalized = 0. Unequalized NY values are fractional assessments that
+  cannot be compared with any other jurisdiction, so they are never shipped silently.
 - current_full_land_value: ESTIMATED. No source publishes a full-value land figure, so it is
   LAND_AV scaled by the same factor as the parcel's total (LAND_AV * FULL_MARKET_VAL / TOTAL_AV,
   i.e. LAND_AV / equalization rate). `land_value_estimated` = 1 on every row says so.
@@ -283,8 +285,12 @@ def _repair(geom: gpd.GeoSeries) -> gpd.GeoSeries:
 
 
 # ── canonical frame ──────────────────────────────────────────────────────────────
-def canonical_frame(parcel: gpd.GeoDataFrame, *, label: str) -> gpd.GeoDataFrame:
+def canonical_frame(parcel: gpd.GeoDataFrame, *, label: str,
+                    allow_unequalized: bool = False) -> gpd.GeoDataFrame:
     """Normalized NY parcels -> the canonical CivicMapper frame (exempt dropped, EPSG:4326).
+
+    Raises if any parcel can be neither equalized from FULL_MARKET_VAL nor from EQ_RATES, unless
+    allow_unequalized=True (then those rows ship at assessed value with value_equalized = 0).
 
     Input columns: geometry, parcel_id, swis, municipality, prop_class, roll_section, land_av,
     total_av, full_market_val (may be NaN), owner, address, roll_year, bld_ar, link, and
@@ -344,8 +350,14 @@ def canonical_frame(parcel: gpd.GeoDataFrame, *, label: str) -> gpd.GeoDataFrame
         log(f"  SWIS {r.swis} {r.municipality or '?':<22} {r.n:>7,} parcels  rate {r.rate:6.4f}  "
             f"AV ${r.av / 1e9:6.2f}B -> full ${r.fv / 1e9:6.2f}B")
     if unequalized.any():
-        log(f"  WARNING {int(unequalized.sum()):,} parcels have no FULL_MARKET_VAL and no configured "
-            "EQ_RATES entry: their values are UNEQUALIZED assessed values (rate taken as 1.0)")
+        missing = sorted(parcel.loc[unequalized, "swis"].astype(str).unique())
+        msg = (f"{int(unequalized.sum()):,} parcels (SWIS {', '.join(missing)}) have no FULL_MARKET_VAL "
+               "and no EQ_RATES entry, so their values would be UNEQUALIZED assessed values")
+        if not allow_unequalized:
+            raise RuntimeError(msg + ". Add the ORPTS equalization rate for the roll year to "
+                               "ny_rps.EQ_RATES, or pass allow_unequalized=True to ship them flagged "
+                               "value_equalized = 0.")
+        log(f"  WARNING {msg} (allow_unequalized: rate taken as 1.0)")
 
     # ── condo / stacked footprints: distinct value records on one footprint -> SUM ────
     rp = parcel.geometry.representative_point()

@@ -497,11 +497,16 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     # Rochester / Syracuse: the cities' own rolls only (the statewide NYS Tax Parcels layer that
     # would cover the rest of Monroe / Onondaga is not reachable from here); other towns stay empty.
     # Values are the city assessments (land + improvement; no full-market column in either roll).
+    # NY assessing units each assess at their own level, so the county builds read the NYS public
+    # tax-parcel layer, which carries ORPTS' FULL_MARKET_VAL (AV / equalization rate) per parcel
+    # (ny_rps.py). The legacy city parquets these used to come from were UNEQUALIZED assessed values.
     County("36055", "Monroe", "ny",
-           (Source("ROCHESTER", "City of Rochester Assessment", 2026, frame=_legacy_frame("rochester", slim=True)),),
+           (Source("ROCHESTER", "NYS ORPTS tax parcels (Monroe County assessing units)", 2026,
+                   frame=lambda d: __import__("run_rochester").build(county=True, write=False)),),
            view="v-rochester"),
     County("36067", "Onondaga", "ny",
-           (Source("SYRACUSE", "City of Syracuse Assessment", 2026, frame=_legacy_frame("syracuse", slim=True)),),
+           (Source("SYRACUSE", "NYS ORPTS tax parcels (Onondaga County assessing units)", 2026,
+                   frame=lambda d: __import__("run_syracuse").build(county=True, write=False)),),
            view="v-syracuse"),
     # Somerset: the legacy `somerset` build (NJOGIS MOD-IV composite, all 21 municipalities, tax
     # year 2025 / county equalization ratios).
@@ -777,8 +782,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("bostonmetro", "ma", ("25025", "25017", "25021"), "Greater Boston"),
     Bake("hartfordregion", "ct", ("09110",), "Capitol Planning Region"),
     Bake("providencemetro", "ri", ("44007",), "Providence"),
-    Bake("rochestermetro", "ny", ("36055",), "Rochester"),
-    Bake("syracusemetro", "ny", ("36067",), "Syracuse"),
+    Bake("rochestermetro", "ny", ("36055",), "Monroe County"),
+    Bake("syracusemetro", "ny", ("36067",), "Onondaga County"),
     Bake("centralnj", "nj", ("34035", "34021"), "Central New Jersey"),
     # Bexar alone for now (Comal/Guadalupe slivers of San Antonio not yet included).
     # Not "sanantonio": that stem is the legacy city's blob.
