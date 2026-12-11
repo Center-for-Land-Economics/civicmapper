@@ -6,7 +6,7 @@
  "state": "nm",
  "filename": "albuquerquemetro-nm-parcels.parquet",
  "pmtilesFilename": "albuquerquemetro-nm-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-11-lots",
  "parkingFilename": "albuquerquemetro-nm-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

@@ -6,7 +6,7 @@
  "state": "tx",
  "filename": "elpasometro-tx-parcels.parquet",
  "pmtilesFilename": "elpasometro-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-11-slivers",
  "parkingFilename": "elpasometro-tx-parking-lots.parquet",
  "parkingVersion": "2026-12-09-initial",
  "counties": [
