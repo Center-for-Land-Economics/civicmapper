@@ -9,10 +9,10 @@
  *   - ghost layers: regions switched off in the region panel draw as flat grey context instead of
  *     vanishing, so a city reads as "Plano, within its counties" (stats still cover only the lit
  *     regions; the ghost is purely visual),
- *   - the focus outline,
  *   - clickable places: counties plus every region of the active slice (cities, districts…),
- *     drawn as dashed outlines with names; click a name or hover / click a boundary to go there
- *     (see "Overlays" below),
+ *     with names; click a name or hover / click a boundary to go there (see "Overlays" below).
+ *     Outlines themselves are the region panel's squares (main's region overlays): views draw
+ *     none of their own, so ONE control shows or hides every outline,
  *   - the breadcrumb under the city name: which counties are loaded, a switcher listing every view
  *     in the bake, the value sources, and a notice when the focus is only partly loaded.
  *
@@ -32,7 +32,6 @@ import * as jurisdiction from './jurisdiction';
 
 const GHOST_LOW = 'view-ghost-low';
 const GHOST = 'view-ghost';
-const FOCUS_SRC = 'view-focus';
 
 const def = CITIES[SELECTED_CITY];
 const bake: BakeDef | null = def?.bake ? BAKES[def.bake] ?? null : null;
@@ -263,10 +262,10 @@ export function updateGhost(map: maplibregl.Map, sel: any | null) {
 // view key when one exists, else ?g=&r=). While the panel is on County, the slice tier keeps the
 // last non-county group so the finer places stay clickable.
 //
-// Each tier draws a thin outline, a name label, and an invisible wide hit line along every
-// boundary. Hovering a boundary highlights the region on the cursor's side of it (a shared edge
-// belongs to two) and shows its name; click goes there, shift-click adds / removes it from the
-// lit set. The name labels are the ONE label set on the map for views (the region panel's
+// Each tier draws a name label and an invisible wide hit line along every boundary (no visible
+// line: outlines belong to the region panel's squares). Hovering a boundary previews the region on
+// the cursor's side of it (a shared edge belongs to two) as a dashed line in its panel colour and
+// shows its name; click goes there, shift-click adds / removes it from the lit set. The name labels are the ONE label set on the map for views (the region panel's
 // "Overlay labels" checkbox is hidden here; its coloured squares stay for comparing regions).
 
 const PLACE_SRC = 'view-places';
@@ -317,15 +316,6 @@ function inRing(pt: number[], ring: number[][]): boolean {
 }
 function inGeom(pt: number[], geom: any): boolean {
   return polygonsOf(geom).some(p => inRing(pt, p[0]) && !p.slice(1).some(h => inRing(pt, h)));
-}
-
-function addFocusOutline(map: maplibregl.Map) {
-  if (map.getSource(FOCUS_SRC)) return;
-  map.addSource(FOCUS_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'view-focus-halo', type: 'line', source: FOCUS_SRC,
-    paint: { 'line-color': '#ffffff', 'line-width': 5, 'line-opacity': 0.85 } });
-  map.addLayer({ id: 'view-focus-line', type: 'line', source: FOCUS_SRC,
-    paint: { 'line-color': '#111827', 'line-width': 2 } });
 }
 
 /** The group the slice tier shows: the panel's group, or (while it is on County) the last other. */
@@ -388,23 +378,14 @@ async function rebuildPlaces(map: maplibregl.Map) {
   (map.getSource(PLACE_LABEL_SRC) as any)?.setData({ type: 'FeatureCollection', features: labels });
 }
 
-let outlineGen = 0;
-/** Outline the lit regions (none when everything is lit); keep the slice tier on the panel's
- *  group; hide labels / hit lines of regions already lit. */
-async function refreshMapOverlays(p: { field: string; regions: string[]; all: boolean }) {
+/** Keep the slice tier on the panel's group; hide labels / hit lines of regions already lit. */
+function refreshMapOverlays(p: { field: string; regions: string[]; all: boolean }) {
   const map = mapRef;
   if (!map) return;
   if (p.field !== 'county' && overlayFor(p.field)) sliceField = p.field;
   else if (!sliceField) sliceField = defaultSlice();
   rebuildPlaces(map).catch(err => console.warn('[views] places', err));
-  const gen = ++outlineGen;
-  const file = overlayFor(p.field);
-  const gj = file && !p.all ? await loadGeojson(file) : { features: [] };
-  if (gen !== outlineGen) return;  // a newer change won
   const lit = p.all ? [] : p.regions;
-  const litSet = new Set(lit);
-  const features = (gj.features || []).filter((x: any) => litSet.has(x.properties?.name));
-  (map.getSource(FOCUS_SRC) as any)?.setData({ type: 'FeatureCollection', features });
   const notLit = ['!', ['all', ['==', ['get', 'field'], p.field], ['in', ['get', 'name'], ['literal', lit]]]];
   for (const tier of TIERS) {
     for (const id of [`view-place-label-${tier}`, `view-place-hit-${tier}`]) {
@@ -466,13 +447,10 @@ function addPlaces(map: maplibregl.Map) {
   const zoomed = (tier: Tier) => (tier === 'county' ? { maxzoom: 11 } : { maxzoom: 14 });
   for (const tier of TIERS) {
     const isCounty = tier === 'county';
-    map.addLayer({ id: `view-place-line-${tier}`, type: 'line', source: PLACE_SRC, ...zoomed(tier),
-      filter: ['==', ['get', 'tier'], tier],
-      paint: { 'line-color': '#475569', 'line-width': isCounty ? 1.6 : 1.1,
-               'line-dasharray': [3, 2], 'line-opacity': isCounty ? 0.85 : 0.7 } } as any);
+    // Hover preview: the place's outline, dashed, in its panel colour (set in setHover).
     map.addLayer({ id: `view-place-hover-${tier}`, type: 'line', source: PLACE_SRC, ...zoomed(tier),
       filter: ['==', ['get', 'name'], '\u0000'],
-      paint: { 'line-color': '#2563eb', 'line-width': 3 } } as any);
+      paint: { 'line-color': '#2563eb', 'line-width': isCounty ? 3 : 2.5, 'line-dasharray': [2, 1.5] } } as any);
     // Invisible wide strip along every boundary: the hover / click target.
     map.addLayer({ id: `view-place-hit-${tier}`, type: 'line', source: PLACE_SRC, ...zoomed(tier),
       filter: ['==', ['get', 'tier'], tier],
@@ -496,7 +474,11 @@ function addPlaces(map: maplibregl.Map) {
     const key = p ? placeKey(p) : '';
     if (key !== hovered) {
       hovered = key;
+      // The panel colour when it is a region of the panel's group, else the link blue.
+      const color = p && p.field && p.field === jurisdiction.getActiveField()
+        ? jurisdiction.regionColor(p.name) : '#2563eb';
       for (const tier of TIERS) {
+        if (p && p.tier === tier) map.setPaintProperty(`view-place-hover-${tier}`, 'line-color', color);
         map.setFilter(`view-place-hover-${tier}`, p && p.tier === tier
           ? ['all', ['==', ['get', 'tier'], tier], ['==', ['get', 'name'], p.name]] as any
           : ['==', ['get', 'name'], '\u0000'] as any);
@@ -559,8 +541,9 @@ export function initMap(map: maplibregl.Map, ids: LayerIds) {
   addGhostLayers(map, ids);
   // The region filter may already be applied (applyExtrusion ran before these layers existed).
   if (jurisdiction.isActive()) updateGhost(map, jurisdiction.selectedClause());
-  addFocusOutline(map);
   addPlaces(map);
+  // A name click in the region panel is a navigation like a map click: fit + history.
+  jurisdiction.bindPick((field, name) => goPlace({ tier: 'slice', field, name, label: name }, false));
   bindPlaceLabels(map);
   refresh();
 }
