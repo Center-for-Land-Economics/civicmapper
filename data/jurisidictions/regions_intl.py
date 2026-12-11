@@ -6,7 +6,7 @@ publishes one assessment roll, prefixed with its ISO 3166-1 code so ids never co
 
     no-0301    Norway: kommune (municipality) 0301 Oslo, from Kartverket's municipality layer
     dk-0101    Denmark: kommune 0101 København (0147 Frederiksberg), from DAGI via Dataforsyningen
-    ee-0784    Estonia: omavalitsus (local government) 0784 Tallinn, from the Land Board (Maa-amet)
+    ee-0784    Estonia: omavalitsus (local government) 0784 Tallinn, from Maa- ja Ruumiamet
 
 A non-US unit carries the `county` region field (value: the unit's own name) and its County's
 local_layers (Oslo's bydeler). The US-only fields (jurisdiction, congressional and legislative
@@ -41,7 +41,8 @@ PROVIDERS = {
     },
     "dk": {
         # DAGI kommuner (Danmarks Administrative Geografiske Inddeling), Klimadatastyrelsen, via
-        # the Dataforsyningen API: one GeoJSON feature per kommune, EPSG:4326. Free data.
+        # the Dataforsyningen API: one GeoJSON feature per kommune, EPSG:4326. Free data, but the API
+        # needs a (free) Dataforsyningen token as an Authorization: Bearer header.
         "url": "https://api.dataforsyningen.dk/kommuner?format=geojson",
         "id": "kode",
         "name": "navn",
@@ -49,13 +50,14 @@ PROVIDERS = {
         "credit": "Klimadatastyrelsen, DAGI",
     },
     "ee": {
-        # Maa-amet (Estonian Land and Spatial Development Board), administrative units:
+        # Maa- ja Ruumiamet (Estonian Land and Spatial Development Board; formerly Maa-amet, whose
+        # geoportaal.maaamet.ee now redirects here), administrative units:
         # omavalitsused (local governments), shapefile in L-EST97 (EPSG:3301). Open data.
-        "url": "https://geoportaal.maaamet.ee/docs/haldus_asustus/omavalitsus_shp.zip",
+        "url": "https://geoportaal.maaruum.ee/docs/haldus_asustus/omavalitsus_shp.zip",
         "id": "OKOOD",
         "name": "ONIMI",
         "label": "Municipality (omavalitsus)",
-        "credit": "Maa-amet",
+        "credit": "Maa- ja Ruumiamet",
     },
 }
 
