@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the centralnj county bake (docs/county-primitive.md). Data fields come from src/bakes/centralnj.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'somerset' city there (cities.ts replacementFor).",
+    "Source: legacy somerset build (NJOGIS Parcels and MOD-IV Composite, tax year 2025, assessed / 2025 county equalization ratio = true value), all 21 municipalities."
+  ],
+  "displayName": "Somerset County",
+  "state": "nj",
+  "kind": "county",
+  "bake": "centralnj",
+  "focus": {
+    "field": "county",
+    "value": "Somerset County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -74.5961,
+    40.5663
+  ]
+}

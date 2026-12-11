@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the centralnj county bake (docs/county-primitive.md). Data fields come from src/bakes/centralnj.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'princeton' city there (cities.ts replacementFor).",
+    "Source: NJOGIS Parcels and MOD-IV Composite, tax year 2025, assessed / the 2025 Mercer County equalization ratio (66.50%) = true value (run_somerset.py --county mercer). City extent is the Census county subdivision."
+  ],
+  "displayName": "Princeton",
+  "state": "nj",
+  "kind": "city",
+  "bake": "centralnj",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Princeton"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -74.6713,
+    40.3494
+  ]
+}
