@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the raleighmetro county bake (Wake County; docs/county-primitive.md). Data fields come from src/bakes/raleighmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod). County-first: there is no legacy Raleigh build.",
+    "Values are Wake County's Jan 1 2024 reappraisal (NC assesses at 100% of market) from the county GIS parcel layer, with condo units and leaseholds summed onto their host parcel from the Tax Administration roll (data/jurisidictions/wake_county.py). Next reappraisal: Jan 1 2027.",
+    "Raleigh's Research Triangle Park sliver lies in Durham County, which is not loaded, so the city shows as partly loaded there."
+  ],
+  "displayName": "Raleigh",
+  "state": "nc",
+  "kind": "city",
+  "bake": "raleighmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Raleigh"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -78.6382,
+    35.7796
+  ]
+}

@@ -717,6 +717,16 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("17031", "Cook", "il",
            (Source("COOK", "Cook County Assessor", 2025, frame=lambda d: __import__("run_chicago").build(county=True, write=False)),),
            view="v-cookcounty"),
+    # Wake NC, county-first (no legacy city; replaces the unmerged single-city run_raleigh.py):
+    # Wake County GIS parcels + the Tax Administration roll for polygon-less condo units and
+    # leaseholds (wake_county.py). Values are the Jan 1 2024 reappraisal (NC assesses at 100%
+    # of market); the next reappraisal is effective Jan 1 2027, then every two years.
+    County("37183", "Wake", "nc",
+           (Source("WAKE", "Wake County Tax Administration", 2024,
+                   frame=lambda d: __import__("wake_county").build(write=False),
+                   raw_dir="wake",
+                   raw_files={"wake-nc-realestdata.zip": "RealEstData12092026.zip"}),),
+           view="v-wakecounty"),
     # McLean IL, county-first (no legacy city): only the City of Bloomington and the Town of
     # Normal are loaded, like Rochester / Providence (mclean_county.py). 2026 Supervisor of
     # Assessments AV, one third of market, so values = AV x 3. Inputs are the parcel files from
@@ -852,6 +862,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("chicagometro", "il", ("17031",), "Cook County",
          region_fields=("county", "jurisdiction", "congressional_district", "state_senate",
                         "state_house", "school_district", "school_district_secondary")),
+    # Wake County, NC (~420k parcels, like saltlakemetro: keep r11 hexes).
+    Bake("raleighmetro", "nc", ("37183",), "Wake County", hex_fine_cap=500_000),
     # Bloomington + Normal only (the rest of McLean is not loaded). Both are unified school
     # districts (District 87, Unit 5), so no school_district_secondary as in chicagometro.
     Bake("bloomingtonnormal", "il", ("17113",), "Bloomington–Normal"),

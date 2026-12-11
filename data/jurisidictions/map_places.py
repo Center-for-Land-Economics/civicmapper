@@ -64,7 +64,7 @@ SEATS = {
     "48085": "McKinney", "48113": "Dallas", "48121": "Denton", "48141": "El Paso",
     "48201": "Houston", "48303": "Lubbock", "48355": "Corpus Christi", "48375": "Amarillo",
     "48381": "Canyon", "48409": "Sinton", "48439": "Fort Worth", "48453": "Austin",
-    "48479": "Laredo", "49035": "Salt Lake City", "49049": "Provo", "51013": None, "51059": "Fairfax",
+    "48479": "Laredo", "37183": "Raleigh", "49035": "Salt Lake City", "49049": "Provo", "51013": None, "51059": "Fairfax",
     "51540": "Charlottesville", "51600": "Fairfax", "51660": "Harrisonburg",
     "51680": "Lynchburg", "51700": "Newport News", "51760": "Richmond", "53011": "Vancouver",
     "53033": "Seattle", "53053": "Tacoma", "53063": "Spokane", "53067": "Olympia",

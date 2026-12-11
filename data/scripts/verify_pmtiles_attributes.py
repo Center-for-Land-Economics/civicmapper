@@ -8,8 +8,9 @@ the source parquet:
   - parcels layer at its max zoom, matched on `link`;
   - parcels_low hexes at the finest hex zoom, matched on cell centroid against a fresh
     build_h3_aggregate of the same (remnant-filtered) parcels.
-Values may differ by the guard's nudges (a few cents, a few 1e-6 acre); anything larger is
-reported. Exit code 1 when mismatches are found.
+Values may differ by the guard's nudges (up to 49 units of the kept decimal: cents, or 1e-6
+acre; tippecanoe_pool_fixes can move a value onto an existing one that far), and a nudged link
+carries trailing '#'s; anything larger is reported. Exit code 1 when mismatches are found.
 
   python data/scripts/verify_pmtiles_attributes.py --city elpaso [--drop-remnants]
 """
@@ -46,7 +47,7 @@ def compare(name: str, got: pd.DataFrame, want: pd.DataFrame) -> int:
             continue
         g = pd.to_numeric(got[c], errors="coerce")
         w = pd.to_numeric(want[c], errors="coerce").round(FLOAT_DECIMALS.get(c, 2))
-        tol = 10.0 ** -FLOAT_DECIMALS.get(c, 2) * 10
+        tol = 10.0 ** -FLOAT_DECIMALS.get(c, 2) * 50   # the guard's widest nudge is 49 units
         diff = (g - w).abs()
         m = (diff > tol) & ~(g.isna() & w.isna())
         if m.any():
@@ -76,7 +77,9 @@ def main() -> int:
     bad = 0
 
     feats = decode(pm, maxz, "parcels")
-    got = pd.DataFrame([f["properties"] for f in feats]).drop_duplicates("link").set_index("link")
+    got = pd.DataFrame([f["properties"] for f in feats])
+    got["link"] = got["link"].astype("string").str.rstrip("#")   # the guard's link nudges
+    got = got.drop_duplicates("link").set_index("link")
     src = pd.DataFrame(gdf.drop(columns="geometry"))
     src = src[~src["link"].duplicated(keep=False)]      # generic search-page links aren't keys
     want = src.set_index("link")
