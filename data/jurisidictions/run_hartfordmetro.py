@@ -159,6 +159,13 @@ raw["geometry"] = raw["geometry"].apply(lambda x: x if x is None or x.is_valid e
 raw = raw[raw.geometry.notnull() & ~raw.geometry.is_empty].copy()
 log(f"Raw parcels: {len(raw):,}; per-town: {raw['Town_Name'].value_counts().to_dict()}")
 
+# Polygons the state layer ships with NO CAMA attributes at all (no address, no values).
+# Kept aside before the fillna below: some are the real lot of a record that the state
+# join put on a building footprint instead (see "lot re-homing" after the collapse).
+_noattr = (raw["Location_1"].isna() & raw["Appraised_Land"].isna()
+           & raw["Appraised_Building"].isna())
+bare_lots = raw[_noattr].copy()
+
 for c in ["Appraised_Land", "Appraised_Building", "Appraised_Outbuilding"]:
     raw[c] = pd.to_numeric(raw[c], errors="coerce").fillna(0)
 
@@ -182,7 +189,7 @@ raw["_acct"] = (raw["Town_Name"].astype(str) + "|" + raw["_addr"] + "|"
 raw.loc[blank, "_acct"] = "BLANK|" + raw.index.to_series()[blank].astype(str)
 log(f"Rows sharing an account (broadcast split): {int(raw['_acct'].duplicated(keep=False).sum()):,}")
 first_cols = ["Town_Name", "Parcel_ID", "Location_1", "Owner", "Valuation_Year",
-              "Appraised_Land", "Appraised_Building", "Appraised_Outbuilding"]
+              "Appraised_Land", "Appraised_Building", "Appraised_Outbuilding", "Land_Acres"]
 
 
 def _collapse(gdf, key):
@@ -195,6 +202,66 @@ def _collapse(gdf, key):
 
 acct = _collapse(raw, "_acct")
 log(f"After broadcast collapse -> {len(acct):,}")
+
+
+# ── lot re-homing: CAMA records on footprints, their lot polygon left bare ────
+# In some towns (Simsbury, Tolland, ...) the state join attaches a parcel's CAMA record
+# to a building/unit footprint drawn inside the lot, while the lot polygon itself comes
+# through with no attributes. E.g. Simsbury H07-103-034 (995 Hopmeadow St): the record
+# says 181.6 acres, $11.9M land / $50M building, but sits on a 15,440 sq ft footprint;
+# the 182-acre lot is a separate bare polygon with the same Parcel_ID. Left alone that
+# renders as a ~$770/sq ft land tower in a $2/sq ft town; smaller cases (unit records
+# carrying a land share on a ~1,000 sq ft footprint) do the same at $100+/sq ft.
+# A record belongs to a bare lot L only when the source says so: its footprint sits
+# inside L and is under half of L's area, AND either it has L's Parcel_ID (same town), or its
+# own Land_Acres is within 0.8-1.25x of L's area. All of a lot's records move onto L as
+# ONE feature with their values SUMMED: they are separate accounts (different values),
+# not broadcast copies, so summing is right here (the broadcast collapse ran above).
+# Only lots whose records carry land value are touched: CT condo complexes with $0 unit
+# land (most of West Hartford / Farmington) are left as they are.
+def _home_on_lots(acct, bare):
+    eq = acct.to_crs(5070)
+    own = eq.geometry.area * 10.7639
+    acres_sqft = pd.to_numeric(eq["Land_Acres"], errors="coerce") * 43560
+    pid = eq["Parcel_ID"].fillna("").astype(str).str.strip()
+    b = bare.to_crs(5070).reset_index(drop=True)
+    b["_sqft"] = b.geometry.area * 10.7639
+    b["_pid"] = b["Parcel_ID"].fillna("").astype(str).str.strip()
+    pts = gpd.GeoDataFrame({"i": eq.index}, geometry=eq.geometry.representative_point().values,
+                           crs=eq.crs)
+    j = gpd.sjoin(pts, b[["_pid", "_sqft", "Town_Name", "geometry"]], predicate="within")
+    j = j[j["Town_Name"].values == eq.loc[j["i"], "Town_Name"].values]
+    li = j["i"].values
+    fit = acres_sqft[li].values / j["_sqft"].values
+    keep = ((own[li].values < j["_sqft"].values / 2)
+            & (((j["_pid"].values == pid[li].values) & (j["_pid"].values != ""))
+               | ((fit >= 0.8) & (fit <= 1.25))))
+    j = j[keep]
+    # a record inside overlapping bare polygons: take the one whose area best fits it
+    j = j.assign(_d=np.abs(np.log(np.clip(acres_sqft[j["i"]].values, 1, None) / j["_sqft"].values)))
+    j = j.sort_values("_d").drop_duplicates("i")
+    vals = ["Appraised_Land", "Appraised_Building", "Appraised_Outbuilding"]
+    drop, moved, lots = [], 0, 0
+    bare4326 = bare.to_crs(4326).geometry.reset_index(drop=True)
+    for L, grp in j.groupby("index_right"):
+        idx = grp["i"].tolist()
+        if acct.loc[idx, "Appraised_Land"].sum() <= 0:
+            continue
+        head = acct.loc[idx, "Appraised_Land"].idxmax()
+        for c in vals:
+            acct.at[head, c] = acct.loc[idx, c].sum()
+        acct.at[head, "Land_Acres"] = pd.to_numeric(acct.loc[idx, "Land_Acres"], errors="coerce").sum()
+        acct.at[head, "geometry"] = bare4326.iloc[L]
+        drop += [i for i in idx if i != head]
+        moved += len(idx); lots += 1
+        log(f"  lot {grp['Town_Name'].iloc[0]} {b.at[L, '_pid'] or '(no id)'} "
+            f"{b.at[L, '_sqft']:,.0f} sq ft <- {len(idx)} record(s), e.g. "
+            f"{acct.at[head, 'Location_1']} (footprint {own[head]:,.0f} sq ft)")
+    return acct.drop(index=drop), moved, lots
+
+
+acct, n_moved, n_lots = _home_on_lots(acct, bare_lots)
+log(f"Lot re-homing: {n_moved} records moved onto {n_lots} bare lot polygons")
 # Second pass: any remaining exact-footprint stacks (condo units sharing one polygon
 # with DIFFERING values) — collapse by representative point so overlapping polygons
 # don't double-render / double-count in the hexes. Value first (land=0 for CT condos).
@@ -230,7 +297,16 @@ ex["land_area_sqft"] = ex["geometry"].apply(gis_area_sqft)
 ex.loc[ex["land_area_sqft"] < 1, "land_area_sqft"] = np.nan
 ex["area_source"] = "gis"
 ex["land_area_acres"] = ex["land_area_sqft"] / SQFT_PER_ACRE
-ex["likely_remnant"] = (ex["land_area_sqft"] < 500).astype(int)
+# Records the lot re-homing above could not place: the source's own Land_Acres says the
+# parcel is >= 20x the polygon it sits on, and no bare lot holds it (e.g. Plainville
+# 268 Camp St: 5.96 acres on a 1,132 sq ft polygon inside the town ROW polygon; Glastonbury
+# Mill St: 64 acres on 28,000 sq ft). Its land value can't be spread over the right area,
+# so it is flagged like a sliver rather than shown as a false $/sq ft tower.
+_cama_sqft = pd.to_numeric(ex["Land_Acres"], errors="coerce") * SQFT_PER_ACRE
+_unplaced = (_cama_sqft >= 20 * ex["land_area_sqft"]) & (ex["land_value"] > 0)
+log(f"Unplaceable (Land_Acres >= 20x polygon, no bare lot): {int(_unplaced.sum()):,} "
+    f"{ex.loc[_unplaced, 'jurisdiction'].value_counts().to_dict()}")
+ex["likely_remnant"] = ((ex["land_area_sqft"] < 500) | _unplaced).astype(int)
 
 den = ex["land_area_sqft"].replace(0, np.nan)
 ex["full_market_value_per_sqft"] = ex["full_market_value"] / den
