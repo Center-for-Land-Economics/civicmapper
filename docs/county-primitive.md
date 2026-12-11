@@ -359,7 +359,10 @@ civicmapper-raw-sources/
   Danish or Norwegian kommune code (`no/no-03/0301-oslo/`; `County.local_id` drops the
   `no-` prefix).
 - The year folder means a new roll never overwrites the last one.
-- Sources fetched live (Collin CAD's ArcGIS layer) have no files here.
+- Sources fetched live (Collin CAD's ArcGIS layer) have no files here, unless the pull has to stay
+  matched to a stored roll: Wake's parcel layer is pinned as a dated snapshot
+  (`wake-nc-parcels-gis-2026-12-11.parquet`) next to its roll, and every build compares it with
+  the live layer and logs whether upstream has moved on (`wake_county.py --check-upstream`).
 
 ## Running the pilot locally
 

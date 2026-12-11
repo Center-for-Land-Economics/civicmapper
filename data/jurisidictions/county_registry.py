@@ -725,7 +725,11 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
            (Source("WAKE", "Wake County Tax Administration", 2024,
                    frame=lambda d: __import__("wake_county").build(write=False),
                    raw_dir="wake",
-                   raw_files={"wake-nc-realestdata.zip": "RealEstData12092026.zip"}),),
+                   # Both pinned so the parcels match the roll they are joined to; each build
+                   # still checks Wake for newer versions (wake_county.check_upstream).
+                   raw_files={"wake-nc-realestdata.zip": "RealEstData12092026.zip",
+                              "wake-nc-parcels-gis.parquet":
+                                  "wake-nc-parcels-gis-2026-12-11.parquet"}),),
            view="v-wakecounty"),
     # McLean IL, county-first (no legacy city): only the City of Bloomington and the Town of
     # Normal are loaded, like Rochester / Providence (mclean_county.py). 2026 Supervisor of
