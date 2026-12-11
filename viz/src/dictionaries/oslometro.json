@@ -5,7 +5,7 @@
     "pmtilesMetadataUrl": "oslometro-no-parcels-metadata.json",
     "lowZoomOpacityMultiplier": 1.0,
     "parcelMinZoom": 13,
-    "hasParkingData": false
+    "hasParkingData": true
   },
   "county": "Municipality (kommune)",
   "district": "City district (bydel)",
@@ -22,8 +22,8 @@
   "current_full_land_value": "Total property value, market basis (kr)",
   "tax_base": "Tax base as published (kr)",
   "property_tax": "Property tax 2026 (kr)",
-  "REALLANDVA_per_sqft": "Total value / ft² of land",
-  "land_value_per_sqm": "Total value / m² of land",
-  "land_area_sqm": "Land area (m²)",
+  "REALLANDVA_per_sqft": "Total value / ft\u00b2 of land",
+  "land_value_per_sqm": "Total value / m\u00b2 of land",
+  "land_area_sqm": "Land area (m\u00b2)",
   "link": "Kartverket property viewer"
 }

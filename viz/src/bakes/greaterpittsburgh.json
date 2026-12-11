@@ -7,6 +7,8 @@
  "filename": "greaterpittsburgh-pa-parcels.parquet",
  "pmtilesFilename": "greaterpittsburgh-pa-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
+ "parkingFilename": "greaterpittsburgh-pa-parking-lots.parquet",
+ "parkingVersion": "2026-12-11-initial",
  "counties": [
   {
    "fips": "42003",
