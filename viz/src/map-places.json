@@ -923,6 +923,7 @@
  },
  "countyDots": [
   "v-arlingtoncounty",
+  "v-bloomingtonnormal",
   "v-fairfaxcounty",
   "v-oslo",
   "v-tallinn"
@@ -1043,6 +1044,7 @@
   "v-westjordan": 116688,
   "v-westvalleycity": 138144,
   "v-arlingtoncounty": 239807,
+  "v-bloomingtonnormal": 132536,
   "v-fairfaxcounty": 1160925,
   "v-oslo": 717710,
   "v-tallinn": 457572,
