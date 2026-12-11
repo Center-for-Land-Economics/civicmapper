@@ -221,6 +221,37 @@ def build(county: bool = False, write: bool = True) -> gpd.GeoDataFrame:
         parcel = gpd.GeoDataFrame(coll, geometry="geometry", crs=parcel.crs)
     log(f"After dedup -> {len(parcel):,}")
 
+    # ── 4b. rural acreage appraised once, copied onto sibling accounts ──────────
+    # The 2022 snapshot sometimes carries ONE farm/ranch appraisal on two or more accounts of
+    # the same owner in the same map block, to the dollar: Borgfeld Acreage LLC, GEO_ID
+    # 04854-000-0033 (8.56 ac) and -0038 (0.07 ac) both at $3,265,300 land / $48,040 bldg.
+    # Ag/rural land (D1/D2/E1) is valued by the acre, so identical values on accounts whose
+    # areas differ > 5x can't be separate appraisals: it double-counts the land and puts it
+    # all on the sliver too ($1,088/sq ft). Union them into one parcel, value taken once.
+    # Vacant subdivision lots (C1) with one flat price per lot are real and left alone.
+    rural = parcel["state_class"].isin(["D1", "D2", "E1"]) & (parcel["land_val"] > 0)
+    blk = parcel["geoid"].astype(str).str[:9]
+    key = (parcel["mailto"].astype(str) + "|" + blk + "|" + parcel["land_val"].astype(str)
+           + "|" + parcel["bld_val"].astype(str))
+    grp = key.where(rural)
+    sizes = grp.map(grp.value_counts())
+    area = pd.to_numeric(parcel["GIS_AREA"], errors="coerce")
+    spread = area.groupby(grp).transform("max") / area.groupby(grp).transform("min")
+    twin = rural & (sizes > 1) & (spread > 5)
+    if twin.any():
+        tw = parcel[twin]
+        head = tw.groupby(grp[twin]).head(1)
+        geo = tw.groupby(grp[twin])["geometry"].apply(lambda gs: unary_union([x for x in gs if x is not None]))
+        ar = area[twin].groupby(grp[twin]).sum()
+        for i in head.index:
+            parcel.at[i, "geometry"] = geo[grp[i]]
+            parcel.at[i, "GIS_AREA"] = ar[grp[i]]
+        drop = tw.index.difference(head.index)
+        log(f"Rural appraisals copied onto sibling accounts: {len(head):,} groups, "
+            f"{len(drop):,} duplicate accounts folded in (${parcel.loc[drop, 'land_val'].sum():,.0f} "
+            f"land no longer double-counted)")
+        parcel = parcel.drop(index=drop)
+
 
     parcel["PROPERTY_CATEGORY"] = parcel["state_class"].apply(categorize)
     ex = parcel.copy()

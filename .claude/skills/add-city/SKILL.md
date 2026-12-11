@@ -364,6 +364,15 @@ token land value (Gwinnett: $1,000 each, all value in the building), so those me
 against a $10 median. That's the assessor's own number — publish it and note it, don't invent a
 replacement (Seattle Westlake Center precedent).
 
+### 6c'. Don't "correct" the assessor's condo land (user decision, 2026-12-11)
+
+Where we can see an assessor's condo land is a formula rather than a land price (Salt Lake
+County sets unit land at a flat ~30% of unit value, so a merged downtown tower shows up to
+$4,594/sq ft), ship the assessor's numbers as reported. Rearranging how a development's value
+is distributed over parcels so it makes visual sense (merging units onto the common lot, §6b)
+is fine; rewriting, discounting or hiding the assessor's land value is not ours to do. Fixing
+OUR errors (broadcast copies counted twice, a record on the wrong shape) is still in scope.
+
 ### 6d. When the assessor never splits condo land at all (New England: MA, RI, CT)
 
 Massachusetts (and Providence RI, and CT CAMA) assess a condo unit's WHOLE value as building:
