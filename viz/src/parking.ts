@@ -33,7 +33,7 @@ import {
   PARKING_METADATA_URL,
 } from './config';
 import { formatCityLabel, CITIES } from './cities';
-import { createJurisdiction, OVERLAY_PALETTE } from './jurisdiction';
+import { createJurisdiction, OUTLINE_COLOR } from './jurisdiction';
 import { loadDataDictionary, getCityConfig } from './utils.dictionary';
 import { urlToAsyncBuffer, sanitizeFeaturesInPlace } from './utils.sanitize';
 import { bbox, normalizeWindingInPlace } from './utils.geo';
@@ -470,11 +470,6 @@ async function refreshParkingOverlays() {
     // Consistent winding so the inset line-offset goes INWARD for every region (source data has
     // mixed winding) — adjoining regions then each show their own boundary band.
     normalizeWindingInPlace(gj.features || []);
-    (gj.features || []).forEach((f: any) => {
-      f.properties = f.properties || {};
-      const idx = parkingJur.regionColorIndex(f.properties.name);
-      f.properties.__ovColor = OVERLAY_PALETTE[idx];
-    });
     overlayCache.set(url, gj);
   }
   // Re-read after the fetch — the set / active group may have changed; bail if stale.
@@ -484,11 +479,11 @@ async function refreshParkingOverlays() {
   const filter = ['in', ['get', 'name'], ['literal', Array.from(regions)]] as any;
   map.addSource(P_OVERLAY_SRC, { type: 'geojson', data: gj });
   map.addLayer({ id: P_OVERLAY_FILL, type: 'fill', source: P_OVERLAY_SRC, filter,
-    paint: { 'fill-color': ['get', '__ovColor'], 'fill-opacity': 0.05 } });
+    paint: { 'fill-color': OUTLINE_COLOR, 'fill-opacity': 0.05 } });
   map.addLayer({ id: P_OVERLAY_LINE, type: 'line', source: P_OVERLAY_SRC, filter,
     layout: { 'line-join': 'round' },
     // Inset by half the width (winding normalized above) so adjoining regions each show their band.
-    paint: { 'line-color': ['get', '__ovColor'], 'line-width': 4, 'line-offset': 2, 'line-opacity': 0.9 } });
+    paint: { 'line-color': OUTLINE_COLOR, 'line-width': 2, 'line-offset': 1, 'line-opacity': 0.9 } });
   if (parkingJur.labelsEnabled()) {
     map.addLayer({ id: P_OVERLAY_LABEL, type: 'symbol', source: P_OVERLAY_SRC, filter,
       layout: { 'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'],

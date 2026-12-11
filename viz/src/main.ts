@@ -3978,9 +3978,6 @@ const OVERLAY_HATCH = 'region-overlays-hatch';
 const OVERLAY_LINE = 'region-overlays-line';
 const OVERLAY_EDGE = 'region-overlays-edge';
 const OVERLAY_LABEL = 'region-overlays-label';
-// Palette lives in jurisdiction.ts so the list swatch and the map overlay use the SAME region→
-// color mapping (by region order, not feature order).
-const OVERLAY_PALETTE = jurisdiction.OVERLAY_PALETTE;
 const overlayCache = new Map<string, any>();
 let overlayGen = 0;
 
@@ -4018,13 +4015,6 @@ async function refreshOverlays() {
     // Consistent winding so the inset line-offset goes INWARD for every region (the source data
     // has mixed winding) — lets adjoining regions each show their own boundary band.
     normalizeWindingInPlace(gj.features || []);
-    // Color each region by the SAME region→palette index the list uses, so the on-map outline
-    // matches the swatch next to it in the picker.
-    (gj.features || []).forEach((f: any) => {
-      f.properties = f.properties || {};
-      const idx = jurisdiction.regionColorIndex(f.properties.name);
-      f.properties.__ovColor = OVERLAY_PALETTE[idx];
-    });
     overlayCache.set(url, gj);
   }
   // The set / active group may have changed during the fetch — re-read and bail if stale.
@@ -4035,18 +4025,18 @@ async function refreshOverlays() {
   map.addSource(OVERLAY_SRC, { type: 'geojson', data: gj });
   // Under the views' clickable place names, so an outline never hides a label.
   const below = ['view-place-label-slice', 'view-place-label-county'].find(id => map.getLayer(id));
-  // A thin white edge just inside the coloured band, so the band reads against dark parcels.
+  // A thin white edge just inside the dark line, so the line reads against dark parcels.
   map.addLayer({
     id: OVERLAY_EDGE, type: 'line', source: OVERLAY_SRC, filter,
     layout: { 'line-join': 'round' },
-    paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-offset': 5, 'line-opacity': 0.9 },
+    paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-offset': 2.75, 'line-opacity': 0.9 },
   }, below);
   map.addLayer({
     id: OVERLAY_LINE, type: 'line', source: OVERLAY_SRC, filter,
     layout: { 'line-join': 'round' },
     // Inset the stroke by half its width (winding normalized above) so each region's outline hugs
-    // the inside of its own boundary; on a shared edge both colors show side by side.
-    paint: { 'line-color': ['get', '__ovColor'], 'line-width': 4, 'line-offset': 2, 'line-opacity': 1 },
+    // the inside of its own boundary; on a shared edge both outlines show side by side.
+    paint: { 'line-color': jurisdiction.OUTLINE_COLOR, 'line-width': 2, 'line-offset': 1, 'line-opacity': 1 },
   }, below);
   // Region-name labels for the same overlaid regions, when "Overlay labels" is on.
   if (jurisdiction.labelsEnabled()) {

@@ -42,15 +42,11 @@ const NONE_VALUE = '(None)';
 const eyeImg = (visible: boolean) =>
   `<img class="jur-eye-img" src="${visible ? eyeOpenUrl : eyeClosedUrl}" width="18" height="18" alt="" draggable="false">`;
 
-// Qualitative palette (Tableau/d3 category20) — assigned to regions BY ORDER so the list swatch
-// and the map overlay agree. main reads regionColor()/regionColorIndex() so the two never drift.
-export const OVERLAY_PALETTE = [
-  '#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd', '#8c564b', '#e377c2', '#7f7f7f',
-  '#bcbd22', '#17becf', '#aec7e8', '#ffbb78', '#98df8a', '#ff9896', '#c5b0d5', '#c49c94',
-  '#f7b6d2', '#dbdb8d', '#9edae5', '#393b79',
-];
+// Region outlines are one consistent dark colour (map outline, list square, hover preview), so an
+// outline marks "this place" without competing with the value colours underneath.
+export const OUTLINE_COLOR = '#111827';
 
-// Per-row overlay square: a swatch in the region's overlay color (outline when off, filled when on)
+// Per-row overlay square: a swatch in the outline color (outline when off, filled when on)
 // so it matches the boundary drawn on the map. The global square stays monochrome (currentColor).
 const squareSvg = (color: string, on: boolean) =>
   `<svg viewBox="0 0 24 24" width="14" height="14"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5" fill="${on ? color : 'none'}" stroke="${color}" stroke-width="2.4"/></svg>`;
@@ -190,12 +186,8 @@ export function createJurisdiction() {
   /** The active group (safe when inactive). */
   function ag(): GroupState { return S.groups[S.activeIdx] || EMPTY_GROUP; }
 
-  /** Palette index for a region in the active group (by its position in the ordered list). */
-  function regionColorIndex(region: string): number {
-    const i = ag().regions.indexOf(region);
-    return (i >= 0 ? i : 0) % OVERLAY_PALETTE.length;
-  }
-  function regionColor(region: string): string { return OVERLAY_PALETTE[regionColorIndex(region)]; }
+  /** A region's outline colour (one colour for every region). */
+  function regionColor(_region: string): string { return OUTLINE_COLOR; }
 
   function isActive() { return S.active; }
   /** The set of regions currently VISIBLE in the active group (by name). */
@@ -512,7 +504,7 @@ export function createJurisdiction() {
   return {
     configure, buildPanel, selectedClause, getSelected, getOverlayRegions, getActiveOverlayUrl,
     getActiveField, getActiveLabel, getRegionCount, labelsEnabled, bindMapLabels, isActive, makeVisibleTest,
-    regionColor, regionColorIndex, nameForId, getActiveRegions, getGroupFields, setState, subscribe, bindPick,
+    regionColor, nameForId, getActiveRegions, getGroupFields, setState, subscribe, bindPick,
   };
 }
 
@@ -534,7 +526,6 @@ export const bindMapLabels = _default.bindMapLabels;
 export const isActive = _default.isActive;
 export const makeVisibleTest = _default.makeVisibleTest;
 export const regionColor = _default.regionColor;
-export const regionColorIndex = _default.regionColorIndex;
 export const nameForId = _default.nameForId;
 export const getActiveRegions = _default.getActiveRegions;
 export const getGroupFields = _default.getGroupFields;
