@@ -221,7 +221,9 @@ def write_frontend(b: Bake, version: str | None, parking_version: str | None = N
                 "pmtilesMetadataUrl": f"{stem(b)}-metadata.json",
                 "lowZoomOpacityMultiplier": 1.0,
                 "parcelMinZoom": 13,
-                "hasParkingData": False,
+                # A first bake with --parking creates the dictionary here, after the
+                # "Parking on" check above, so set it from the registry directly.
+                "hasParkingData": "parkingFilename" in reg,
             },
             **{g["field"]: g["label"] for g in groups},
             "exemption_flag": "Exemption Flag",

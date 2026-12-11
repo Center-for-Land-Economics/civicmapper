@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the saltlakemetro county bake (Salt Lake County; docs/county-primitive.md). Data fields come from src/bakes/saltlakemetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod). County-first: there is no legacy Salt Lake City build.",
+    "Values are the Salt Lake County Assessor's 2026 roll as published in UGRC's LIR parcel sheet (data/jurisidictions/saltlake_county.py). Condo units are merged onto their development's land."
+  ],
+  "displayName": "Salt Lake County",
+  "state": "ut",
+  "kind": "county",
+  "bake": "saltlakemetro",
+  "focus": {
+    "field": "county",
+    "value": "Salt Lake County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -111.9238,
+    40.6676
+  ]
+}

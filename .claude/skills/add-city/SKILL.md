@@ -103,7 +103,7 @@ Record the migration in the overlap register (docs/county-primitive.md) when a c
   publishes a statewide parcel layer built from every county's CAMA export
   (`giscat.ne.gov/enterprise/rest/services/StatewideParcelsExternal/FeatureServer/0`, keyed by
   `County_ID` FIPS) with Land/Improvements/Ag-land values. Other states have the same thing
-  (MassGIS L3, UGRC LIR — but see Provo for LIR's gaps). Verify its roll YEAR against one
+  (MassGIS L3, UGRC LIR — but see Provo for LIR's gaps; Salt Lake County's LIR sheet is complete, see `saltlake_county.py`). Verify its roll YEAR against one
   assessor value-history page; Nebraska's was a year behind the county's own total. And a state
   "Ownership_Type = Exempt" can mean ANY exemption, incl. the partial homestead exemption —
   never use it as a full-exemption flag without checking (see `run_lincoln.py`).
