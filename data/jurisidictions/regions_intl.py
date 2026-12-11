@@ -5,6 +5,8 @@ Census TIGER. Outside the US the unit is the country's lowest general-purpose go
 publishes one assessment roll, prefixed with its ISO 3166-1 code so ids never collide with FIPS:
 
     no-0301    Norway: kommune (municipality) 0301 Oslo, from Kartverket's municipality layer
+    dk-0101    Denmark: kommune 0101 København (0147 Frederiksberg), from DAGI via Dataforsyningen
+    ee-0784    Estonia: omavalitsus (local government) 0784 Tallinn, from Maa- ja Ruumiamet
 
 A non-US unit carries the `county` region field (value: the unit's own name) and its County's
 local_layers (Oslo's bydeler). The US-only fields (jurisdiction, congressional and legislative
@@ -37,6 +39,26 @@ PROVIDERS = {
         "label": "Municipality (kommune)",
         "credit": "Kartverket (CC BY 4.0)",
     },
+    "dk": {
+        # DAGI kommuner (Danmarks Administrative Geografiske Inddeling), Klimadatastyrelsen, via
+        # the Dataforsyningen API: one GeoJSON feature per kommune, EPSG:4326. Free data, but the API
+        # needs a (free) Dataforsyningen token as an Authorization: Bearer header.
+        "url": "https://api.dataforsyningen.dk/kommuner?format=geojson",
+        "id": "kode",
+        "name": "navn",
+        "label": "Municipality (kommune)",
+        "credit": "Klimadatastyrelsen, DAGI",
+    },
+    "ee": {
+        # Maa- ja Ruumiamet (Estonian Land and Spatial Development Board; formerly Maa-amet, whose
+        # geoportaal.maaamet.ee now redirects here), administrative units:
+        # omavalitsused (local governments), shapefile in L-EST97 (EPSG:3301). Open data.
+        "url": "https://geoportaal.maaruum.ee/docs/haldus_asustus/omavalitsus_shp.zip",
+        "id": "OKOOD",
+        "name": "ONIMI",
+        "label": "Municipality (omavalitsus)",
+        "credit": "Maa- ja Ruumiamet",
+    },
 }
 
 
@@ -58,19 +80,26 @@ def units(country: str) -> gpd.GeoDataFrame:
         return gpd.read_parquet(cache)
     p = PROVIDERS[country]
     REGION_DIR.mkdir(parents=True, exist_ok=True)
-    z = REGION_DIR / f"{country}-units.zip"
-    if not z.exists():
+    ext = ".zip" if p["url"].split("?")[0].endswith(".zip") else ".geojson"
+    raw = REGION_DIR / f"{country}-units{ext}"
+    if not raw.exists():
         print(f"  downloading {p['url']}", flush=True)
-        tmp = z.with_suffix(".part")
-        with urllib.request.urlopen(p["url"]) as r, open(tmp, "wb") as f:
+        tmp = raw.with_suffix(".part")
+        req = urllib.request.Request(p["url"], headers={"User-Agent": "civicmapper-etl/1.0"})
+        with urllib.request.urlopen(req) as r, open(tmp, "wb") as f:
             while chunk := r.read(1 << 20):
                 f.write(chunk)
-        tmp.rename(z)
-    with zipfile.ZipFile(z) as zf:
-        member = next(n for n in zf.namelist() if n.lower().endswith((".geojson", ".json")))
-    g = gpd.read_file(f"zip://{z}!{member}")
-    col, val = p["filter"]
-    g = g[g[col] == val].to_crs(4326)
+        tmp.rename(raw)
+    if ext == ".zip":
+        with zipfile.ZipFile(raw) as zf:
+            member = next(n for n in zf.namelist() if n.lower().endswith((".geojson", ".json", ".shp")))
+        g = gpd.read_file(f"zip://{raw}!{member}")
+    else:
+        g = gpd.read_file(raw)
+    if "filter" in p:
+        col, val = p["filter"]
+        g = g[g[col] == val]
+    g = g.to_crs(4326)
     name = g[p["name"]].astype(str)
     # Unit names repeat within some countries (two Våler, two Herøy in Norway): keep them
     # apart with the unit number, since a region name must be unique within a bake.
