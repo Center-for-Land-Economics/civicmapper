@@ -6,9 +6,9 @@
  "state": "mi",
  "filename": "detroitmetro-mi-parcels.parquet",
  "pmtilesFilename": "detroitmetro-mi-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-wayne2026",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "detroitmetro-mi-parking-lots.parquet",
- "parkingVersion": "2026-12-10-wayne2026",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "26163",
@@ -68,28 +68,28 @@
    "Village of Grosse Pointe Shores"
   ],
   "congressional_district": [
-   "26-12",
-   "26-6"
+   "MI-12",
+   "MI-6"
   ],
   "state_senate": [
-   "26 State Senate District 10",
-   "26 State Senate District 11",
-   "26 State Senate District 12",
-   "26 State Senate District 13",
-   "26 State Senate District 3",
-   "26 State Senate District 6",
-   "26 State Senate District 7",
-   "26 State Senate District 8"
+   "MI State Senate District 10",
+   "MI State Senate District 11",
+   "MI State Senate District 12",
+   "MI State Senate District 13",
+   "MI State Senate District 3",
+   "MI State Senate District 6",
+   "MI State Senate District 7",
+   "MI State Senate District 8"
   ],
   "state_house": [
-   "26 State House District 11",
-   "26 State House District 12",
-   "26 State House District 23",
-   "26 State House District 28",
-   "26 State House District 29",
-   "26 State House District 31",
-   "26 State House District 5",
-   "26 State House District 8"
+   "MI State House District 11",
+   "MI State House District 12",
+   "MI State House District 23",
+   "MI State House District 28",
+   "MI State House District 29",
+   "MI State House District 31",
+   "MI State House District 5",
+   "MI State House District 8"
   ],
   "school_district": [
    "Airport Community School District",
@@ -372,19 +372,19 @@
    ]
   },
   "congressional_district": {
-   "26-12": [
+   "MI-12": [
     -83.4337,
     42.2675,
     -83.1398,
     42.446
    ],
-   "26-13": [
+   "MI-13": [
     -83.4274,
     42.1794,
     -82.7499,
     42.4513
    ],
-   "26-6": [
+   "MI-6": [
     -83.5519,
     42.0279,
     -83.1217,
@@ -392,73 +392,73 @@
    ]
   },
   "state_senate": {
-   "26 State Senate District 1": [
+   "MI State Senate District 1": [
     -83.309,
     42.1813,
     -83.0402,
     42.4032
    ],
-   "26 State Senate District 10": [
+   "MI State Senate District 10": [
     -83.0633,
     42.37,
     -82.9104,
     42.4493
    ],
-   "26 State Senate District 11": [
+   "MI State Senate District 11": [
     -82.9857,
     42.4351,
     -82.9407,
     42.4502
    ],
-   "26 State Senate District 12": [
+   "MI State Senate District 12": [
     -82.9516,
     42.3521,
     -82.7499,
     42.4513
    ],
-   "26 State Senate District 13": [
+   "MI State Senate District 13": [
     -83.5519,
     42.3492,
     -83.43,
     42.4389
    ],
-   "26 State Senate District 2": [
+   "MI State Senate District 2": [
     -83.3128,
     42.267,
     -83.1243,
     42.3857
    ],
-   "26 State Senate District 3": [
+   "MI State Senate District 3": [
     -83.1219,
     42.2861,
     -82.924,
     42.4475
    ],
-   "26 State Senate District 4": [
+   "MI State Senate District 4": [
     -83.5444,
     42.0279,
     -83.1217,
     42.2892
    ],
-   "26 State Senate District 5": [
+   "MI State Senate District 5": [
     -83.5476,
     42.2625,
     -83.2898,
     42.4107
    ],
-   "26 State Senate District 6": [
+   "MI State Senate District 6": [
     -83.4337,
     42.354,
     -83.198,
     42.4432
    ],
-   "26 State Senate District 7": [
+   "MI State Senate District 7": [
     -83.2749,
     42.4291,
     -83.1867,
     42.4452
    ],
-   "26 State Senate District 8": [
+   "MI State Senate District 8": [
     -83.1999,
     42.3792,
     -83.1009,
@@ -466,139 +466,139 @@
    ]
   },
   "state_house": {
-   "26 State House District 1": [
+   "MI State House District 1": [
     -83.1699,
     42.2342,
     -83.0427,
     42.3715
    ],
-   "26 State House District 10": [
+   "MI State House District 10": [
     -82.9603,
     42.3521,
     -82.7499,
     42.4513
    ],
-   "26 State House District 11": [
+   "MI State House District 11": [
     -83.1126,
     42.4178,
     -82.9679,
     42.4498
    ],
-   "26 State House District 12": [
+   "MI State House District 12": [
     -82.9874,
     42.4015,
     -82.8918,
     42.4509
    ],
-   "26 State House District 15": [
+   "MI State House District 15": [
     -83.3121,
     42.2682,
     -83.2177,
     42.3571
    ],
-   "26 State House District 16": [
+   "MI State House District 16": [
     -83.3737,
     42.3543,
     -83.2079,
     42.43
    ],
-   "26 State House District 17": [
+   "MI State House District 17": [
     -83.4134,
     42.3969,
     -83.2192,
     42.4444
    ],
-   "26 State House District 2": [
+   "MI State House District 2": [
     -83.2319,
     42.2059,
     -83.1557,
     42.301
    ],
-   "26 State House District 22": [
+   "MI State House District 22": [
     -83.5519,
     42.3497,
     -83.3518,
     42.4403
    ],
-   "26 State House District 23": [
+   "MI State House District 23": [
     -83.5512,
     42.3492,
     -83.4816,
     42.422
    ],
-   "26 State House District 24": [
+   "MI State House District 24": [
     -83.5476,
     42.2625,
     -83.4277,
     42.3525
    ],
-   "26 State House District 25": [
+   "MI State House District 25": [
     -83.5053,
     42.2634,
     -83.3017,
     42.356
    ],
-   "26 State House District 26": [
+   "MI State House District 26": [
     -83.4266,
     42.2081,
     -83.2898,
     42.3406
    ],
-   "26 State House District 27": [
+   "MI State House District 27": [
     -83.2294,
     42.0726,
     -83.1217,
     42.2349
    ],
-   "26 State House District 28": [
+   "MI State House District 28": [
     -83.306,
     42.0279,
     -83.1354,
     42.2131
    ],
-   "26 State House District 29": [
+   "MI State House District 29": [
     -83.4232,
     42.0936,
     -83.2292,
     42.2699
    ],
-   "26 State House District 3": [
+   "MI State House District 3": [
     -83.2634,
     42.2772,
     -83.1397,
     42.3519
    ],
-   "26 State House District 31": [
+   "MI State House District 31": [
     -83.5444,
     42.0856,
     -83.3255,
     42.2653
    ],
-   "26 State House District 4": [
+   "MI State House District 4": [
     -83.2657,
     42.3417,
     -83.1455,
     42.416
    ],
-   "26 State House District 5": [
+   "MI State House District 5": [
     -83.2196,
     42.4087,
     -83.1408,
     42.4462
    ],
-   "26 State House District 7": [
+   "MI State House District 7": [
     -83.1219,
     42.3584,
     -82.9545,
     42.4351
    ],
-   "26 State House District 8": [
+   "MI State House District 8": [
     -83.1852,
     42.3644,
     -83.0817,
     42.4468
    ],
-   "26 State House District 9": [
+   "MI State House District 9": [
     -83.1108,
     42.2861,
     -82.924,

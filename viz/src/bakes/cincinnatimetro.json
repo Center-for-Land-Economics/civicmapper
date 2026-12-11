@@ -6,9 +6,9 @@
  "state": "oh",
  "filename": "cincinnatimetro-oh-parcels.parquet",
  "pmtilesFilename": "cincinnatimetro-oh-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "cincinnatimetro-oh-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "39061",
@@ -64,11 +64,11 @@
    "Sharonville"
   ],
   "congressional_district": [
-   "39-1",
-   "39-8"
+   "OH-1",
+   "OH-8"
   ],
   "state_senate": [
-   "39 State Senate District 7"
+   "OH State Senate District 7"
   ],
   "state_house": [],
   "school_district": [
@@ -325,13 +325,13 @@
    ]
   },
   "congressional_district": {
-   "39-1": [
+   "OH-1": [
     -84.7124,
     39.0215,
     -84.2564,
     39.2944
    ],
-   "39-8": [
+   "OH-8": [
     -84.8203,
     39.1054,
     -84.37,
@@ -339,19 +339,19 @@
    ]
   },
   "state_senate": {
-   "39 State Senate District 7": [
+   "OH State Senate District 7": [
     -84.5644,
     39.1915,
     -84.2563,
     39.3081
    ],
-   "39 State Senate District 8": [
+   "OH State Senate District 8": [
     -84.8203,
     39.0215,
     -84.2763,
     39.3121
    ],
-   "39 State Senate District 9": [
+   "OH State Senate District 9": [
     -84.7124,
     39.0521,
     -84.3215,
@@ -359,43 +359,43 @@
    ]
   },
   "state_house": {
-   "39 State House District 24": [
+   "OH State House District 24": [
     -84.7124,
     39.0733,
     -84.4714,
     39.1701
    ],
-   "39 State House District 25": [
+   "OH State House District 25": [
     -84.5827,
     39.1146,
     -84.4478,
     39.2211
    ],
-   "39 State House District 26": [
+   "OH State House District 26": [
     -84.485,
     39.0521,
     -84.3215,
     39.2046
    ],
-   "39 State House District 27": [
+   "OH State House District 27": [
     -84.5674,
     39.0215,
     -84.2762,
     39.2669
    ],
-   "39 State House District 28": [
+   "OH State House District 28": [
     -84.5644,
     39.1915,
     -84.2563,
     39.3081
    ],
-   "39 State House District 29": [
+   "OH State House District 29": [
     -84.8203,
     39.12,
     -84.4403,
     39.3121
    ],
-   "39 State House District 30": [
+   "OH State House District 30": [
     -84.8201,
     39.0784,
     -84.5714,

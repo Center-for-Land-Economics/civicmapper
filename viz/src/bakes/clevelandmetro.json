@@ -6,9 +6,9 @@
  "state": "oh",
  "filename": "clevelandmetro-oh-parcels.parquet",
  "pmtilesFilename": "clevelandmetro-oh-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "clevelandmetro-oh-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "39035",
@@ -61,13 +61,13 @@
    "Hunting Valley"
   ],
   "congressional_district": [
-   "39-7"
+   "OH-7"
   ],
   "state_senate": [
-   "39 State Senate District 18"
+   "OH State Senate District 18"
   ],
   "state_house": [
-   "39 State House District 23"
+   "OH State House District 23"
   ],
   "school_district": [
    "Chagrin Falls Exempted Village School District",
@@ -435,13 +435,13 @@
    ]
   },
   "congressional_district": {
-   "39-11": [
+   "OH-11": [
     -81.9706,
     41.3717,
     -81.3748,
     42.0964
    ],
-   "39-7": [
+   "OH-7": [
     -81.9713,
     41.275,
     -81.3917,
@@ -449,25 +449,25 @@
    ]
   },
   "state_senate": {
-   "39 State Senate District 18": [
+   "OH State Senate District 18": [
     -81.7102,
     41.2773,
     -81.3748,
     41.5864
    ],
-   "39 State Senate District 21": [
+   "OH State Senate District 21": [
     -81.6381,
     41.3717,
     -81.4522,
     41.6351
    ],
-   "39 State Senate District 23": [
+   "OH State Senate District 23": [
     -81.9706,
     41.411,
     -81.4887,
     42.0964
    ],
-   "39 State Senate District 24": [
+   "OH State Senate District 24": [
     -81.9713,
     41.275,
     -81.6408,
@@ -475,67 +475,67 @@
    ]
   },
   "state_house": {
-   "39 State House District 13": [
+   "OH State House District 13": [
     -81.844,
     41.445,
     -81.6804,
     41.5073
    ],
-   "39 State House District 14": [
+   "OH State House District 14": [
     -81.7851,
     41.3507,
     -81.6846,
     41.4678
    ],
-   "39 State House District 15": [
+   "OH State House District 15": [
     -81.9713,
     41.3505,
     -81.7076,
     41.4675
    ],
-   "39 State House District 16": [
+   "OH State House District 16": [
     -81.9706,
     41.411,
     -81.4887,
     42.0964
    ],
-   "39 State House District 17": [
+   "OH State House District 17": [
     -81.9373,
     41.275,
     -81.6408,
     41.3916
    ],
-   "39 State House District 18": [
+   "OH State House District 18": [
     -81.6032,
     41.4242,
     -81.4522,
     41.5481
    ],
-   "39 State House District 19": [
+   "OH State House District 19": [
     -81.7102,
     41.2773,
     -81.3748,
     41.5701
    ],
-   "39 State House District 20": [
+   "OH State House District 20": [
     -81.7149,
     41.4392,
     -81.536,
     41.5871
    ],
-   "39 State House District 21": [
+   "OH State House District 21": [
     -81.576,
     41.4497,
     -81.4698,
     41.6351
    ],
-   "39 State House District 22": [
+   "OH State House District 22": [
     -81.6381,
     41.3717,
     -81.4883,
     41.4999
    ],
-   "39 State House District 23": [
+   "OH State House District 23": [
     -81.528,
     41.5007,
     -81.3907,

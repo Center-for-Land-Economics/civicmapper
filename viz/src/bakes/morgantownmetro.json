@@ -6,9 +6,9 @@
  "state": "wv",
  "filename": "morgantownmetro-wv-parcels.parquet",
  "pmtilesFilename": "morgantownmetro-wv-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "morgantownmetro-wv-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "54061",
@@ -59,14 +59,14 @@
   "county": [],
   "jurisdiction": [],
   "congressional_district": [
-   "54-2"
+   "WV-2"
   ],
   "state_senate": [
-   "54 State Senate District 13",
-   "54 State Senate District 2"
+   "WV State Senate District 13",
+   "WV State Senate District 2"
   ],
   "state_house": [
-   "54 Delegate District 77"
+   "WV Delegate District 77"
   ],
   "school_district": []
  },
@@ -118,7 +118,7 @@
    ]
   },
   "congressional_district": {
-   "54-2": [
+   "WV-2": [
     -80.4222,
     39.4356,
     -79.7638,
@@ -126,13 +126,13 @@
    ]
   },
   "state_senate": {
-   "54 State Senate District 13": [
+   "WV State Senate District 13": [
     -80.0471,
     39.4356,
     -79.794,
     39.6883
    ],
-   "54 State Senate District 2": [
+   "WV State Senate District 2": [
     -80.4222,
     39.5197,
     -79.7638,
@@ -140,37 +140,37 @@
    ]
   },
   "state_house": {
-   "54 Delegate District 77": [
+   "WV Delegate District 77": [
     -80.4222,
     39.4356,
     -79.8947,
     39.7214
    ],
-   "54 Delegate District 78": [
+   "WV Delegate District 78": [
     -79.9934,
     39.4819,
     -79.7937,
     39.6681
    ],
-   "54 Delegate District 79": [
+   "WV Delegate District 79": [
     -79.9715,
     39.6058,
     -79.9035,
     39.6429
    ],
-   "54 Delegate District 80": [
+   "WV Delegate District 80": [
     -80.0136,
     39.6127,
     -79.9549,
     39.6808
    ],
-   "54 Delegate District 81": [
+   "WV Delegate District 81": [
     -79.9633,
     39.6234,
     -79.8947,
     39.669
    ],
-   "54 Delegate District 82": [
+   "WV Delegate District 82": [
     -79.9731,
     39.6157,
     -79.7638,

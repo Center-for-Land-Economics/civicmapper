@@ -6,9 +6,9 @@
  "state": "mn",
  "filename": "twincities-mn-parcels.parquet",
  "pmtilesFilename": "twincities-mn-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "twincities-mn-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "27053",
@@ -81,32 +81,32 @@
    "White Bear Lake"
   ],
   "congressional_district": [
-   "27-3",
-   "27-4",
-   "27-5",
-   "27-6"
+   "MN-3",
+   "MN-4",
+   "MN-5",
+   "MN-6"
   ],
   "state_senate": [
-   "27 State Senate District 29",
-   "27 State Senate District 30",
-   "27 State Senate District 34",
-   "27 State Senate District 36",
-   "27 State Senate District 39",
-   "27 State Senate District 44",
-   "27 State Senate District 47",
-   "27 State Senate District 65"
+   "MN State Senate District 29",
+   "MN State Senate District 30",
+   "MN State Senate District 34",
+   "MN State Senate District 36",
+   "MN State Senate District 39",
+   "MN State Senate District 44",
+   "MN State Senate District 47",
+   "MN State Senate District 65"
   ],
   "state_house": [
-   "27 State House District 29A",
-   "27 State House District 30A",
-   "27 State House District 34B",
-   "27 State House District 36A",
-   "27 State House District 36B",
-   "27 State House District 39A",
-   "27 State House District 39B",
-   "27 State House District 44B",
-   "27 State House District 47A",
-   "27 State House District 65B"
+   "MN State House District 29A",
+   "MN State House District 30A",
+   "MN State House District 34B",
+   "MN State House District 36A",
+   "MN State House District 36B",
+   "MN State House District 39A",
+   "MN State House District 39B",
+   "MN State House District 44B",
+   "MN State House District 47A",
+   "MN State House District 65B"
   ],
   "school_district": [
    "Anoka-Hennepin Public School District",
@@ -524,25 +524,25 @@
    ]
   },
   "congressional_district": {
-   "27-3": [
+   "MN-3": [
     -93.7684,
     44.7851,
     -93.1973,
     45.2466
    ],
-   "27-4": [
+   "MN-4": [
     -93.2281,
     44.8874,
     -92.9842,
     45.1245
    ],
-   "27-5": [
+   "MN-5": [
     -93.4105,
     44.8617,
     -93.1772,
     45.0872
    ],
-   "27-6": [
+   "MN-6": [
     -93.7378,
     45.0807,
     -93.6299,
@@ -550,157 +550,157 @@
    ]
   },
   "state_senate": {
-   "27 State Senate District 29": [
+   "MN State Senate District 29": [
     -93.7378,
     45.0807,
     -93.7173,
     45.0975
    ],
-   "27 State Senate District 30": [
+   "MN State Senate District 30": [
     -93.6764,
     45.1451,
     -93.6299,
     45.1742
    ],
-   "27 State Senate District 34": [
+   "MN State Senate District 34": [
     -93.6589,
     45.0717,
     -93.2783,
     45.2466
    ],
-   "27 State Senate District 36": [
+   "MN State Senate District 36": [
     -93.1273,
     45.0341,
     -92.9845,
     45.1241
    ],
-   "27 State Senate District 37": [
+   "MN State Senate District 37": [
     -93.7675,
     44.977,
     -93.4007,
     45.1529
    ],
-   "27 State Senate District 38": [
+   "MN State Senate District 38": [
     -93.4136,
     45.0403,
     -93.2807,
     45.1236
    ],
-   "27 State Senate District 39": [
+   "MN State Senate District 39": [
     -93.2281,
     45.006,
     -93.1826,
     45.1162
    ],
-   "27 State Senate District 40": [
+   "MN State Senate District 40": [
     -93.228,
     44.9918,
     -93.1059,
     45.1245
    ],
-   "27 State Senate District 42": [
+   "MN State Senate District 42": [
     -93.5226,
     44.9782,
     -93.4006,
     45.0846
    ],
-   "27 State Senate District 43": [
+   "MN State Senate District 43": [
     -93.4208,
     44.9665,
     -93.3184,
     45.0657
    ],
-   "27 State Senate District 44": [
+   "MN State Senate District 44": [
     -93.1063,
     44.9698,
     -92.9848,
     45.0431
    ],
-   "27 State Senate District 45": [
+   "MN State Senate District 45": [
     -93.7684,
     44.8907,
     -93.3987,
     45.0006
    ],
-   "27 State Senate District 46": [
+   "MN State Senate District 46": [
     -93.4289,
     44.8875,
     -93.3287,
     44.9785
    ],
-   "27 State Senate District 47": [
+   "MN State Senate District 47": [
     -93.0051,
     44.8908,
     -92.9842,
     44.9811
    ],
-   "27 State Senate District 49": [
+   "MN State Senate District 49": [
     -93.5233,
     44.7987,
     -93.3984,
     44.9317
    ],
-   "27 State Senate District 50": [
+   "MN State Senate District 50": [
     -93.3995,
     44.7851,
     -93.3086,
     44.9306
    ],
-   "27 State Senate District 51": [
+   "MN State Senate District 51": [
     -93.3317,
     44.7911,
     -93.1772,
     44.9054
    ],
-   "27 State Senate District 59": [
+   "MN State Senate District 59": [
     -93.3232,
     44.97,
     -93.2454,
     45.0513
    ],
-   "27 State Senate District 60": [
+   "MN State Senate District 60": [
     -93.2834,
     44.96,
     -93.2076,
     45.0357
    ],
-   "27 State Senate District 61": [
+   "MN State Senate District 61": [
     -93.3291,
     44.8943,
     -93.253,
     44.982
    ],
-   "27 State Senate District 62": [
+   "MN State Senate District 62": [
     -93.2883,
     44.916,
     -93.2383,
     44.9668
    ],
-   "27 State Senate District 63": [
+   "MN State Senate District 63": [
     -93.3188,
     44.8904,
     -93.194,
     44.9673
    ],
-   "27 State Senate District 64": [
+   "MN State Senate District 64": [
     -93.2078,
     44.8874,
     -93.1043,
     44.9597
    ],
-   "27 State Senate District 65": [
+   "MN State Senate District 65": [
     -93.167,
     44.9195,
     -93.0494,
     44.9774
    ],
-   "27 State Senate District 66": [
+   "MN State Senate District 66": [
     -93.2078,
     44.9516,
     -93.066,
     45.0104
    ],
-   "27 State Senate District 67": [
+   "MN State Senate District 67": [
     -93.0789,
     44.8907,
     -93.0043,
@@ -708,295 +708,295 @@
    ]
   },
   "state_house": {
-   "27 State House District 29A": [
+   "MN State House District 29A": [
     -93.7378,
     45.0807,
     -93.7173,
     45.0975
    ],
-   "27 State House District 30A": [
+   "MN State House District 30A": [
     -93.6764,
     45.1451,
     -93.6299,
     45.1742
    ],
-   "27 State House District 34A": [
+   "MN State House District 34A": [
     -93.6589,
     45.1519,
     -93.3523,
     45.2466
    ],
-   "27 State House District 34B": [
+   "MN State House District 34B": [
     -93.4021,
     45.0717,
     -93.2783,
     45.1702
    ],
-   "27 State House District 36A": [
+   "MN State House District 36A": [
     -93.1273,
     45.0791,
     -92.9845,
     45.1241
    ],
-   "27 State House District 36B": [
+   "MN State House District 36B": [
     -93.1065,
     45.0341,
     -92.9845,
     45.1019
    ],
-   "27 State House District 37A": [
+   "MN State House District 37A": [
     -93.7675,
     44.977,
     -93.4745,
     45.1529
    ],
-   "27 State House District 37B": [
+   "MN State House District 37B": [
     -93.5051,
     45.0647,
     -93.4007,
     45.1527
    ],
-   "27 State House District 38A": [
+   "MN State House District 38A": [
     -93.4136,
     45.0656,
     -93.3359,
     45.1236
    ],
-   "27 State House District 38B": [
+   "MN State House District 38B": [
     -93.3564,
     45.0403,
     -93.2807,
     45.0995
    ],
-   "27 State House District 39A": [
+   "MN State House District 39A": [
     -93.2281,
     45.1114,
     -93.2211,
     45.1162
    ],
-   "27 State House District 39B": [
+   "MN State House District 39B": [
     -93.2274,
     45.006,
     -93.1826,
     45.0754
    ],
-   "27 State House District 40A": [
+   "MN State House District 40A": [
     -93.228,
     45.0358,
     -93.1069,
     45.1245
    ],
-   "27 State House District 40B": [
+   "MN State House District 40B": [
     -93.2081,
     44.9918,
     -93.1059,
     45.0896
    ],
-   "27 State House District 42A": [
+   "MN State House District 42A": [
     -93.5226,
     44.9782,
     -93.4185,
     45.0846
    ],
-   "27 State House District 42B": [
+   "MN State House District 42B": [
     -93.4818,
     44.9879,
     -93.4006,
     45.0664
    ],
-   "27 State House District 43A": [
+   "MN State House District 43A": [
     -93.4008,
     45.0073,
     -93.3384,
     45.0657
    ],
-   "27 State House District 43B": [
+   "MN State House District 43B": [
     -93.4208,
     44.9665,
     -93.3184,
     45.0424
    ],
-   "27 State House District 44A": [
+   "MN State House District 44A": [
     -93.1063,
     44.9776,
     -92.9847,
     45.0431
    ],
-   "27 State House District 44B": [
+   "MN State House District 44B": [
     -93.0161,
     44.9698,
     -92.9847,
     45.0319
    ],
-   "27 State House District 45A": [
+   "MN State House District 45A": [
     -93.7684,
     44.8907,
     -93.5224,
     45.0006
    ],
-   "27 State House District 45B": [
+   "MN State House District 45B": [
     -93.5583,
     44.898,
     -93.3987,
     44.9823
    ],
-   "27 State House District 46A": [
+   "MN State House District 46A": [
     -93.4105,
     44.9304,
     -93.3287,
     44.9785
    ],
-   "27 State House District 46B": [
+   "MN State House District 46B": [
     -93.4289,
     44.8875,
     -93.339,
     44.9496
    ],
-   "27 State House District 47A": [
+   "MN State House District 47A": [
     -93.0051,
     44.8908,
     -92.9842,
     44.9811
    ],
-   "27 State House District 49A": [
+   "MN State House District 49A": [
     -93.5233,
     44.8584,
     -93.3995,
     44.9317
    ],
-   "27 State House District 49B": [
+   "MN State House District 49B": [
     -93.5208,
     44.7987,
     -93.3984,
     44.8906
    ],
-   "27 State House District 50A": [
+   "MN State House District 50A": [
     -93.3995,
     44.8515,
     -93.3087,
     44.9306
    ],
-   "27 State House District 50B": [
+   "MN State House District 50B": [
     -93.3991,
     44.7851,
     -93.3086,
     44.862
    ],
-   "27 State House District 51A": [
+   "MN State House District 51A": [
     -93.3188,
     44.8617,
     -93.1772,
     44.9054
    ],
-   "27 State House District 51B": [
+   "MN State House District 51B": [
     -93.3317,
     44.7911,
     -93.1973,
     44.8621
    ],
-   "27 State House District 59A": [
+   "MN State House District 59A": [
     -93.3232,
     44.999,
     -93.2744,
     45.0513
    ],
-   "27 State House District 59B": [
+   "MN State House District 59B": [
     -93.3185,
     44.97,
     -93.2454,
     45.0129
    ],
-   "27 State House District 60A": [
+   "MN State House District 60A": [
     -93.2834,
     44.9878,
     -93.2076,
     45.0357
    ],
-   "27 State House District 60B": [
+   "MN State House District 60B": [
     -93.2567,
     44.96,
     -93.2076,
     44.9915
    ],
-   "27 State House District 61A": [
+   "MN State House District 61A": [
     -93.3289,
     44.9485,
     -93.253,
     44.982
    ],
-   "27 State House District 61B": [
+   "MN State House District 61B": [
     -93.3291,
     44.8943,
     -93.2881,
     44.9519
    ],
-   "27 State House District 62A": [
+   "MN State House District 62A": [
     -93.2883,
     44.9304,
     -93.2625,
     44.9668
    ],
-   "27 State House District 62B": [
+   "MN State House District 62B": [
     -93.2883,
     44.916,
     -93.2383,
     44.966
    ],
-   "27 State House District 63A": [
+   "MN State House District 63A": [
     -93.252,
     44.9163,
     -93.1998,
     44.9673
    ],
-   "27 State House District 63B": [
+   "MN State House District 63B": [
     -93.3188,
     44.8904,
     -93.194,
     44.9251
    ],
-   "27 State House District 64A": [
+   "MN State House District 64A": [
     -93.2078,
     44.9269,
     -93.1043,
     44.9597
    ],
-   "27 State House District 64B": [
+   "MN State House District 64B": [
     -93.2014,
     44.8874,
     -93.1159,
     44.9343
    ],
-   "27 State House District 65A": [
+   "MN State House District 65A": [
     -93.167,
     44.9474,
     -93.0888,
     44.9774
    ],
-   "27 State House District 65B": [
+   "MN State House District 65B": [
     -93.1286,
     44.9195,
     -93.0494,
     44.9667
    ],
-   "27 State House District 66A": [
+   "MN State House District 66A": [
     -93.2078,
     44.9516,
     -93.1363,
     45.0104
    ],
-   "27 State House District 66B": [
+   "MN State House District 66B": [
     -93.1553,
     44.9648,
     -93.066,
     44.992
    ],
-   "27 State House District 67A": [
+   "MN State House District 67A": [
     -93.0761,
     44.963,
     -93.0051,
     44.992
    ],
-   "27 State House District 67B": [
+   "MN State House District 67B": [
     -93.0789,
     44.8907,
     -93.0043,

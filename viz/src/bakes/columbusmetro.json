@@ -6,9 +6,9 @@
  "state": "oh",
  "filename": "columbusmetro-oh-parcels.parquet",
  "pmtilesFilename": "columbusmetro-oh-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "columbusmetro-oh-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "39049",
@@ -71,13 +71,13 @@
    "Westerville"
   ],
   "congressional_district": [
-   "39-15"
+   "OH-15"
   ],
   "state_senate": [
-   "39 State Senate District 3"
+   "OH State Senate District 3"
   ],
   "state_house": [
-   "39 State House District 12"
+   "OH State House District 12"
   ],
   "school_district": [
    "Canal Winchester Local School District",
@@ -272,13 +272,13 @@
    ]
   },
   "congressional_district": {
-   "39-15": [
+   "OH-15": [
     -83.2609,
     39.795,
     -82.7944,
     40.1431
    ],
-   "39-3": [
+   "OH-3": [
     -83.1045,
     39.9012,
     -82.7618,
@@ -286,25 +286,25 @@
    ]
   },
   "state_senate": {
-   "39 State Senate District 15": [
+   "OH State Senate District 15": [
     -83.0651,
     39.889,
     -82.7807,
     40.0606
    ],
-   "39 State Senate District 16": [
+   "OH State Senate District 16": [
     -83.2609,
     39.9635,
     -82.7618,
     40.1431
    ],
-   "39 State Senate District 25": [
+   "OH State Senate District 25": [
     -83.1836,
     39.9156,
     -82.8104,
     40.1259
    ],
-   "39 State Senate District 3": [
+   "OH State Senate District 3": [
     -83.252,
     39.795,
     -82.7727,
@@ -312,73 +312,73 @@
    ]
   },
   "state_house": {
-   "39 State House District 1": [
+   "OH State House District 1": [
     -83.0651,
     39.92,
     -82.8684,
     40.0103
    ],
-   "39 State House District 10": [
+   "OH State House District 10": [
     -83.1572,
     39.8044,
     -82.9676,
     39.9534
    ],
-   "39 State House District 11": [
+   "OH State House District 11": [
     -83.2609,
     39.9635,
     -83.0728,
     40.1431
    ],
-   "39 State House District 12": [
+   "OH State House District 12": [
     -83.252,
     39.8078,
     -83.1182,
     39.9797
    ],
-   "39 State House District 2": [
+   "OH State House District 2": [
     -83.0104,
     39.889,
     -82.7807,
     40.0098
    ],
-   "39 State House District 3": [
+   "OH State House District 3": [
     -83.0202,
     39.9943,
     -82.888,
     40.0606
    ],
-   "39 State House District 4": [
+   "OH State House District 4": [
     -82.9716,
     39.985,
     -82.7618,
     40.1349
    ],
-   "39 State House District 5": [
+   "OH State House District 5": [
     -83.0327,
     39.795,
     -82.7727,
     39.9871
    ],
-   "39 State House District 6": [
+   "OH State House District 6": [
     -83.1836,
     39.9156,
     -83.0585,
     40.0209
    ],
-   "39 State House District 7": [
+   "OH State House District 7": [
     -83.1125,
     39.9622,
     -82.9931,
     40.0682
    ],
-   "39 State House District 8": [
+   "OH State House District 8": [
     -83.1142,
     40.0328,
     -82.97,
     40.1389
    ],
-   "39 State House District 9": [
+   "OH State House District 9": [
     -83.0029,
     40.0476,
     -82.8104,

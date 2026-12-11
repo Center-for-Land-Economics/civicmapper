@@ -6,9 +6,9 @@
  "state": "wa",
  "filename": "olympiametro-wa-parcels.parquet",
  "pmtilesFilename": "olympiametro-wa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "olympiametro-wa-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "53067",
@@ -59,20 +59,20 @@
   "county": [],
   "jurisdiction": [],
   "congressional_district": [
-   "53-10",
-   "53-3"
+   "WA-10",
+   "WA-3"
   ],
   "state_senate": [
-   "53 Legislative (Senate) District 19",
-   "53 Legislative (Senate) District 2",
-   "53 Legislative (Senate) District 20",
-   "53 Legislative (Senate) District 35"
+   "WA Legislative (Senate) District 19",
+   "WA Legislative (Senate) District 2",
+   "WA Legislative (Senate) District 20",
+   "WA Legislative (Senate) District 35"
   ],
   "state_house": [
-   "53 Legislative (House) District 19",
-   "53 Legislative (House) District 2",
-   "53 Legislative (House) District 20",
-   "53 Legislative (House) District 35"
+   "WA Legislative (House) District 19",
+   "WA Legislative (House) District 2",
+   "WA Legislative (House) District 20",
+   "WA Legislative (House) District 35"
   ],
   "school_district": [
    "Centralia School District",
@@ -140,13 +140,13 @@
    ]
   },
   "congressional_district": {
-   "53-10": [
+   "WA-10": [
     -123.2031,
     46.8096,
     -122.5604,
     47.1942
    ],
-   "53-3": [
+   "WA-3": [
     -123.161,
     46.762,
     -122.2031,
@@ -154,31 +154,31 @@
    ]
   },
   "state_senate": {
-   "53 Legislative (Senate) District 19": [
+   "WA Legislative (Senate) District 19": [
     -123.161,
     46.7639,
     -122.9891,
     46.8416
    ],
-   "53 Legislative (Senate) District 2": [
+   "WA Legislative (Senate) District 2": [
     -122.8949,
     46.762,
     -122.2031,
     47.0717
    ],
-   "53 Legislative (Senate) District 20": [
+   "WA Legislative (Senate) District 20": [
     -123.0103,
     46.7633,
     -122.7669,
     46.851
    ],
-   "53 Legislative (Senate) District 22": [
+   "WA Legislative (Senate) District 22": [
     -123.0113,
     46.9397,
     -122.6922,
     47.1942
    ],
-   "53 Legislative (Senate) District 35": [
+   "WA Legislative (Senate) District 35": [
     -123.2031,
     46.8025,
     -122.6716,
@@ -186,31 +186,31 @@
    ]
   },
   "state_house": {
-   "53 Legislative (House) District 19": [
+   "WA Legislative (House) District 19": [
     -123.161,
     46.7639,
     -122.9891,
     46.8416
    ],
-   "53 Legislative (House) District 2": [
+   "WA Legislative (House) District 2": [
     -122.8949,
     46.762,
     -122.2031,
     47.0717
    ],
-   "53 Legislative (House) District 20": [
+   "WA Legislative (House) District 20": [
     -123.0103,
     46.7633,
     -122.7669,
     46.851
    ],
-   "53 Legislative (House) District 22": [
+   "WA Legislative (House) District 22": [
     -123.0113,
     46.9397,
     -122.6922,
     47.1942
    ],
-   "53 Legislative (House) District 35": [
+   "WA Legislative (House) District 35": [
     -123.2031,
     46.8025,
     -122.6716,

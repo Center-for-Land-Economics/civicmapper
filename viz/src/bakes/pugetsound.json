@@ -6,9 +6,9 @@
  "state": "wa",
  "filename": "pugetsound-wa-parcels.parquet",
  "pmtilesFilename": "pugetsound-wa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "pugetsound-wa-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "53033",
@@ -71,24 +71,24 @@
    "Bothell"
   ],
   "congressional_district": [
-   "53-1",
-   "53-10",
-   "53-6",
-   "53-8"
+   "WA-1",
+   "WA-10",
+   "WA-6",
+   "WA-8"
   ],
   "state_senate": [
-   "53 Legislative (Senate) District 1",
-   "53 Legislative (Senate) District 12",
-   "53 Legislative (Senate) District 2",
-   "53 Legislative (Senate) District 26",
-   "53 Legislative (Senate) District 32"
+   "WA Legislative (Senate) District 1",
+   "WA Legislative (Senate) District 12",
+   "WA Legislative (Senate) District 2",
+   "WA Legislative (Senate) District 26",
+   "WA Legislative (Senate) District 32"
   ],
   "state_house": [
-   "53 Legislative (House) District 1",
-   "53 Legislative (House) District 12",
-   "53 Legislative (House) District 2",
-   "53 Legislative (House) District 26",
-   "53 Legislative (House) District 32"
+   "WA Legislative (House) District 1",
+   "WA Legislative (House) District 12",
+   "WA Legislative (House) District 2",
+   "WA Legislative (House) District 26",
+   "WA Legislative (House) District 32"
   ],
   "school_district": [
    "Eatonville School District",
@@ -480,37 +480,37 @@
    ]
   },
   "congressional_district": {
-   "53-1": [
+   "WA-1": [
     -122.2761,
     47.5943,
     -122.079,
     47.7771
    ],
-   "53-10": [
+   "WA-10": [
     -122.7597,
     46.9438,
     -122.1869,
     47.2576
    ],
-   "53-6": [
+   "WA-6": [
     -122.8529,
     47.1413,
     -122.2938,
     47.4037
    ],
-   "53-7": [
+   "WA-7": [
     -122.5417,
     47.3173,
     -122.2297,
     47.7779
    ],
-   "53-8": [
+   "WA-8": [
     -122.5662,
     46.7284,
     -121.0659,
     47.7806
    ],
-   "53-9": [
+   "WA-9": [
     -122.4373,
     47.2572,
     -122.0965,
@@ -518,139 +518,139 @@
    ]
   },
   "state_senate": {
-   "53 Legislative (Senate) District 1": [
+   "WA Legislative (Senate) District 1": [
     -122.3139,
     47.7043,
     -122.0747,
     47.7774
    ],
-   "53 Legislative (Senate) District 11": [
+   "WA Legislative (Senate) District 11": [
     -122.3184,
     47.4007,
     -122.1087,
     47.5394
    ],
-   "53 Legislative (Senate) District 12": [
+   "WA Legislative (Senate) District 12": [
     -121.9847,
     47.3954,
     -121.0659,
     47.7806
    ],
-   "53 Legislative (Senate) District 2": [
+   "WA Legislative (Senate) District 2": [
     -122.5722,
     46.7284,
     -121.4425,
     47.1186
    ],
-   "53 Legislative (Senate) District 25": [
+   "WA Legislative (Senate) District 25": [
     -122.4157,
     47.0785,
     -122.2124,
     47.2377
    ],
-   "53 Legislative (Senate) District 26": [
+   "WA Legislative (Senate) District 26": [
     -122.8529,
     47.1413,
     -122.5284,
     47.4037
    ],
-   "53 Legislative (Senate) District 27": [
+   "WA Legislative (Senate) District 27": [
     -122.5654,
     47.2062,
     -122.3204,
     47.3337
    ],
-   "53 Legislative (Senate) District 28": [
+   "WA Legislative (Senate) District 28": [
     -122.7597,
     46.9642,
     -122.3695,
     47.2513
    ],
-   "53 Legislative (Senate) District 29": [
+   "WA Legislative (Senate) District 29": [
     -122.5215,
     47.0825,
     -122.3768,
     47.241
    ],
-   "53 Legislative (Senate) District 30": [
+   "WA Legislative (Senate) District 30": [
     -122.4373,
     47.2572,
     -122.208,
     47.3677
    ],
-   "53 Legislative (Senate) District 31": [
+   "WA Legislative (Senate) District 31": [
     -122.3403,
     46.9074,
     -121.3742,
     47.3064
    ],
-   "53 Legislative (Senate) District 32": [
+   "WA Legislative (Senate) District 32": [
     -122.4381,
     47.7065,
     -122.2922,
     47.7779
    ],
-   "53 Legislative (Senate) District 33": [
+   "WA Legislative (Senate) District 33": [
     -122.4101,
     47.3461,
     -122.1969,
     47.4958
    ],
-   "53 Legislative (Senate) District 34": [
+   "WA Legislative (Senate) District 34": [
     -122.5417,
     47.3173,
     -122.2914,
     47.6091
    ],
-   "53 Legislative (Senate) District 36": [
+   "WA Legislative (Senate) District 36": [
     -122.4598,
     47.5981,
     -122.3381,
     47.7293
    ],
-   "53 Legislative (Senate) District 37": [
+   "WA Legislative (Senate) District 37": [
     -122.329,
     47.4793,
     -122.2181,
     47.6214
    ],
-   "53 Legislative (Senate) District 41": [
+   "WA Legislative (Senate) District 41": [
     -122.2668,
     47.5085,
     -121.9646,
     47.62
    ],
-   "53 Legislative (Senate) District 43": [
+   "WA Legislative (Senate) District 43": [
     -122.4009,
     47.6037,
     -122.2394,
     47.6685
    ],
-   "53 Legislative (Senate) District 45": [
+   "WA Legislative (Senate) District 45": [
     -122.2623,
     47.5905,
     -121.9069,
     47.7763
    ],
-   "53 Legislative (Senate) District 46": [
+   "WA Legislative (Senate) District 46": [
     -122.3515,
     47.6588,
     -122.2297,
     47.7341
    ],
-   "53 Legislative (Senate) District 47": [
+   "WA Legislative (Senate) District 47": [
     -122.2712,
     47.2994,
     -122.0459,
     47.4401
    ],
-   "53 Legislative (Senate) District 48": [
+   "WA Legislative (Senate) District 48": [
     -122.2636,
     47.5968,
     -122.079,
     47.6969
    ],
-   "53 Legislative (Senate) District 5": [
+   "WA Legislative (Senate) District 5": [
     -122.1642,
     47.0844,
     -121.2976,
@@ -658,139 +658,139 @@
    ]
   },
   "state_house": {
-   "53 Legislative (House) District 1": [
+   "WA Legislative (House) District 1": [
     -122.3139,
     47.7043,
     -122.0747,
     47.7774
    ],
-   "53 Legislative (House) District 11": [
+   "WA Legislative (House) District 11": [
     -122.3184,
     47.4007,
     -122.1087,
     47.5394
    ],
-   "53 Legislative (House) District 12": [
+   "WA Legislative (House) District 12": [
     -121.9847,
     47.3954,
     -121.0659,
     47.7806
    ],
-   "53 Legislative (House) District 2": [
+   "WA Legislative (House) District 2": [
     -122.5722,
     46.7284,
     -121.4425,
     47.1186
    ],
-   "53 Legislative (House) District 25": [
+   "WA Legislative (House) District 25": [
     -122.4157,
     47.0785,
     -122.2124,
     47.2377
    ],
-   "53 Legislative (House) District 26": [
+   "WA Legislative (House) District 26": [
     -122.8529,
     47.1413,
     -122.5284,
     47.4037
    ],
-   "53 Legislative (House) District 27": [
+   "WA Legislative (House) District 27": [
     -122.5654,
     47.2062,
     -122.3204,
     47.3337
    ],
-   "53 Legislative (House) District 28": [
+   "WA Legislative (House) District 28": [
     -122.7597,
     46.9642,
     -122.3695,
     47.2513
    ],
-   "53 Legislative (House) District 29": [
+   "WA Legislative (House) District 29": [
     -122.5215,
     47.0825,
     -122.3768,
     47.241
    ],
-   "53 Legislative (House) District 30": [
+   "WA Legislative (House) District 30": [
     -122.4373,
     47.2572,
     -122.208,
     47.3677
    ],
-   "53 Legislative (House) District 31": [
+   "WA Legislative (House) District 31": [
     -122.3403,
     46.9074,
     -121.3742,
     47.3064
    ],
-   "53 Legislative (House) District 32": [
+   "WA Legislative (House) District 32": [
     -122.4381,
     47.7065,
     -122.2922,
     47.7779
    ],
-   "53 Legislative (House) District 33": [
+   "WA Legislative (House) District 33": [
     -122.4101,
     47.3461,
     -122.1969,
     47.4958
    ],
-   "53 Legislative (House) District 34": [
+   "WA Legislative (House) District 34": [
     -122.5417,
     47.3173,
     -122.2914,
     47.6091
    ],
-   "53 Legislative (House) District 36": [
+   "WA Legislative (House) District 36": [
     -122.4598,
     47.5981,
     -122.3381,
     47.7293
    ],
-   "53 Legislative (House) District 37": [
+   "WA Legislative (House) District 37": [
     -122.329,
     47.4793,
     -122.2181,
     47.6214
    ],
-   "53 Legislative (House) District 41": [
+   "WA Legislative (House) District 41": [
     -122.2668,
     47.5085,
     -121.9646,
     47.62
    ],
-   "53 Legislative (House) District 43": [
+   "WA Legislative (House) District 43": [
     -122.4009,
     47.6037,
     -122.2394,
     47.6685
    ],
-   "53 Legislative (House) District 45": [
+   "WA Legislative (House) District 45": [
     -122.2623,
     47.5905,
     -121.9069,
     47.7763
    ],
-   "53 Legislative (House) District 46": [
+   "WA Legislative (House) District 46": [
     -122.3515,
     47.6588,
     -122.2297,
     47.7341
    ],
-   "53 Legislative (House) District 47": [
+   "WA Legislative (House) District 47": [
     -122.2712,
     47.2994,
     -122.0459,
     47.4401
    ],
-   "53 Legislative (House) District 48": [
+   "WA Legislative (House) District 48": [
     -122.2636,
     47.5968,
     -122.079,
     47.6969
    ],
-   "53 Legislative (House) District 5": [
+   "WA Legislative (House) District 5": [
     -122.1642,
     47.0844,
     -121.2976,

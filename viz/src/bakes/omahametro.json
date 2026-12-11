@@ -6,9 +6,9 @@
  "state": "ne",
  "filename": "omahametro-ne-parcels.parquet",
  "pmtilesFilename": "omahametro-ne-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "omahametro-ne-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "31055",
@@ -59,11 +59,11 @@
   "county": [],
   "jurisdiction": [],
   "congressional_district": [
-   "31-2"
+   "NE-2"
   ],
   "state_senate": [
-   "31 State Senate District 15",
-   "31 State Senate District 36"
+   "NE State Senate District 15",
+   "NE State Senate District 36"
   ],
   "state_house": [],
   "school_district": [
@@ -131,7 +131,7 @@
    ]
   },
   "congressional_district": {
-   "31-2": [
+   "NE-2": [
     -96.4707,
     41.19,
     -95.8711,
@@ -139,97 +139,97 @@
    ]
   },
   "state_senate": {
-   "31 State Senate District 10": [
+   "NE State Senate District 10": [
     -96.1584,
     41.2851,
     -96.0526,
     41.3356
    ],
-   "31 State Senate District 11": [
+   "NE State Senate District 11": [
     -95.9902,
     41.2679,
     -95.9182,
     41.3176
    ],
-   "31 State Senate District 12": [
+   "NE State Senate District 12": [
     -96.1582,
     41.1906,
     -96.0238,
     41.2261
    ],
-   "31 State Senate District 13": [
+   "NE State Senate District 13": [
     -96.1199,
     41.2744,
     -95.8711,
     41.3932
    ],
-   "31 State Senate District 15": [
+   "NE State Senate District 15": [
     -96.4707,
     41.2853,
     -96.1969,
     41.3933
    ],
-   "31 State Senate District 18": [
+   "NE State Senate District 18": [
     -96.2163,
     41.2921,
     -96.0334,
     41.3932
    ],
-   "31 State Senate District 20": [
+   "NE State Senate District 20": [
     -96.161,
     41.2214,
     -96.0239,
     41.2631
    ],
-   "31 State Senate District 31": [
+   "NE State Senate District 31": [
     -96.2157,
     41.1906,
     -96.1385,
     41.2343
    ],
-   "31 State Senate District 36": [
+   "NE State Senate District 36": [
     -96.2343,
     41.1904,
     -96.2061,
     41.2194
    ],
-   "31 State Senate District 39": [
+   "NE State Senate District 39": [
     -96.3656,
     41.19,
     -96.1821,
     41.3499
    ],
-   "31 State Senate District 4": [
+   "NE State Senate District 4": [
     -96.2158,
     41.2334,
     -96.1196,
     41.2922
    ],
-   "31 State Senate District 5": [
+   "NE State Senate District 5": [
     -96.0239,
     41.1907,
     -95.9398,
     41.2392
    ],
-   "31 State Senate District 6": [
+   "NE State Senate District 6": [
     -96.1389,
     41.2486,
     -96.0155,
     41.2922
    ],
-   "31 State Senate District 7": [
+   "NE State Senate District 7": [
     -95.956,
     41.191,
     -95.9107,
     41.2743
    ],
-   "31 State Senate District 8": [
+   "NE State Senate District 8": [
     -96.0614,
     41.2596,
     -95.9804,
     41.3162
    ],
-   "31 State Senate District 9": [
+   "NE State Senate District 9": [
     -96.0239,
     41.227,
     -95.9467,
