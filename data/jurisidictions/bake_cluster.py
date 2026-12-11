@@ -112,8 +112,18 @@ def county_parking(fips: str) -> Path | None:
     return hits[0] if hits else None
 
 
+def refuse_combined_value_parking(b: Bake) -> None:
+    """The Parking page prices a lot at its parcel's LAND value per unit area. A combined-value
+    bake (Oslo: Norway publishes only total property value) has no land value, so every lot beside
+    a building would carry part of the building's value (about 3-4x too high in Oslo)."""
+    if b.combined_value_only:
+        raise SystemExit(f"{b.key} is combined_value_only (total value, no land value): parking lots "
+                         "would be priced at total value per area. Not supported; see county_registry.py.")
+
+
 def mark_parking_lots(b: Bake) -> None:
     """Run apply_parking_category on each county parquet with that county's own lots."""
+    refuse_combined_value_parking(b)
     from build_county import parquet_path
     for fips in b.counties:
         lots = county_parking(fips)
@@ -193,6 +203,7 @@ def check_lot_regions(lots: gpd.GeoDataFrame, parcels: gpd.GeoDataFrame, fields:
 
 def bake_parking(b: Bake) -> Path:
     """Merge the counties' parking lots into one file for the bake (+ the page's metadata)."""
+    refuse_combined_value_parking(b)
     sys.path.insert(0, str(ROOT))
     from data.scripts.parking_lot_extraction import _overture_release_tag, compute_parking_metadata
     from region_tagging import county_boundary, tag_regions
@@ -275,7 +286,8 @@ def write_frontend(b: Bake, version: str | None, parking_version: str | None = N
         "pmtilesVersion": version or prev.get("pmtilesVersion") or f"{date.today()}-initial",
         **({"parkingFilename": f"{parking_stem(b)}.parquet",
             "parkingVersion": parking_version or prev.get("parkingVersion") or f"{date.today()}-initial"}
-           if (BAKE_DATA / f"{parking_stem(b)}.parquet").exists() or prev.get("parkingFilename") else {}),
+           if not b.combined_value_only and ((BAKE_DATA / f"{parking_stem(b)}.parquet").exists()
+                                             or prev.get("parkingFilename")) else {}),
         "counties": [{"fips": f, "name": COUNTIES[f].label, "view": COUNTIES[f].view} for f in b.counties],
         "sources": sources,
         "groups": groups,

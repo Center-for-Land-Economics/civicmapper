@@ -60,3 +60,14 @@ def test_check_flags_a_region_whose_lots_all_moved():
     assert problems and "Small Town" in problems[0]
     tag_lots_from_parcels(lots, parcels, ["jurisdiction"])
     assert check_lot_regions(lots, parcels, ["jurisdiction"]) == []
+
+
+def test_combined_value_bake_refuses_parking():
+    # Oslo has total value only: lots would be priced at total value per area.
+    import pytest
+    from bake_cluster import BAKES, bake_parking, mark_parking_lots
+    b = BAKES["oslometro"]
+    assert b.combined_value_only
+    for step in (bake_parking, mark_parking_lots):
+        with pytest.raises(SystemExit, match="combined_value_only"):
+            step(b)
