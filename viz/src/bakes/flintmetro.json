@@ -6,7 +6,7 @@
  "state": "mi",
  "filename": "flintmetro-mi-parcels.parquet",
  "pmtilesFilename": "flintmetro-mi-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "flintmetro-mi-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

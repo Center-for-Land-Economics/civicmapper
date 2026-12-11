@@ -6,7 +6,7 @@
  "state": "mi",
  "filename": "detroitmetro-mi-parcels.parquet",
  "pmtilesFilename": "detroitmetro-mi-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "detroitmetro-mi-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

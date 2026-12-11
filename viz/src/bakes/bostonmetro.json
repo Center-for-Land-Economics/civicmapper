@@ -6,7 +6,7 @@
  "state": "ma",
  "filename": "bostonmetro-ma-parcels.parquet",
  "pmtilesFilename": "bostonmetro-ma-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "bostonmetro-ma-parking-lots.parquet",
  "parkingVersion": "2026-12-10-initial",
  "counties": [

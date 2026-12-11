@@ -6,7 +6,7 @@
  "state": "oh",
  "filename": "cincinnatimetro-oh-parcels.parquet",
  "pmtilesFilename": "cincinnatimetro-oh-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "cincinnatimetro-oh-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

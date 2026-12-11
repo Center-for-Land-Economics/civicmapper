@@ -6,7 +6,7 @@
  "state": "pa",
  "filename": "greaterpittsburgh-pa-parcels.parquet",
  "pmtilesFilename": "greaterpittsburgh-pa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-county",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "counties": [
   {
    "fips": "42003",

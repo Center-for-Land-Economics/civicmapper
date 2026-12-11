@@ -6,7 +6,7 @@
  "state": "la",
  "filename": "neworleansmetro-la-parcels.parquet",
  "pmtilesFilename": "neworleansmetro-la-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-county",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "counties": [
   {
    "fips": "22071",

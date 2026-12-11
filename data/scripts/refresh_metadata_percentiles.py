@@ -65,7 +65,7 @@ def refresh_city(city_key: str, do_upload: bool, container: str, conn: str | Non
 
 
 def refresh_paths(label: str, ppath: Path, mpath: Path, out_path: Path, do_upload: bool, container: str,
-                  conn: str | None, drop_remnants: bool = False) -> bool:
+                  conn: str | None, drop_remnants: bool = False, region_only: bool = False) -> bool:
     if not mpath.exists():
         print(f"  ⏭  {label}: no metadata JSON ({mpath.name}) — skip (not a baked PMTiles city here, "
               f"or download/bake it first)")
@@ -78,6 +78,8 @@ def refresh_paths(label: str, ppath: Path, mpath: Path, out_path: Path, do_uploa
     gdf = gpd.read_parquet(ppath)
     if drop_remnants and "likely_remnant" in gdf.columns:
         gdf = gdf[gdf["likely_remnant"].fillna(0).astype(int) != 1]
+    if region_only:
+        return _region_only(label, gdf, meta, mpath, out_path, do_upload, container, conn)
     rows = compute_render_percentiles(gdf)
     if not rows:
         print(f"  ⚠  {label}: no render fields present in parquet — skip")
@@ -115,6 +117,31 @@ def refresh_paths(label: str, ppath: Path, mpath: Path, out_path: Path, do_uploa
     return True
 
 
+def _region_only(label, gdf, meta, mpath, out_path, do_upload, container, conn) -> bool:
+    """Add ONLY the region-curves sidecar + metadata["regionCurvesUrl"]; every other key of the
+    published metadata stays byte-for-byte as it was. Refuses when the parquet doesn't match the
+    metadata (region counts differ), i.e. the tiles were re-baked from a parquet we don't have."""
+    for field, g in (meta.get("groups") or {}).items():
+        if field in gdf.columns:
+            have = gdf[field].astype("string").value_counts().to_dict()
+            bad = {k: (n, have.get(k, 0)) for k, n in g.get("counts", {}).items() if have.get(k, 0) != n}
+            if bad:
+                print(f"  ⚠  {label}: parquet does not match the metadata ({field}: "
+                      f"{len(bad)} regions differ, e.g. {list(bad.items())[:2]}) — skip")
+                return False
+    region_path = write_region_curves(gdf, meta, out_path)
+    if not region_path:
+        print(f"  ⏭  {label}: no region groups — nothing to add")
+        return False
+    out_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    if do_upload and conn:
+        from azure.storage.blob import BlobServiceClient
+        cc = BlobServiceClient.from_connection_string(conn).get_container_client(container)
+        upload_file(cc, out_path, out_path.name, overwrite=True)
+        upload_file(cc, region_path, region_path.name, overwrite=True)
+    return True
+
+
 def _load_conn_string() -> str | None:
     conn = os.environ.get("AZURE_STORAGE_CONNECTION_STRING")
     if conn:
@@ -139,6 +166,9 @@ def main() -> None:
     ap.add_argument("--drop-remnants", action="store_true",
                     help="Drop likely_remnant=1 slivers first, matching a bake run with --drop-remnants "
                          "(every county bake).")
+    ap.add_argument("--region-curves-only", action="store_true",
+                    help="Only add the per-region curves sidecar (+ regionCurvesUrl); leave the "
+                         "published percentiles / curves as they are.")
     args = ap.parse_args()
 
     conn = _load_conn_string() if args.upload else None
@@ -146,7 +176,8 @@ def main() -> None:
         ppath = Path(args.file).expanduser()
         mpath = Path(args.metadata).expanduser() if args.metadata else ppath.with_name(ppath.stem + "-metadata.json")
         out = Path(args.out).expanduser() if args.out else mpath
-        ok = refresh_paths(ppath.stem, ppath, mpath, out, args.upload, args.container, conn, args.drop_remnants)
+        ok = refresh_paths(ppath.stem, ppath, mpath, out, args.upload, args.container, conn, args.drop_remnants,
+                           region_only=args.region_curves_only)
         if ok and not args.upload:
             print("Next: upload the patched JSON and bump the bake's pmtilesVersion (cache-bust).")
         return

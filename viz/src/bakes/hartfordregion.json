@@ -6,7 +6,7 @@
  "state": "ct",
  "filename": "hartfordregion-ct-parcels.parquet",
  "pmtilesFilename": "hartfordregion-ct-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "hartfordregion-ct-parking-lots.parquet",
  "parkingVersion": "2026-12-10-initial",
  "counties": [

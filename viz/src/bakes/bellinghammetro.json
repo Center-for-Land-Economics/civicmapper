@@ -6,7 +6,7 @@
  "state": "wa",
  "filename": "bellinghammetro-wa-parcels.parquet",
  "pmtilesFilename": "bellinghammetro-wa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "bellinghammetro-wa-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

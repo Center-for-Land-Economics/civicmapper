@@ -6,7 +6,7 @@
  "state": "tx",
  "filename": "laredometro-tx-parcels.parquet",
  "pmtilesFilename": "laredometro-tx-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "laredometro-tx-parking-lots.parquet",
  "parkingVersion": "2026-12-09-initial",
  "counties": [

@@ -6,7 +6,7 @@
  "state": "oh",
  "filename": "columbusmetro-oh-parcels.parquet",
  "pmtilesFilename": "columbusmetro-oh-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "columbusmetro-oh-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

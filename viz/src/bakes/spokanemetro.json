@@ -6,7 +6,7 @@
  "state": "wa",
  "filename": "spokanemetro-wa-parcels.parquet",
  "pmtilesFilename": "spokanemetro-wa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "spokanemetro-wa-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

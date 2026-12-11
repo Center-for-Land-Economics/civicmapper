@@ -6,7 +6,7 @@
  "state": "co",
  "filename": "pueblometro-co-parcels.parquet",
  "pmtilesFilename": "pueblometro-co-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "pueblometro-co-parking-lots.parquet",
  "parkingVersion": "2026-12-10-initial",
  "counties": [

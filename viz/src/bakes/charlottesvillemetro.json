@@ -6,7 +6,7 @@
  "state": "va",
  "filename": "charlottesvillemetro-va-parcels.parquet",
  "pmtilesFilename": "charlottesvillemetro-va-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-condos",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "charlottesvillemetro-va-parking-lots.parquet",
  "parkingVersion": "2026-12-09-legacy",
  "counties": [

@@ -6,7 +6,7 @@
  "state": "va",
  "filename": "harrisonburgmetro-va-parcels.parquet",
  "pmtilesFilename": "harrisonburgmetro-va-parcels.pmtiles",
- "pmtilesVersion": "2026-12-09-county",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "harrisonburgmetro-va-parking-lots.parquet",
  "parkingVersion": "2026-12-09-legacy",
  "counties": [

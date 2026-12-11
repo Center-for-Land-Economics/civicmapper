@@ -6,7 +6,7 @@
  "state": "mn",
  "filename": "twincities-mn-parcels.parquet",
  "pmtilesFilename": "twincities-mn-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-districts",
+ "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "twincities-mn-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [
