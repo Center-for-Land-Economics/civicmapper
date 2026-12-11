@@ -47,11 +47,12 @@ def flag_slivers(gdf, log=print):
            if "likely_remnant" in gdf.columns else np.zeros(len(gdf), int))
     imp = (pd.to_numeric(gdf["improvement_value"], errors="coerce").fillna(0).to_numpy(float)
            if "improvement_value" in gdf.columns else np.zeros(len(gdf)))
-    ok = np.isfinite(v) & (v > 0) & (old == 0)
-    if not ok.any():
+    pos = np.isfinite(v) & (v > 0)
+    if not pos.any():
         return gdf
-    p99 = float(np.percentile(v[ok], 99))
-    new = ok & (area < SLIVER_SQFT) & (((imp <= 0) & (v > p99)) | (v > 10 * p99))
+    # p99 over every priced parcel, flagged or not, so a second pass finds nothing new.
+    p99 = float(np.percentile(v[pos], 99))
+    new = pos & (old == 0) & (area < SLIVER_SQFT) & (((imp <= 0) & (v > p99)) | (v > 10 * p99))
     if new.any():
         log(f"  publish_guard: flagged {int(new.sum())} vacant/extreme slivers under "
             f"{SLIVER_SQFT:g} sq ft as likely_remnant (p99 ${p99:,.2f}/sq ft)")
