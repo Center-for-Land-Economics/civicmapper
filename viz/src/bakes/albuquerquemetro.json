@@ -6,9 +6,9 @@
  "state": "nm",
  "filename": "albuquerquemetro-nm-parcels.parquet",
  "pmtilesFilename": "albuquerquemetro-nm-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "albuquerquemetro-nm-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "35001",
@@ -62,20 +62,20 @@
    "Rio Rancho"
   ],
   "congressional_district": [
-   "35-1",
-   "35-2"
+   "NM-1",
+   "NM-2"
   ],
   "state_senate": [
-   "35 State Senate District 12",
-   "35 State Senate District 19",
-   "35 State Senate District 22",
-   "35 State Senate District 30",
-   "35 State Senate District 9"
+   "NM State Senate District 12",
+   "NM State Senate District 19",
+   "NM State Senate District 22",
+   "NM State Senate District 30",
+   "NM State Senate District 9"
   ],
   "state_house": [
-   "35 State House District 22",
-   "35 State House District 44",
-   "35 State House District 69"
+   "NM State House District 22",
+   "NM State House District 44",
+   "NM State House District 69"
   ],
   "school_district": [
    "Albuquerque Public Schools",
@@ -131,13 +131,13 @@
    ]
   },
   "congressional_district": {
-   "35-1": [
+   "NM-1": [
     -106.729,
     34.8693,
     -106.1497,
     35.218
    ],
-   "35-2": [
+   "NM-2": [
     -107.1972,
     34.8696,
     -106.3784,
@@ -145,103 +145,103 @@
    ]
   },
   "state_senate": {
-   "35 State Senate District 10": [
+   "NM State Senate District 10": [
     -106.7259,
     35.075,
     -106.574,
     35.2179
    ],
-   "35 State Senate District 11": [
+   "NM State Senate District 11": [
     -106.7639,
     35.0267,
     -106.6662,
     35.08
    ],
-   "35 State Senate District 12": [
+   "NM State Senate District 12": [
     -106.7277,
     35.184,
     -106.67,
     35.218
    ],
-   "35 State Senate District 13": [
+   "NM State Senate District 13": [
     -106.6719,
     35.0476,
     -106.584,
     35.1822
    ],
-   "35 State Senate District 14": [
+   "NM State Senate District 14": [
     -106.7603,
     34.9468,
     -106.3674,
     35.0697
    ],
-   "35 State Senate District 15": [
+   "NM State Senate District 15": [
     -106.6294,
     35.0977,
     -106.5396,
     35.1534
    ],
-   "35 State Senate District 16": [
+   "NM State Senate District 16": [
     -106.6442,
     34.989,
     -106.4624,
     35.107
    ],
-   "35 State Senate District 17": [
+   "NM State Senate District 17": [
     -106.5865,
     35.0574,
     -106.495,
     35.0946
    ],
-   "35 State Senate District 18": [
+   "NM State Senate District 18": [
     -106.5874,
     35.0872,
     -106.4981,
     35.1544
    ],
-   "35 State Senate District 19": [
+   "NM State Senate District 19": [
     -106.5777,
     34.8693,
     -106.1497,
     35.2179
    ],
-   "35 State Senate District 20": [
+   "NM State Senate District 20": [
     -106.548,
     35.0682,
     -106.4139,
     35.1971
    ],
-   "35 State Senate District 21": [
+   "NM State Senate District 21": [
     -106.5888,
     35.1377,
     -106.4824,
     35.2019
    ],
-   "35 State Senate District 22": [
+   "NM State Senate District 22": [
     -107.1972,
     34.87,
     -106.9255,
     35.2195
    ],
-   "35 State Senate District 23": [
+   "NM State Senate District 23": [
     -106.962,
     35.0333,
     -106.6784,
     35.2184
    ],
-   "35 State Senate District 26": [
+   "NM State Senate District 26": [
     -106.7541,
     35.065,
     -106.661,
     35.1393
    ],
-   "35 State Senate District 30": [
+   "NM State Senate District 30": [
     -107.0348,
     34.8696,
     -106.3784,
     35.068
    ],
-   "35 State Senate District 9": [
+   "NM State Senate District 9": [
     -106.681,
     35.181,
     -106.6425,
@@ -249,145 +249,145 @@
    ]
   },
   "state_house": {
-   "35 State House District 10": [
+   "NM State House District 10": [
     -106.7718,
     34.9468,
     -106.3674,
     35.0707
    ],
-   "35 State House District 11": [
+   "NM State House District 11": [
     -106.6927,
     35.0771,
     -106.6041,
     35.1458
    ],
-   "35 State House District 12": [
+   "NM State House District 12": [
     -106.7405,
     35.0133,
     -106.6576,
     35.0679
    ],
-   "35 State House District 13": [
+   "NM State House District 13": [
     -106.7603,
     35.0245,
     -106.7221,
     35.0738
    ],
-   "35 State House District 14": [
+   "NM State House District 14": [
     -106.7385,
     35.0478,
     -106.637,
     35.0954
    ],
-   "35 State House District 15": [
+   "NM State House District 15": [
     -106.6784,
     35.1238,
     -106.584,
     35.1971
    ],
-   "35 State House District 16": [
+   "NM State House District 16": [
     -106.7266,
     35.0844,
     -106.6784,
     35.1529
    ],
-   "35 State House District 17": [
+   "NM State House District 17": [
     -106.7022,
     35.1458,
     -106.6425,
     35.218
    ],
-   "35 State House District 18": [
+   "NM State House District 18": [
     -106.6399,
     35.0582,
     -106.5864,
     35.1076
    ],
-   "35 State House District 19": [
+   "NM State House District 19": [
     -106.5964,
     35.0582,
     -106.5504,
     35.0874
    ],
-   "35 State House District 20": [
+   "NM State House District 20": [
     -106.533,
     35.0427,
     -106.3918,
     35.1136
    ],
-   "35 State House District 21": [
+   "NM State House District 21": [
     -106.5687,
     35.0581,
     -106.4845,
     35.1017
    ],
-   "35 State House District 22": [
+   "NM State House District 22": [
     -106.5049,
     34.8693,
     -106.1497,
     35.2179
    ],
-   "35 State House District 24": [
+   "NM State House District 24": [
     -106.5689,
     35.0833,
     -106.5157,
     35.1307
    ],
-   "35 State House District 25": [
+   "NM State House District 25": [
     -106.622,
     35.0872,
     -106.5644,
     35.1328
    ],
-   "35 State House District 26": [
+   "NM State House District 26": [
     -106.9461,
     34.9567,
     -106.6905,
     35.1106
    ],
-   "35 State House District 27": [
+   "NM State House District 27": [
     -106.5872,
     35.1306,
     -106.514,
     35.1747
    ],
-   "35 State House District 28": [
+   "NM State House District 28": [
     -106.5246,
     35.0901,
     -106.48,
     35.1523
    ],
-   "35 State House District 29": [
+   "NM State House District 29": [
     -106.962,
     35.0333,
     -106.6857,
     35.2184
    ],
-   "35 State House District 30": [
+   "NM State House District 30": [
     -106.5888,
     35.1223,
     -106.5315,
     35.1603
    ],
-   "35 State House District 31": [
+   "NM State House District 31": [
     -106.584,
     35.1401,
     -106.4716,
     35.2179
    ],
-   "35 State House District 44": [
+   "NM State House District 44": [
     -106.6434,
     35.1744,
     -106.574,
     35.2179
    ],
-   "35 State House District 68": [
+   "NM State House District 68": [
     -106.7631,
     35.179,
     -106.6752,
     35.218
    ],
-   "35 State House District 69": [
+   "NM State House District 69": [
     -107.1972,
     34.8696,
     -106.3784,

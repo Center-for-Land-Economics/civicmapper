@@ -6,9 +6,9 @@
  "state": "in",
  "filename": "southbendmetro-in-parcels.parquet",
  "pmtilesFilename": "southbendmetro-in-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "southbendmetro-in-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "18141",
@@ -59,16 +59,16 @@
   "county": [],
   "jurisdiction": [],
   "congressional_district": [
-   "18-2"
+   "IN-2"
   ],
   "state_senate": [
-   "18 State Senate District 11",
-   "18 State Senate District 8",
-   "18 State Senate District 9"
+   "IN State Senate District 11",
+   "IN State Senate District 8",
+   "IN State Senate District 9"
   ],
   "state_house": [
-   "18 State House District 21",
-   "18 State House District 7"
+   "IN State House District 21",
+   "IN State House District 7"
   ],
   "school_district": [
    "John Glenn School Corporation",
@@ -148,7 +148,7 @@
    ]
   },
   "congressional_district": {
-   "18-2": [
+   "IN-2": [
     -86.5267,
     41.4329,
     -86.0594,
@@ -156,25 +156,25 @@
    ]
   },
   "state_senate": {
-   "18 State Senate District 10": [
+   "IN State Senate District 10": [
     -86.5267,
     41.5634,
     -86.1964,
     41.7605
    ],
-   "18 State Senate District 11": [
+   "IN State Senate District 11": [
     -86.2736,
     41.6638,
     -86.0615,
     41.7607
    ],
-   "18 State Senate District 8": [
+   "IN State Senate District 8": [
     -86.5251,
     41.4329,
     -86.185,
     41.5646
    ],
-   "18 State Senate District 9": [
+   "IN State Senate District 9": [
     -86.2158,
     41.4788,
     -86.0594,
@@ -182,31 +182,31 @@
    ]
   },
   "state_house": {
-   "18 State House District 21": [
+   "IN State House District 21": [
     -86.1505,
     41.5865,
     -86.0605,
     41.6748
    ],
-   "18 State House District 5": [
+   "IN State House District 5": [
     -86.1966,
     41.6508,
     -86.0609,
     41.7607
    ],
-   "18 State House District 6": [
+   "IN State House District 6": [
     -86.3245,
     41.6291,
     -86.1704,
     41.7084
    ],
-   "18 State House District 7": [
+   "IN State House District 7": [
     -86.5267,
     41.4329,
     -86.0594,
     41.7597
    ],
-   "18 State House District 8": [
+   "IN State House District 8": [
     -86.4146,
     41.6791,
     -86.1775,

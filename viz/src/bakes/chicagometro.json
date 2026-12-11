@@ -6,9 +6,9 @@
  "state": "il",
  "filename": "chicagometro-il-parcels.parquet",
  "pmtilesFilename": "chicagometro-il-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-cook2026",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "chicagometro-il-parking-lots.parquet",
- "parkingVersion": "2026-12-10-cook2026",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "17031",
@@ -94,56 +94,56 @@
    "Woodridge"
   ],
   "congressional_district": [
-   "17-1",
-   "17-10",
-   "17-11",
-   "17-2",
-   "17-3",
-   "17-4",
-   "17-5",
-   "17-6",
-   "17-8",
-   "17-9"
+   "IL-1",
+   "IL-10",
+   "IL-11",
+   "IL-2",
+   "IL-3",
+   "IL-4",
+   "IL-5",
+   "IL-6",
+   "IL-8",
+   "IL-9"
   ],
   "state_senate": [
-   "17 State Senate District 14",
-   "17 State Senate District 15",
-   "17 State Senate District 17",
-   "17 State Senate District 19",
-   "17 State Senate District 22",
-   "17 State Senate District 23",
-   "17 State Senate District 24",
-   "17 State Senate District 25",
-   "17 State Senate District 26",
-   "17 State Senate District 28",
-   "17 State Senate District 29",
-   "17 State Senate District 30",
-   "17 State Senate District 39",
-   "17 State Senate District 4",
-   "17 State Senate District 40",
-   "17 State Senate District 41"
+   "IL State Senate District 14",
+   "IL State Senate District 15",
+   "IL State Senate District 17",
+   "IL State Senate District 19",
+   "IL State Senate District 22",
+   "IL State Senate District 23",
+   "IL State Senate District 24",
+   "IL State Senate District 25",
+   "IL State Senate District 26",
+   "IL State Senate District 28",
+   "IL State Senate District 29",
+   "IL State Senate District 30",
+   "IL State Senate District 39",
+   "IL State Senate District 4",
+   "IL State Senate District 40",
+   "IL State Senate District 41"
   ],
   "state_house": [
-   "17 State House District 27",
-   "17 State House District 29",
-   "17 State House District 34",
-   "17 State House District 37",
-   "17 State House District 38",
-   "17 State House District 43",
-   "17 State House District 45",
-   "17 State House District 48",
-   "17 State House District 49",
-   "17 State House District 51",
-   "17 State House District 52",
-   "17 State House District 56",
-   "17 State House District 57",
-   "17 State House District 58",
-   "17 State House District 59",
-   "17 State House District 7",
-   "17 State House District 77",
-   "17 State House District 79",
-   "17 State House District 80",
-   "17 State House District 82"
+   "IL State House District 27",
+   "IL State House District 29",
+   "IL State House District 34",
+   "IL State House District 37",
+   "IL State House District 38",
+   "IL State House District 43",
+   "IL State House District 45",
+   "IL State House District 48",
+   "IL State House District 49",
+   "IL State House District 51",
+   "IL State House District 52",
+   "IL State House District 56",
+   "IL State House District 57",
+   "IL State House District 58",
+   "IL State House District 59",
+   "IL State House District 7",
+   "IL State House District 77",
+   "IL State House District 79",
+   "IL State House District 80",
+   "IL State House District 82"
   ],
   "school_district": [
    "Barrington Community Unit School District 220",
@@ -1006,67 +1006,67 @@
    ]
   },
   "congressional_district": {
-   "17-1": [
+   "IL-1": [
     -88.0284,
     41.528,
     -87.554,
     41.8605
    ],
-   "17-10": [
+   "IL-10": [
     -87.962,
     42.0787,
     -87.691,
     42.1536
    ],
-   "17-11": [
+   "IL-11": [
     -88.029,
     41.6565,
     -87.9127,
     41.7166
    ],
-   "17-2": [
+   "IL-2": [
     -87.7904,
     41.4697,
     -87.5237,
     41.8171
    ],
-   "17-3": [
+   "IL-3": [
     -88.2635,
     41.895,
     -87.684,
     42.0594
    ],
-   "17-4": [
+   "IL-4": [
     -87.9206,
     41.727,
     -87.6438,
     41.9482
    ],
-   "17-5": [
+   "IL-5": [
     -88.2385,
     41.8917,
     -87.6157,
     42.1542
    ],
-   "17-6": [
+   "IL-6": [
     -87.9167,
     41.5576,
     -87.6674,
     41.8207
    ],
-   "17-7": [
+   "IL-7": [
     -87.9206,
     41.7575,
     -87.5985,
     41.919
    ],
-   "17-8": [
+   "IL-8": [
     -88.2636,
     41.9661,
     -87.8366,
     42.1539
    ],
-   "17-9": [
+   "IL-9": [
     -87.9855,
     41.9511,
     -87.6314,
@@ -1074,193 +1074,193 @@
    ]
   },
   "state_senate": {
-   "17 State Senate District 1": [
+   "IL State Senate District 1": [
     -87.8616,
     41.7715,
     -87.6411,
     41.8658
    ],
-   "17 State Senate District 10": [
+   "IL State Senate District 10": [
     -87.8908,
     41.9225,
     -87.7176,
     42.019
    ],
-   "17 State Senate District 11": [
+   "IL State Senate District 11": [
     -87.8688,
     41.7352,
     -87.7123,
     41.8657
    ],
-   "17 State Senate District 12": [
+   "IL State Senate District 12": [
     -87.7521,
     41.808,
     -87.6298,
     41.866
    ],
-   "17 State Senate District 13": [
+   "IL State Senate District 13": [
     -87.6283,
     41.6809,
     -87.5237,
     41.9046
    ],
-   "17 State Senate District 14": [
+   "IL State Senate District 14": [
     -87.9115,
     41.558,
     -87.6133,
     41.7415
    ],
-   "17 State Senate District 15": [
+   "IL State Senate District 15": [
     -87.7751,
     41.4698,
     -87.5541,
     41.6842
    ],
-   "17 State Senate District 16": [
+   "IL State Senate District 16": [
     -87.847,
     41.7038,
     -87.5881,
     41.7791
    ],
-   "17 State Senate District 17": [
+   "IL State Senate District 17": [
     -87.6342,
     41.47,
     -87.5247,
     41.7638
    ],
-   "17 State Senate District 18": [
+   "IL State Senate District 18": [
     -87.9143,
     41.6222,
     -87.6568,
     41.7428
    ],
-   "17 State Senate District 19": [
+   "IL State Senate District 19": [
     -87.9105,
     41.4697,
     -87.6749,
     41.6017
    ],
-   "17 State Senate District 2": [
+   "IL State Senate District 2": [
     -87.8067,
     41.8896,
     -87.6673,
     41.9481
    ],
-   "17 State Senate District 20": [
+   "IL State Senate District 20": [
     -87.7712,
     41.9159,
     -87.6657,
     41.9758
    ],
-   "17 State Senate District 22": [
+   "IL State Senate District 22": [
     -88.2636,
     41.9879,
     -88.0785,
     42.0674
    ],
-   "17 State Senate District 23": [
+   "IL State Senate District 23": [
     -87.9183,
     41.8054,
     -87.9037,
     41.8189
    ],
-   "17 State Senate District 24": [
+   "IL State Senate District 24": [
     -88.0902,
     41.9903,
     -87.9787,
     42.0166
    ],
-   "17 State Senate District 25": [
+   "IL State Senate District 25": [
     -88.2633,
     41.9864,
     -88.1595,
     42.0291
    ],
-   "17 State Senate District 26": [
+   "IL State Senate District 26": [
     -88.2385,
     42.0597,
     -88.0202,
     42.1542
    ],
-   "17 State Senate District 27": [
+   "IL State Senate District 27": [
     -88.0826,
     42.0252,
     -87.9003,
     42.1537
    ],
-   "17 State Senate District 28": [
+   "IL State Senate District 28": [
     -88.1451,
     41.9737,
     -87.8068,
     42.0715
    ],
-   "17 State Senate District 29": [
+   "IL State Senate District 29": [
     -87.9677,
     42.0659,
     -87.7415,
     42.1536
    ],
-   "17 State Senate District 3": [
+   "IL State Senate District 3": [
     -87.6935,
     41.7537,
     -87.5883,
     41.8949
    ],
-   "17 State Senate District 30": [
+   "IL State Senate District 30": [
     -87.9367,
     42.1311,
     -87.9014,
     42.1532
    ],
-   "17 State Senate District 39": [
+   "IL State Senate District 39": [
     -87.9403,
     41.8686,
     -87.7605,
     42.0095
    ],
-   "17 State Senate District 4": [
+   "IL State Senate District 4": [
     -87.9206,
     41.7608,
     -87.7399,
     41.9166
    ],
-   "17 State Senate District 40": [
+   "IL State Senate District 40": [
     -87.7224,
     41.4697,
     -87.612,
     41.5426
    ],
-   "17 State Senate District 41": [
+   "IL State Senate District 41": [
     -88.029,
     41.6294,
     -87.8372,
     41.819
    ],
-   "17 State Senate District 5": [
+   "IL State Senate District 5": [
     -87.7459,
     41.846,
     -87.6345,
     41.9254
    ],
-   "17 State Senate District 6": [
+   "IL State Senate District 6": [
     -87.7036,
     41.8948,
     -87.6185,
     41.9685
    ],
-   "17 State Senate District 7": [
+   "IL State Senate District 7": [
     -87.7074,
     41.9488,
     -87.6315,
     42.0231
    ],
-   "17 State Senate District 8": [
+   "IL State Senate District 8": [
     -87.8455,
     41.9591,
     -87.665,
     42.0553
    ],
-   "17 State Senate District 9": [
+   "IL State Senate District 9": [
     -87.8683,
     42.0031,
     -87.6651,
@@ -1268,355 +1268,355 @@
    ]
   },
   "state_house": {
-   "17 State House District 1": [
+   "IL State House District 1": [
     -87.8022,
     41.7715,
     -87.6411,
     41.837
    ],
-   "17 State House District 10": [
+   "IL State House District 10": [
     -87.7459,
     41.8683,
     -87.6476,
     41.9254
    ],
-   "17 State House District 11": [
+   "IL State House District 11": [
     -87.7036,
     41.9252,
     -87.6382,
     41.9685
    ],
-   "17 State House District 12": [
+   "IL State House District 12": [
     -87.6542,
     41.8948,
     -87.6185,
     41.9482
    ],
-   "17 State House District 13": [
+   "IL State House District 13": [
     -87.7074,
     41.9488,
     -87.6315,
     41.9904
    ],
-   "17 State House District 14": [
+   "IL State House District 14": [
     -87.6902,
     41.9752,
     -87.6473,
     42.0231
    ],
-   "17 State House District 15": [
+   "IL State House District 15": [
     -87.8455,
     41.9591,
     -87.6934,
     42.0553
    ],
-   "17 State House District 16": [
+   "IL State House District 16": [
     -87.777,
     41.9777,
     -87.665,
     42.0408
    ],
-   "17 State House District 17": [
+   "IL State House District 17": [
     -87.8683,
     42.0331,
     -87.7078,
     42.1213
    ],
-   "17 State House District 18": [
+   "IL State House District 18": [
     -87.772,
     42.0031,
     -87.6651,
     42.1285
    ],
-   "17 State House District 19": [
+   "IL State House District 19": [
     -87.8073,
     41.938,
     -87.7176,
     41.993
    ],
-   "17 State House District 2": [
+   "IL State House District 2": [
     -87.8616,
     41.7966,
     -87.7385,
     41.8658
    ],
-   "17 State House District 20": [
+   "IL State House District 20": [
     -87.8908,
     41.9225,
     -87.7875,
     42.019
    ],
-   "17 State House District 21": [
+   "IL State House District 21": [
     -87.8688,
     41.7404,
     -87.7592,
     41.8657
    ],
-   "17 State House District 22": [
+   "IL State House District 22": [
     -87.8067,
     41.7352,
     -87.7123,
     41.8006
    ],
-   "17 State House District 23": [
+   "IL State House District 23": [
     -87.7521,
     41.808,
     -87.6851,
     41.866
    ],
-   "17 State House District 24": [
+   "IL State House District 24": [
     -87.6992,
     41.8085,
     -87.6298,
     41.8601
    ],
-   "17 State House District 25": [
+   "IL State House District 25": [
     -87.6064,
     41.6809,
     -87.5237,
     41.818
    ],
-   "17 State House District 26": [
+   "IL State House District 26": [
     -87.6283,
     41.7373,
     -87.5514,
     41.9046
    ],
-   "17 State House District 27": [
+   "IL State House District 27": [
     -87.9115,
     41.568,
     -87.6185,
     41.7415
    ],
-   "17 State House District 28": [
+   "IL State House District 28": [
     -87.8322,
     41.558,
     -87.6133,
     41.6964
    ],
-   "17 State House District 29": [
+   "IL State House District 29": [
     -87.6511,
     41.4698,
     -87.5541,
     41.6842
    ],
-   "17 State House District 3": [
+   "IL State House District 3": [
     -87.8067,
     41.9022,
     -87.6675,
     41.9481
    ],
-   "17 State House District 30": [
+   "IL State House District 30": [
     -87.775,
     41.504,
     -87.5977,
     41.6446
    ],
-   "17 State House District 31": [
+   "IL State House District 31": [
     -87.847,
     41.7038,
     -87.6199,
     41.7623
    ],
-   "17 State House District 32": [
+   "IL State House District 32": [
     -87.8185,
     41.7186,
     -87.5881,
     41.7791
    ],
-   "17 State House District 33": [
+   "IL State House District 33": [
     -87.6052,
     41.5246,
     -87.5247,
     41.7589
    ],
-   "17 State House District 34": [
+   "IL State House District 34": [
     -87.6342,
     41.47,
     -87.5255,
     41.7638
    ],
-   "17 State House District 35": [
+   "IL State House District 35": [
     -87.9014,
     41.6222,
     -87.6568,
     41.7414
    ],
-   "17 State House District 36": [
+   "IL State House District 36": [
     -87.9143,
     41.6657,
     -87.6635,
     41.7428
    ],
-   "17 State House District 37": [
+   "IL State House District 37": [
     -87.9105,
     41.5568,
     -87.8308,
     41.6017
    ],
-   "17 State House District 38": [
+   "IL State House District 38": [
     -87.8127,
     41.4697,
     -87.6749,
     41.5971
    ],
-   "17 State House District 39": [
+   "IL State House District 39": [
     -87.7712,
     41.9159,
     -87.6687,
     41.952
    ],
-   "17 State House District 4": [
+   "IL State House District 4": [
     -87.7903,
     41.8896,
     -87.6673,
     41.9238
    ],
-   "17 State House District 40": [
+   "IL State House District 40": [
     -87.7389,
     41.9179,
     -87.6658,
     41.9758
    ],
-   "17 State House District 43": [
+   "IL State House District 43": [
     -88.2636,
     42.0104,
     -88.1926,
     42.0674
    ],
-   "17 State House District 44": [
+   "IL State House District 44": [
     -88.2018,
     41.9879,
     -88.0785,
     42.0674
    ],
-   "17 State House District 45": [
+   "IL State House District 45": [
     -87.9183,
     41.8054,
     -87.9037,
     41.8189
    ],
-   "17 State House District 48": [
+   "IL State House District 48": [
     -88.0902,
     41.9903,
     -87.9787,
     42.0166
    ],
-   "17 State House District 49": [
+   "IL State House District 49": [
     -88.2633,
     41.9864,
     -88.1595,
     42.0291
    ],
-   "17 State House District 5": [
+   "IL State House District 5": [
     -87.6415,
     41.7537,
     -87.5883,
     41.8949
    ],
-   "17 State House District 51": [
+   "IL State House District 51": [
     -88.1219,
     42.0597,
     -88.0202,
     42.1542
    ],
-   "17 State House District 52": [
+   "IL State House District 52": [
     -88.2385,
     42.067,
     -88.1215,
     42.1542
    ],
-   "17 State House District 53": [
+   "IL State House District 53": [
     -88.0826,
     42.0252,
     -87.9003,
     42.0886
    ],
-   "17 State House District 54": [
+   "IL State House District 54": [
     -88.0341,
     42.0679,
     -87.9076,
     42.1537
    ],
-   "17 State House District 55": [
+   "IL State House District 55": [
     -87.9066,
     41.9737,
     -87.8068,
     42.0715
    ],
-   "17 State House District 56": [
+   "IL State House District 56": [
     -88.1451,
     41.9882,
     -87.86,
     42.0661
    ],
-   "17 State House District 57": [
+   "IL State House District 57": [
     -87.9677,
     42.0659,
     -87.7415,
     42.1536
    ],
-   "17 State House District 58": [
+   "IL State House District 58": [
     -87.8837,
     42.132,
     -87.7493,
     42.1529
    ],
-   "17 State House District 59": [
+   "IL State House District 59": [
     -87.9367,
     42.1311,
     -87.9014,
     42.1532
    ],
-   "17 State House District 6": [
+   "IL State House District 6": [
     -87.6935,
     41.7683,
     -87.6135,
     41.8891
    ],
-   "17 State House District 7": [
+   "IL State House District 7": [
     -87.9206,
     41.8185,
     -87.8042,
     41.9071
    ],
-   "17 State House District 77": [
+   "IL State House District 77": [
     -87.9403,
     41.8908,
     -87.8113,
     42.0095
    ],
-   "17 State House District 78": [
+   "IL State House District 78": [
     -87.8511,
     41.8686,
     -87.7605,
     41.9252
    ],
-   "17 State House District 79": [
+   "IL State House District 79": [
     -87.7128,
     41.4697,
     -87.6532,
     41.4844
    ],
-   "17 State House District 8": [
+   "IL State House District 8": [
     -87.8991,
     41.7608,
     -87.7399,
     41.9166
    ],
-   "17 State House District 80": [
+   "IL State House District 80": [
     -87.7224,
     41.4697,
     -87.612,
     41.5426
    ],
-   "17 State House District 82": [
+   "IL State House District 82": [
     -88.029,
     41.6294,
     -87.8372,
     41.819
    ],
-   "17 State House District 9": [
+   "IL State House District 9": [
     -87.74,
     41.846,
     -87.6345,

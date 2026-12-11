@@ -6,9 +6,9 @@
  "state": "ut",
  "filename": "provometro-ut-parcels.parquet",
  "pmtilesFilename": "provometro-ut-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "provometro-ut-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "49049",
@@ -63,20 +63,20 @@
    "Santaquin"
   ],
   "congressional_district": [
-   "49-3",
-   "49-4"
+   "UT-3",
+   "UT-4"
   ],
   "state_senate": [
-   "49 State Senate District 11",
-   "49 State Senate District 18",
-   "49 State Senate District 19",
-   "49 State Senate District 22",
-   "49 State Senate District 24",
-   "49 State Senate District 26",
-   "49 State Senate District 27"
+   "UT State Senate District 11",
+   "UT State Senate District 18",
+   "UT State Senate District 19",
+   "UT State Senate District 22",
+   "UT State Senate District 24",
+   "UT State Senate District 26",
+   "UT State Senate District 27"
   ],
   "state_house": [
-   "49 State House District 66"
+   "UT State House District 66"
   ],
   "school_district": []
  },
@@ -254,13 +254,13 @@
    ]
   },
   "congressional_district": {
-   "49-3": [
+   "UT-3": [
     -111.9133,
     40.1523,
     -111.4379,
     40.5779
    ],
-   "49-4": [
+   "UT-4": [
     -112.2142,
     39.7762,
     -110.8577,
@@ -268,61 +268,61 @@
    ]
   },
   "state_senate": {
-   "49 State Senate District 11": [
+   "UT State Senate District 11": [
     -112.2142,
     40.0804,
     -111.8604,
     40.4705
    ],
-   "49 State Senate District 18": [
+   "UT State Senate District 18": [
     -112.0403,
     40.3839,
     -111.9191,
     40.4562
    ],
-   "49 State Senate District 19": [
+   "UT State Senate District 19": [
     -111.8669,
     40.4317,
     -111.6813,
     40.5357
    ],
-   "49 State Senate District 21": [
+   "UT State Senate District 21": [
     -111.8703,
     40.3337,
     -111.5678,
     40.5779
    ],
-   "49 State Senate District 22": [
+   "UT State Senate District 22": [
     -111.9875,
     40.2458,
     -111.8264,
     40.477
    ],
-   "49 State Senate District 23": [
+   "UT State Senate District 23": [
     -111.7793,
     40.2338,
     -111.6675,
     40.3701
    ],
-   "49 State Senate District 24": [
+   "UT State Senate District 24": [
     -111.7219,
     40.2004,
     -111.4379,
     40.4537
    ],
-   "49 State Senate District 25": [
+   "UT State Senate District 25": [
     -111.9429,
     39.9729,
     -111.5072,
     40.3611
    ],
-   "49 State Senate District 26": [
+   "UT State Senate District 26": [
     -111.784,
     39.8107,
     -110.8577,
     40.3007
    ],
-   "49 State Senate District 27": [
+   "UT State Senate District 27": [
     -112.1838,
     39.7762,
     -111.7513,
@@ -330,97 +330,97 @@
    ]
   },
   "state_house": {
-   "49 State House District 50": [
+   "UT State House District 50": [
     -112.2142,
     39.9599,
     -111.7759,
     40.4705
    ],
-   "49 State House District 51": [
+   "UT State House District 51": [
     -111.9784,
     40.2606,
     -111.8558,
     40.4525
    ],
-   "49 State House District 52": [
+   "UT State House District 52": [
     -111.9151,
     40.3419,
     -111.7952,
     40.4444
    ],
-   "49 State House District 53": [
+   "UT State House District 53": [
     -111.9133,
     40.379,
     -111.7903,
     40.4717
    ],
-   "49 State House District 54": [
+   "UT State House District 54": [
     -111.8832,
     40.3921,
     -111.5678,
     40.5779
    ],
-   "49 State House District 55": [
+   "UT State House District 55": [
     -111.7959,
     40.3513,
     -111.6541,
     40.4382
    ],
-   "49 State House District 56": [
+   "UT State House District 56": [
     -111.8017,
     40.2912,
     -111.6881,
     40.3739
    ],
-   "49 State House District 57": [
+   "UT State House District 57": [
     -111.7724,
     40.2604,
     -111.6664,
     40.3261
    ],
-   "49 State House District 58": [
+   "UT State House District 58": [
     -111.7316,
     40.263,
     -111.4379,
     40.4537
    ],
-   "49 State House District 60": [
+   "UT State House District 60": [
     -111.6725,
     40.2357,
     -111.5369,
     40.2873
    ],
-   "49 State House District 61": [
+   "UT State House District 61": [
     -111.9115,
     40.1381,
     -111.6551,
     40.3611
    ],
-   "49 State House District 62": [
+   "UT State House District 62": [
     -111.6797,
     40.1446,
     -111.5919,
     40.2458
    ],
-   "49 State House District 63": [
+   "UT State House District 63": [
     -111.6489,
     39.9243,
     -111.083,
     40.3007
    ],
-   "49 State House District 64": [
+   "UT State House District 64": [
     -111.8006,
     39.9729,
     -111.591,
     40.1831
    ],
-   "49 State House District 65": [
+   "UT State House District 65": [
     -111.8429,
     39.8888,
     -111.6163,
     40.0982
    ],
-   "49 State House District 66": [
+   "UT State House District 66": [
     -112.1838,
     39.7762,
     -110.8577,

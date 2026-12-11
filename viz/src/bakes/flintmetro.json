@@ -6,9 +6,9 @@
  "state": "mi",
  "filename": "flintmetro-mi-parcels.parquet",
  "pmtilesFilename": "flintmetro-mi-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "flintmetro-mi-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "26049",
@@ -31,7 +31,7 @@
   },
   {
    "field": "jurisdiction",
-   "label": "City / Town",
+   "label": "Municipality",
    "overlayUrl": "flintmetro-jurisdiction-overlay.geojson"
   },
   {
@@ -58,25 +58,23 @@
  "partial": {
   "county": [],
   "jurisdiction": [
-   "Fenton",
-   "Lennon",
-   "Otter Lake"
+   "Fenton"
   ],
   "congressional_district": [
-   "26-7",
-   "26-8"
+   "MI-7",
+   "MI-8"
   ],
   "state_senate": [
-   "26 State Senate District 22",
-   "26 State Senate District 24",
-   "26 State Senate District 26"
+   "MI State Senate District 22",
+   "MI State Senate District 24",
+   "MI State Senate District 26"
   ],
   "state_house": [
-   "26 State House District 67",
-   "26 State House District 68",
-   "26 State House District 71",
-   "26 State House District 72",
-   "26 State House District 97"
+   "MI State House District 67",
+   "MI State House District 68",
+   "MI State House District 71",
+   "MI State House District 72",
+   "MI State House District 97"
   ],
   "school_district": [
    "Birch Run Area School District",
@@ -103,11 +101,29 @@
    ]
   },
   "jurisdiction": {
+   "Argentine Township": [
+    -83.9272,
+    42.7808,
+    -83.8054,
+    42.8694
+   ],
+   "Atlas Township": [
+    -83.5738,
+    42.8733,
+    -83.4533,
+    42.9631
+   ],
    "Burton": [
     -83.6928,
     42.9596,
     -83.5738,
     43.0482
+   ],
+   "Clayton Township": [
+    -83.9288,
+    42.9566,
+    -83.8112,
+    43.0456
    ],
    "Clio": [
     -83.7521,
@@ -121,11 +137,23 @@
     -83.5032,
     43.0457
    ],
+   "Davison Township": [
+    -83.5765,
+    42.9615,
+    -83.4568,
+    43.05
+   ],
    "Fenton": [
     -83.7518,
     42.7823,
     -83.6865,
     42.8198
+   ],
+   "Fenton Township": [
+    -83.8088,
+    42.7811,
+    -83.6875,
+    42.8713
    ],
    "Flint": [
     -83.7723,
@@ -133,23 +161,41 @@
     -83.6206,
     43.0793
    ],
+   "Flint Township": [
+    -83.8131,
+    42.9575,
+    -83.6925,
+    43.0462
+   ],
    "Flushing": [
     -83.8692,
     43.0509,
     -83.813,
     43.0748
    ],
-   "Gaines": [
-    -83.9182,
-    42.8686,
-    -83.9033,
-    42.8763
+   "Flushing Township": [
+    -83.9291,
+    43.0445,
+    -83.813,
+    43.1335
    ],
-   "Goodrich": [
-    -83.5242,
-    42.9036,
-    -83.4938,
-    42.9259
+   "Forest Township": [
+    -83.5815,
+    43.1365,
+    -83.4596,
+    43.2231
+   ],
+   "Gaines Township": [
+    -83.9299,
+    42.8683,
+    -83.809,
+    42.9575
+   ],
+   "Genesee Township": [
+    -83.6946,
+    43.0473,
+    -83.5765,
+    43.1365
    ],
    "Grand Blanc": [
     -83.6424,
@@ -157,11 +203,11 @@
     -83.5904,
     42.938
    ],
-   "Lennon": [
-    -83.9287,
-    42.9782,
-    -83.9237,
-    42.993
+   "Grand Blanc Township": [
+    -83.6925,
+    42.8713,
+    -83.571,
+    42.9615
    ],
    "Linden": [
     -83.7976,
@@ -175,23 +221,35 @@
     -83.8833,
     43.1841
    ],
+   "Montrose Township": [
+    -83.9321,
+    43.1328,
+    -83.8138,
+    43.2212
+   ],
    "Mount Morris": [
     -83.711,
     43.1048,
     -83.6873,
     43.1268
    ],
-   "Otisville": [
-    -83.5348,
-    43.1587,
-    -83.5147,
-    43.1733
+   "Mount Morris Township": [
+    -83.8138,
+    43.0456,
+    -83.6941,
+    43.1343
    ],
-   "Otter Lake": [
-    -83.4707,
-    43.2088,
-    -83.4604,
-    43.2202
+   "Mundy Township": [
+    -83.8112,
+    42.8693,
+    -83.6894,
+    42.9596
+   ],
+   "Richfield Township": [
+    -83.5792,
+    43.0482,
+    -83.459,
+    43.137
    ],
    "Swartz Creek": [
     -83.8616,
@@ -199,21 +257,27 @@
     -83.7818,
     42.98
    ],
-   "Unincorporated Genesee County": [
-    -83.9321,
-    42.7808,
-    -83.4533,
-    43.2231
+   "Thetford Township": [
+    -83.6957,
+    43.1343,
+    -83.5792,
+    43.2228
+   ],
+   "Vienna Township": [
+    -83.8145,
+    43.1335,
+    -83.6946,
+    43.2214
    ]
   },
   "congressional_district": {
-   "26-7": [
+   "MI-7": [
     -83.9243,
     42.7808,
     -83.8938,
     42.8167
    ],
-   "26-8": [
+   "MI-8": [
     -83.9321,
     42.7811,
     -83.4533,
@@ -221,25 +285,25 @@
    ]
   },
   "state_senate": {
-   "26 State Senate District 22": [
+   "MI State Senate District 22": [
     -83.9272,
     42.7808,
     -83.6865,
     42.8713
    ],
-   "26 State Senate District 24": [
+   "MI State Senate District 24": [
     -83.5738,
     42.8733,
     -83.4533,
     42.9631
    ],
-   "26 State Senate District 26": [
+   "MI State Senate District 26": [
     -83.9321,
     42.9615,
     -83.4568,
     43.2231
    ],
-   "26 State Senate District 27": [
+   "MI State Senate District 27": [
     -83.9299,
     42.8683,
     -83.571,
@@ -247,43 +311,43 @@
    ]
   },
   "state_house": {
-   "26 State House District 67": [
+   "MI State House District 67": [
     -83.6957,
     43.0473,
     -83.459,
     43.2231
    ],
-   "26 State House District 68": [
+   "MI State House District 68": [
     -83.6829,
     42.8723,
     -83.4533,
     43.0772
    ],
-   "26 State House District 69": [
+   "MI State House District 69": [
     -83.9306,
     42.9432,
     -83.6873,
     43.1848
    ],
-   "26 State House District 70": [
+   "MI State House District 70": [
     -83.7723,
     42.9458,
     -83.6206,
     43.0793
    ],
-   "26 State House District 71": [
+   "MI State House District 71": [
     -83.9299,
     42.7808,
     -83.731,
     42.9586
    ],
-   "26 State House District 72": [
+   "MI State House District 72": [
     -83.8088,
     42.7811,
     -83.5733,
     42.9615
    ],
-   "26 State House District 97": [
+   "MI State House District 97": [
     -83.9321,
     43.1483,
     -83.6951,

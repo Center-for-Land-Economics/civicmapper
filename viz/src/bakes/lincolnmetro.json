@@ -6,9 +6,9 @@
  "state": "ne",
  "filename": "lincolnmetro-ne-parcels.parquet",
  "pmtilesFilename": "lincolnmetro-ne-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "lincolnmetro-ne-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "31109",
@@ -59,12 +59,12 @@
   "county": [],
   "jurisdiction": [],
   "congressional_district": [
-   "31-1"
+   "NE-1"
   ],
   "state_senate": [
-   "31 State Senate District 2",
-   "31 State Senate District 30",
-   "31 State Senate District 32"
+   "NE State Senate District 2",
+   "NE State Senate District 30",
+   "NE State Senate District 32"
   ],
   "state_house": [],
   "school_district": [
@@ -175,7 +175,7 @@
    ]
   },
   "congressional_district": {
-   "31-1": [
+   "NE-1": [
     -96.9139,
     40.523,
     -96.4636,
@@ -183,61 +183,61 @@
    ]
   },
   "state_senate": {
-   "31 State Senate District 2": [
+   "NE State Senate District 2": [
     -96.6252,
     40.784,
     -96.4637,
     40.8934
    ],
-   "31 State Senate District 21": [
+   "NE State Senate District 21": [
     -96.9109,
     40.7919,
     -96.4637,
     41.0461
    ],
-   "31 State Senate District 25": [
+   "NE State Senate District 25": [
     -96.6634,
     40.6533,
     -96.4638,
     40.7843
    ],
-   "31 State Senate District 26": [
+   "NE State Senate District 26": [
     -96.6824,
     40.8134,
     -96.6056,
     40.8751
    ],
-   "31 State Senate District 27": [
+   "NE State Senate District 27": [
     -96.7969,
     40.6974,
     -96.6823,
     40.8578
    ],
-   "31 State Senate District 28": [
+   "NE State Senate District 28": [
     -96.7072,
     40.7806,
     -96.6059,
     40.8159
    ],
-   "31 State Senate District 29": [
+   "NE State Senate District 29": [
     -96.7064,
     40.7547,
     -96.625,
     40.8038
    ],
-   "31 State Senate District 30": [
+   "NE State Senate District 30": [
     -96.7017,
     40.523,
     -96.4636,
     40.7557
    ],
-   "31 State Senate District 32": [
+   "NE State Senate District 32": [
     -96.9139,
     40.5231,
     -96.5581,
     40.8012
    ],
-   "31 State Senate District 46": [
+   "NE State Senate District 46": [
     -96.721,
     40.8158,
     -96.6029,

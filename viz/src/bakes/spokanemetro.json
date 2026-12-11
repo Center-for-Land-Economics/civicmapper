@@ -6,9 +6,9 @@
  "state": "wa",
  "filename": "spokanemetro-wa-parcels.parquet",
  "pmtilesFilename": "spokanemetro-wa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "spokanemetro-wa-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "53063",
@@ -59,15 +59,15 @@
   "county": [],
   "jurisdiction": [],
   "congressional_district": [
-   "53-5"
+   "WA-5"
   ],
   "state_senate": [
-   "53 Legislative (Senate) District 7",
-   "53 Legislative (Senate) District 9"
+   "WA Legislative (Senate) District 7",
+   "WA Legislative (Senate) District 9"
   ],
   "state_house": [
-   "53 Legislative (House) District 7",
-   "53 Legislative (House) District 9"
+   "WA Legislative (House) District 7",
+   "WA Legislative (House) District 9"
   ],
   "school_district": [
    "Cheney School District",
@@ -177,7 +177,7 @@
    ]
   },
   "congressional_district": {
-   "53-5": [
+   "WA-5": [
     -117.8236,
     47.2593,
     -117.0398,
@@ -185,31 +185,31 @@
    ]
   },
   "state_senate": {
-   "53 Legislative (Senate) District 3": [
+   "WA Legislative (Senate) District 3": [
     -117.4807,
     47.5868,
     -117.3039,
     47.7308
    ],
-   "53 Legislative (Senate) District 4": [
+   "WA Legislative (Senate) District 4": [
     -117.3792,
     47.6002,
     -117.0417,
     48.0466
    ],
-   "53 Legislative (Senate) District 6": [
+   "WA Legislative (Senate) District 6": [
     -117.8221,
     47.5437,
     -117.3333,
     48.0034
    ],
-   "53 Legislative (Senate) District 7": [
+   "WA Legislative (Senate) District 7": [
     -117.5371,
     47.9029,
     -117.3438,
     48.0479
    ],
-   "53 Legislative (Senate) District 9": [
+   "WA Legislative (Senate) District 9": [
     -117.8236,
     47.2593,
     -117.0398,
@@ -217,31 +217,31 @@
    ]
   },
   "state_house": {
-   "53 Legislative (House) District 3": [
+   "WA Legislative (House) District 3": [
     -117.4807,
     47.5868,
     -117.3039,
     47.7308
    ],
-   "53 Legislative (House) District 4": [
+   "WA Legislative (House) District 4": [
     -117.3792,
     47.6002,
     -117.0417,
     48.0466
    ],
-   "53 Legislative (House) District 6": [
+   "WA Legislative (House) District 6": [
     -117.8221,
     47.5437,
     -117.3333,
     48.0034
    ],
-   "53 Legislative (House) District 7": [
+   "WA Legislative (House) District 7": [
     -117.5371,
     47.9029,
     -117.3438,
     48.0479
    ],
-   "53 Legislative (House) District 9": [
+   "WA Legislative (House) District 9": [
     -117.8236,
     47.2593,
     -117.0398,

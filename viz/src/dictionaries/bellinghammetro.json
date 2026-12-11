@@ -5,7 +5,7 @@
     "pmtilesMetadataUrl": "bellinghammetro-wa-parcels-metadata.json",
     "lowZoomOpacityMultiplier": 1.0,
     "parcelMinZoom": 13,
-    "hasParkingData": false
+    "hasParkingData": true
   },
   "county": "County",
   "jurisdiction": "City / Town",

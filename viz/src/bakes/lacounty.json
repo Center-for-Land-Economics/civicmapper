@@ -6,9 +6,9 @@
  "state": "ca",
  "filename": "lacounty-ca-parcels.parquet",
  "pmtilesFilename": "lacounty-ca-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-schools",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "lacounty-ca-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "06037",
@@ -64,32 +64,32 @@
   "county": [],
   "jurisdiction": [],
   "congressional_district": [
-   "06-23",
-   "06-26",
-   "06-28",
-   "06-32",
-   "06-35",
-   "06-38",
-   "06-45"
+   "CA-23",
+   "CA-26",
+   "CA-28",
+   "CA-32",
+   "CA-35",
+   "CA-38",
+   "CA-45"
   ],
   "state_senate": [
-   "06 State Senate District 22",
-   "06 State Senate District 23",
-   "06 State Senate District 25",
-   "06 State Senate District 27",
-   "06 State Senate District 30",
-   "06 State Senate District 34",
-   "06 State Senate District 36"
+   "CA State Senate District 22",
+   "CA State Senate District 23",
+   "CA State Senate District 25",
+   "CA State Senate District 27",
+   "CA State Senate District 30",
+   "CA State Senate District 34",
+   "CA State Senate District 36"
   ],
   "state_house": [
-   "06 Assembly District 34",
-   "06 Assembly District 39",
-   "06 Assembly District 41",
-   "06 Assembly District 42",
-   "06 Assembly District 46",
-   "06 Assembly District 53",
-   "06 Assembly District 64",
-   "06 Assembly District 67"
+   "CA Assembly District 34",
+   "CA Assembly District 39",
+   "CA Assembly District 41",
+   "CA Assembly District 42",
+   "CA Assembly District 46",
+   "CA Assembly District 53",
+   "CA Assembly District 64",
+   "CA Assembly District 67"
   ],
   "school_district": [
    "Las Virgenes Unified School District",
@@ -650,103 +650,103 @@
    ]
   },
   "congressional_district": {
-   "06-23": [
+   "CA-23": [
     -117.9347,
     34.3971,
     -117.6552,
     34.8233
    ],
-   "06-26": [
+   "CA-26": [
     -118.8565,
     34.1039,
     -118.6062,
     34.1686
    ],
-   "06-27": [
+   "CA-27": [
     -118.8946,
     34.2573,
     -117.8802,
     34.8226
    ],
-   "06-28": [
+   "CA-28": [
     -118.2488,
     34.027,
     -117.6464,
     34.4995
    ],
-   "06-29": [
+   "CA-29": [
     -118.5361,
     34.142,
     -118.2685,
     34.4386
    ],
-   "06-30": [
+   "CA-30": [
     -118.4059,
     34.0528,
     -118.1521,
     34.4376
    ],
-   "06-31": [
+   "CA-31": [
     -118.0729,
     33.9894,
     -117.7422,
     34.3385
    ],
-   "06-32": [
+   "CA-32": [
     -118.9517,
     33.9469,
     -118.3559,
     34.278
    ],
-   "06-34": [
+   "CA-34": [
     -118.3267,
     34.008,
     -118.1267,
     34.1516
    ],
-   "06-35": [
+   "CA-35": [
     -117.8359,
     34.0185,
     -117.7112,
     34.1126
    ],
-   "06-36": [
+   "CA-36": [
     -118.5631,
     33.6666,
     -118.2983,
     34.1124
    ],
-   "06-37": [
+   "CA-37": [
     -118.4214,
     33.9382,
     -118.2379,
     34.0643
    ],
-   "06-38": [
+   "CA-38": [
     -118.1442,
     33.8733,
     -117.767,
     34.0625
    ],
-   "06-42": [
+   "CA-42": [
     -118.6786,
     32.75,
     -118.059,
     34.0196
    ],
-   "06-43": [
+   "CA-43": [
     -118.4466,
     33.817,
     -118.18,
     33.983
    ],
-   "06-44": [
+   "CA-44": [
     -118.352,
     33.6596,
     -118.1093,
     33.9663
    ],
-   "06-45": [
+   "CA-45": [
     -118.1086,
     33.8222,
     -118.0287,
@@ -754,79 +754,79 @@
    ]
   },
   "state_senate": {
-   "06 State Senate District 20": [
+   "CA State Senate District 20": [
     -118.6147,
     34.1426,
     -118.188,
     34.4443
    ],
-   "06 State Senate District 22": [
+   "CA State Senate District 22": [
     -118.0858,
     34.0169,
     -117.7112,
     34.3385
    ],
-   "06 State Senate District 23": [
+   "CA State Senate District 23": [
     -118.8946,
     34.2695,
     -117.6552,
     34.8233
    ],
-   "06 State Senate District 24": [
+   "CA State Senate District 24": [
     -118.9517,
     33.6721,
     -118.2905,
     34.1767
    ],
-   "06 State Senate District 25": [
+   "CA State Senate District 25": [
     -118.3078,
     34.027,
     -117.6464,
     34.4397
    ],
-   "06 State Senate District 26": [
+   "CA State Senate District 26": [
     -118.3459,
     33.9831,
     -118.1267,
     34.1614
    ],
-   "06 State Senate District 27": [
+   "CA State Senate District 27": [
     -118.6682,
     34.119,
     -118.3432,
     34.3339
    ],
-   "06 State Senate District 28": [
+   "CA State Senate District 28": [
     -118.4559,
     33.9382,
     -118.2379,
     34.0715
    ],
-   "06 State Senate District 30": [
+   "CA State Senate District 30": [
     -118.1704,
     33.8656,
     -117.767,
     34.066
    ],
-   "06 State Senate District 33": [
+   "CA State Senate District 33": [
     -118.6786,
     32.75,
     -118.059,
     34.0196
    ],
-   "06 State Senate District 34": [
+   "CA State Senate District 34": [
     -118.0552,
     33.9169,
     -117.9765,
     33.9553
    ],
-   "06 State Senate District 35": [
+   "CA State Senate District 35": [
     -118.4466,
     33.6596,
     -118.18,
     33.983
    ],
-   "06 State Senate District 36": [
+   "CA State Senate District 36": [
     -118.1086,
     33.8222,
     -118.0287,
@@ -834,145 +834,145 @@
    ]
   },
   "state_house": {
-   "06 Assembly District 34": [
+   "CA Assembly District 34": [
     -118.8946,
     34.3775,
     -117.9677,
     34.8207
    ],
-   "06 Assembly District 39": [
+   "CA Assembly District 39": [
     -118.1661,
     34.3971,
     -117.6552,
     34.8233
    ],
-   "06 Assembly District 40": [
+   "CA Assembly District 40": [
     -118.7419,
     34.2084,
     -118.188,
     34.5879
    ],
-   "06 Assembly District 41": [
+   "CA Assembly District 41": [
     -118.2388,
     34.0637,
     -117.6464,
     34.4397
    ],
-   "06 Assembly District 42": [
+   "CA Assembly District 42": [
     -118.9517,
     33.9469,
     -118.4193,
     34.1767
    ],
-   "06 Assembly District 43": [
+   "CA Assembly District 43": [
     -118.5083,
     34.1721,
     -118.343,
     34.3373
    ],
-   "06 Assembly District 44": [
+   "CA Assembly District 44": [
     -118.4757,
     34.1191,
     -118.1816,
     34.2934
    ],
-   "06 Assembly District 46": [
+   "CA Assembly District 46": [
     -118.6681,
     34.1228,
     -118.4267,
     34.2427
    ],
-   "06 Assembly District 48": [
+   "CA Assembly District 48": [
     -118.0169,
     34.0018,
     -117.7939,
     34.1797
    ],
-   "06 Assembly District 49": [
+   "CA Assembly District 49": [
     -118.178,
     34.027,
     -117.9922,
     34.1795
    ],
-   "06 Assembly District 51": [
+   "CA Assembly District 51": [
     -118.5631,
     33.9669,
     -118.2654,
     34.1614
    ],
-   "06 Assembly District 52": [
+   "CA Assembly District 52": [
     -118.3093,
     34.008,
     -118.1267,
     34.1559
    ],
-   "06 Assembly District 53": [
+   "CA Assembly District 53": [
     -117.8359,
     34.0185,
     -117.7112,
     34.1126
    ],
-   "06 Assembly District 54": [
+   "CA Assembly District 54": [
     -118.3267,
     33.971,
     -118.073,
     34.0909
    ],
-   "06 Assembly District 55": [
+   "CA Assembly District 55": [
     -118.4559,
     33.9721,
     -118.3002,
     34.0767
    ],
-   "06 Assembly District 56": [
+   "CA Assembly District 56": [
     -118.1228,
     33.928,
     -117.767,
     34.0722
    ],
-   "06 Assembly District 57": [
+   "CA Assembly District 57": [
     -118.3178,
     33.9273,
     -118.2286,
     34.0528
    ],
-   "06 Assembly District 61": [
+   "CA Assembly District 61": [
     -118.5377,
     33.8728,
     -118.2797,
     34.01
    ],
-   "06 Assembly District 62": [
+   "CA Assembly District 62": [
     -118.239,
     33.8201,
     -118.059,
     33.9967
    ],
-   "06 Assembly District 64": [
+   "CA Assembly District 64": [
     -118.2062,
     33.8733,
     -117.9765,
     33.9995
    ],
-   "06 Assembly District 65": [
+   "CA Assembly District 65": [
     -118.352,
     33.6596,
     -118.1466,
     33.9543
    ],
-   "06 Assembly District 66": [
+   "CA Assembly District 66": [
     -118.4989,
     33.6666,
     -118.2797,
     33.9315
    ],
-   "06 Assembly District 67": [
+   "CA Assembly District 67": [
     -118.1086,
     33.8222,
     -118.0287,
     33.8878
    ],
-   "06 Assembly District 69": [
+   "CA Assembly District 69": [
     -118.6786,
     32.75,
     -118.0632,

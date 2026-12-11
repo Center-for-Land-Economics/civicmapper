@@ -6,9 +6,9 @@
  "state": "ga",
  "filename": "gwinnettmetro-ga-parcels.parquet",
  "pmtilesFilename": "gwinnettmetro-ga-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "gwinnettmetro-ga-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "13135",
@@ -66,33 +66,33 @@
    "Rest Haven"
   ],
   "congressional_district": [
-   "13-10",
-   "13-13",
-   "13-4",
-   "13-7",
-   "13-9"
+   "GA-10",
+   "GA-13",
+   "GA-4",
+   "GA-7",
+   "GA-9"
   ],
   "state_senate": [
-   "13 State Senate District 40",
-   "13 State Senate District 43",
-   "13 State Senate District 45",
-   "13 State Senate District 46",
-   "13 State Senate District 48",
-   "13 State Senate District 49",
-   "13 State Senate District 55"
+   "GA State Senate District 40",
+   "GA State Senate District 43",
+   "GA State Senate District 45",
+   "GA State Senate District 46",
+   "GA State Senate District 48",
+   "GA State Senate District 49",
+   "GA State Senate District 55"
   ],
   "state_house": [
-   "13 State House District 100",
-   "13 State House District 103",
-   "13 State House District 104",
-   "13 State House District 111",
-   "13 State House District 112",
-   "13 State House District 30",
-   "13 State House District 48",
-   "13 State House District 88",
-   "13 State House District 93",
-   "13 State House District 94",
-   "13 State House District 95"
+   "GA State House District 100",
+   "GA State House District 103",
+   "GA State House District 104",
+   "GA State House District 111",
+   "GA State House District 112",
+   "GA State House District 30",
+   "GA State House District 48",
+   "GA State House District 88",
+   "GA State House District 93",
+   "GA State House District 94",
+   "GA State House District 95"
   ],
   "school_district": [
    "Barrow County School District",
@@ -230,31 +230,31 @@
    ]
   },
   "congressional_district": {
-   "13-10": [
+   "GA-10": [
     -83.9392,
     33.8948,
     -83.7991,
     34.0164
    ],
-   "13-13": [
+   "GA-13": [
     -84.2077,
     33.7528,
     -83.8432,
     33.9728
    ],
-   "13-4": [
+   "GA-4": [
     -84.2771,
     33.8779,
     -84.0606,
     34.0343
    ],
-   "13-7": [
+   "GA-7": [
     -83.9785,
     34.1263,
     -83.9453,
     34.1381
    ],
-   "13-9": [
+   "GA-9": [
     -84.1217,
     33.9233,
     -83.8177,
@@ -262,61 +262,61 @@
    ]
   },
   "state_senate": {
-   "13 State Senate District 40": [
+   "GA State Senate District 40": [
     -84.2771,
     33.9188,
     -84.2175,
     33.9877
    ],
-   "13 State Senate District 43": [
+   "GA State Senate District 43": [
     -84.0752,
     33.7528,
     -83.8926,
     33.8859
    ],
-   "13 State Senate District 45": [
+   "GA State Senate District 45": [
     -84.0922,
     33.9763,
     -83.8177,
     34.1536
    ],
-   "13 State Senate District 46": [
+   "GA State Senate District 46": [
     -83.9392,
     33.8948,
     -83.7991,
     34.0164
    ],
-   "13 State Senate District 48": [
+   "GA State Senate District 48": [
     -84.118,
     34.049,
     -84.0181,
     34.1685
    ],
-   "13 State Senate District 49": [
+   "GA State Senate District 49": [
     -83.9785,
     34.1263,
     -83.9453,
     34.1381
    ],
-   "13 State Senate District 5": [
+   "GA State Senate District 5": [
     -84.259,
     33.8779,
     -83.9167,
     33.9844
    ],
-   "13 State Senate District 55": [
+   "GA State Senate District 55": [
     -84.1711,
     33.7728,
     -83.9749,
     33.8867
    ],
-   "13 State Senate District 7": [
+   "GA State Senate District 7": [
     -84.255,
     33.9347,
     -83.9692,
     34.0577
    ],
-   "13 State Senate District 9": [
+   "GA State Senate District 9": [
     -84.2077,
     33.8318,
     -83.8432,
@@ -324,133 +324,133 @@
    ]
   },
   "state_house": {
-   "13 State House District 100": [
+   "GA State House District 100": [
     -84.118,
     34.049,
     -83.9784,
     34.1685
    ],
-   "13 State House District 102": [
+   "GA State House District 102": [
     -84.0228,
     33.889,
     -83.9219,
     34.0118
    ],
-   "13 State House District 103": [
+   "GA State House District 103": [
     -84.0569,
     34.011,
     -83.9145,
     34.1477
    ],
-   "13 State House District 104": [
+   "GA State House District 104": [
     -83.9406,
     34.0101,
     -83.833,
     34.1152
    ],
-   "13 State House District 105": [
+   "GA State House District 105": [
     -84.013,
     33.9623,
     -83.886,
     34.095
    ],
-   "13 State House District 106": [
+   "GA State House District 106": [
     -84.1108,
     33.8684,
     -83.9883,
     33.9596
    ],
-   "13 State House District 107": [
+   "GA State House District 107": [
     -84.1041,
     33.9384,
     -83.988,
     34.0365
    ],
-   "13 State House District 108": [
+   "GA State House District 108": [
     -84.1727,
     33.8318,
     -84.0137,
     33.9145
    ],
-   "13 State House District 109": [
+   "GA State House District 109": [
     -84.1593,
     33.9068,
     -84.043,
     33.9642
    ],
-   "13 State House District 110": [
+   "GA State House District 110": [
     -84.0208,
     33.8301,
     -83.8432,
     33.9453
    ],
-   "13 State House District 111": [
+   "GA State House District 111": [
     -83.9454,
     33.8948,
     -83.7991,
     34.0164
    ],
-   "13 State House District 112": [
+   "GA State House District 112": [
     -83.9901,
     33.7867,
     -83.9085,
     33.8494
    ],
-   "13 State House District 30": [
+   "GA State House District 30": [
     -83.8985,
     34.0782,
     -83.8177,
     34.1274
    ],
-   "13 State House District 48": [
+   "GA State House District 48": [
     -84.2647,
     33.9575,
     -84.2022,
     34.0041
    ],
-   "13 State House District 88": [
+   "GA State House District 88": [
     -84.2077,
     33.8582,
     -84.1624,
     33.8888
    ],
-   "13 State House District 93": [
+   "GA State House District 93": [
     -84.0377,
     33.7695,
     -83.9414,
     33.8761
    ],
-   "13 State House District 94": [
+   "GA State House District 94": [
     -84.1343,
     33.7728,
     -84.0258,
     33.8974
    ],
-   "13 State House District 95": [
+   "GA State House District 95": [
     -84.08,
     33.7528,
     -84.0028,
     33.873
    ],
-   "13 State House District 96": [
+   "GA State House District 96": [
     -84.259,
     33.9044,
     -84.074,
     34.0089
    ],
-   "13 State House District 97": [
+   "GA State House District 97": [
     -84.2771,
     33.9188,
     -84.1309,
     34.0324
    ],
-   "13 State House District 98": [
+   "GA State House District 98": [
     -84.2371,
     33.8779,
     -84.1325,
     33.9362
    ],
-   "13 State House District 99": [
+   "GA State House District 99": [
     -84.1556,
     33.9782,
     -84.0221,

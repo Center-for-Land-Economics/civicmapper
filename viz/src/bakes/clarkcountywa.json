@@ -6,9 +6,9 @@
  "state": "wa",
  "filename": "clarkcountywa-wa-parcels.parquet",
  "pmtilesFilename": "clarkcountywa-wa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "clarkcountywa-wa-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "53011",
@@ -61,15 +61,15 @@
    "Woodland"
   ],
   "congressional_district": [
-   "53-3"
+   "WA-3"
   ],
   "state_senate": [
-   "53 Legislative (Senate) District 17",
-   "53 Legislative (Senate) District 20"
+   "WA Legislative (Senate) District 17",
+   "WA Legislative (Senate) District 20"
   ],
   "state_house": [
-   "53 Legislative (House) District 17",
-   "53 Legislative (House) District 20"
+   "WA Legislative (House) District 17",
+   "WA Legislative (House) District 20"
   ],
   "school_district": [
    "Mount Pleasant School District",
@@ -143,7 +143,7 @@
    ]
   },
   "congressional_district": {
-   "53-3": [
+   "WA-3": [
     -122.796,
     45.5435,
     -122.2445,
@@ -151,25 +151,25 @@
    ]
   },
   "state_senate": {
-   "53 Legislative (Senate) District 17": [
+   "WA Legislative (Senate) District 17": [
     -122.5589,
     45.5435,
     -122.2489,
     45.7519
    ],
-   "53 Legislative (Senate) District 18": [
+   "WA Legislative (Senate) District 18": [
     -122.7344,
     45.6598,
     -122.4848,
     45.824
    ],
-   "53 Legislative (Senate) District 20": [
+   "WA Legislative (Senate) District 20": [
     -122.796,
     45.6864,
     -122.2445,
     46.0596
    ],
-   "53 Legislative (Senate) District 49": [
+   "WA Legislative (Senate) District 49": [
     -122.7745,
     45.5972,
     -122.5059,
@@ -177,25 +177,25 @@
    ]
   },
   "state_house": {
-   "53 Legislative (House) District 17": [
+   "WA Legislative (House) District 17": [
     -122.5589,
     45.5435,
     -122.2489,
     45.7519
    ],
-   "53 Legislative (House) District 18": [
+   "WA Legislative (House) District 18": [
     -122.7344,
     45.6598,
     -122.4848,
     45.824
    ],
-   "53 Legislative (House) District 20": [
+   "WA Legislative (House) District 20": [
     -122.796,
     45.6864,
     -122.2445,
     46.0596
    ],
-   "53 Legislative (House) District 49": [
+   "WA Legislative (House) District 49": [
     -122.7745,
     45.5972,
     -122.5059,

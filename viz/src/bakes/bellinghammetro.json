@@ -6,9 +6,9 @@
  "state": "wa",
  "filename": "bellinghammetro-wa-parcels.parquet",
  "pmtilesFilename": "bellinghammetro-wa-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "bellinghammetro-wa-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "53073",
@@ -64,13 +64,13 @@
   "county": [],
   "jurisdiction": [],
   "congressional_district": [
-   "53-2"
+   "WA-2"
   ],
   "state_senate": [
-   "53 Legislative (Senate) District 40"
+   "WA Legislative (Senate) District 40"
   ],
   "state_house": [
-   "53 Legislative (House) District 40"
+   "WA Legislative (House) District 40"
   ],
   "school_district": [
    "Concrete School District",
@@ -138,7 +138,7 @@
    ]
   },
   "congressional_district": {
-   "53-2": [
+   "WA-2": [
     -123.3222,
     48.6257,
     -120.6559,
@@ -146,13 +146,13 @@
    ]
   },
   "state_senate": {
-   "53 Legislative (Senate) District 40": [
+   "WA Legislative (Senate) District 40": [
     -122.5978,
     48.6299,
     -122.1728,
     48.8041
    ],
-   "53 Legislative (Senate) District 42": [
+   "WA Legislative (Senate) District 42": [
     -123.3222,
     48.6257,
     -120.6559,
@@ -160,13 +160,13 @@
    ]
   },
   "state_house": {
-   "53 Legislative (House) District 40": [
+   "WA Legislative (House) District 40": [
     -122.5978,
     48.6299,
     -122.1728,
     48.8041
    ],
-   "53 Legislative (House) District 42": [
+   "WA Legislative (House) District 42": [
     -123.3222,
     48.6257,
     -120.6559,

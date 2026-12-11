@@ -6,9 +6,9 @@
  "state": "or",
  "filename": "portlandmetro-or-parcels.parquet",
  "pmtilesFilename": "portlandmetro-or-parcels.pmtiles",
- "pmtilesVersion": "2026-12-10-initial",
+ "pmtilesVersion": "2026-12-10-districts",
  "parkingFilename": "portlandmetro-or-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-10-districts",
  "counties": [
   {
    "fips": "41051",
@@ -62,28 +62,28 @@
    "Milwaukie"
   ],
   "congressional_district": [
-   "41-1",
-   "41-3",
-   "41-5"
+   "OR-1",
+   "OR-3",
+   "OR-5"
   ],
   "state_senate": [
-   "41 State Senate District 14",
-   "41 State Senate District 16",
-   "41 State Senate District 17",
-   "41 State Senate District 19",
-   "41 State Senate District 21",
-   "41 State Senate District 24",
-   "41 State Senate District 26"
+   "OR State Senate District 14",
+   "OR State Senate District 16",
+   "OR State Senate District 17",
+   "OR State Senate District 19",
+   "OR State Senate District 21",
+   "OR State Senate District 24",
+   "OR State Senate District 26"
   ],
   "state_house": [
-   "41 State House District 28",
-   "41 State House District 31",
-   "41 State House District 33",
-   "41 State House District 34",
-   "41 State House District 38",
-   "41 State House District 41",
-   "41 State House District 48",
-   "41 State House District 52"
+   "OR State House District 28",
+   "OR State House District 31",
+   "OR State House District 33",
+   "OR State House District 34",
+   "OR State House District 38",
+   "OR State House District 41",
+   "OR State House District 48",
+   "OR State House District 52"
   ],
   "school_district": [
    "Beaverton School District 48J",
@@ -163,19 +163,19 @@
    ]
   },
   "congressional_district": {
-   "41-1": [
+   "OR-1": [
     -122.9292,
     45.4429,
     -122.621,
     45.7287
    ],
-   "41-3": [
+   "OR-3": [
     -122.7911,
     45.46,
     -121.8196,
     45.6564
    ],
-   "41-5": [
+   "OR-5": [
     -122.7437,
     45.4327,
     -122.5612,
@@ -183,61 +183,61 @@
    ]
   },
   "state_senate": {
-   "41 State Senate District 14": [
+   "OR State Senate District 14": [
     -122.7438,
     45.4535,
     -122.6651,
     45.5159
    ],
-   "41 State Senate District 16": [
+   "OR State Senate District 16": [
     -122.9292,
     45.6038,
     -122.7624,
     45.7287
    ],
-   "41 State Senate District 17": [
+   "OR State Senate District 17": [
     -122.8676,
     45.5065,
     -122.6671,
     45.6205
    ],
-   "41 State Senate District 19": [
+   "OR State Senate District 19": [
     -122.7437,
     45.4327,
     -122.646,
     45.5012
    ],
-   "41 State Senate District 21": [
+   "OR State Senate District 21": [
     -122.6704,
     45.4578,
     -122.601,
     45.5342
    ],
-   "41 State Senate District 22": [
+   "OR State Senate District 22": [
     -122.7951,
     45.5254,
     -122.5437,
     45.6564
    ],
-   "41 State Senate District 23": [
+   "OR State Senate District 23": [
     -122.6307,
     45.4611,
     -122.4724,
     45.5768
    ],
-   "41 State Senate District 24": [
+   "OR State Senate District 24": [
     -122.5657,
     45.461,
     -122.4666,
     45.5524
    ],
-   "41 State Senate District 25": [
+   "OR State Senate District 25": [
     -122.5502,
     45.4609,
     -122.3607,
     45.5973
    ],
-   "41 State Senate District 26": [
+   "OR State Senate District 26": [
     -122.4012,
     45.46,
     -121.8196,
@@ -245,97 +245,97 @@
    ]
   },
   "state_house": {
-   "41 State House District 28": [
+   "OR State House District 28": [
     -122.7438,
     45.4535,
     -122.6651,
     45.5159
    ],
-   "41 State House District 31": [
+   "OR State House District 31": [
     -122.9292,
     45.6038,
     -122.7624,
     45.7287
    ],
-   "41 State House District 33": [
+   "OR State House District 33": [
     -122.8676,
     45.5065,
     -122.6671,
     45.6205
    ],
-   "41 State House District 34": [
+   "OR State House District 34": [
     -122.7961,
     45.534,
     -122.7728,
     45.5557
    ],
-   "41 State House District 38": [
+   "OR State House District 38": [
     -122.7437,
     45.4327,
     -122.646,
     45.5012
    ],
-   "41 State House District 41": [
+   "OR State House District 41": [
     -122.6691,
     45.4578,
     -122.6013,
     45.5015
    ],
-   "41 State House District 42": [
+   "OR State House District 42": [
     -122.6704,
     45.4817,
     -122.601,
     45.5342
    ],
-   "41 State House District 43": [
+   "OR State House District 43": [
     -122.6832,
     45.5254,
     -122.6061,
     45.5772
    ],
-   "41 State House District 44": [
+   "OR State House District 44": [
     -122.7951,
     45.5379,
     -122.5437,
     45.6564
    ],
-   "41 State House District 45": [
+   "OR State House District 45": [
     -122.6307,
     45.5147,
     -122.4724,
     45.5768
    ],
-   "41 State House District 46": [
+   "OR State House District 46": [
     -122.6167,
     45.4611,
     -122.548,
     45.5192
    ],
-   "41 State House District 47": [
+   "OR State House District 47": [
     -122.5655,
     45.504,
     -122.4845,
     45.5524
    ],
-   "41 State House District 48": [
+   "OR State House District 48": [
     -122.5657,
     45.461,
     -122.4666,
     45.5046
    ],
-   "41 State House District 49": [
+   "OR State House District 49": [
     -122.5502,
     45.5001,
     -122.3607,
     45.5973
    ],
-   "41 State House District 50": [
+   "OR State House District 50": [
     -122.4847,
     45.4609,
     -122.3727,
     45.5192
    ],
-   "41 State House District 52": [
+   "OR State House District 52": [
     -122.4012,
     45.46,
     -121.8196,
