@@ -5,7 +5,7 @@
     "pmtilesMetadataUrl": "tallinnmetro-ee-parcels-metadata.json",
     "lowZoomOpacityMultiplier": 1.0,
     "parcelMinZoom": 13,
-    "hasParkingData": false
+    "hasParkingData": true
   },
   "county": "Municipality (omavalitsus)",
   "district": "City district (linnaosa)",
