@@ -259,9 +259,16 @@ def county_name(fips: str) -> str:
 
 
 def tag_regions(parcels: gpd.GeoDataFrame, county_fips: str,
-                fields: tuple[str, ...] = STANDARD_FIELDS) -> gpd.GeoDataFrame:
+                fields: tuple[str, ...] = STANDARD_FIELDS,
+                fold_strays: bool = True) -> gpd.GeoDataFrame:
     """Add one column per region field (in place; returns the frame). Parcels outside every
-    region of a layer get "(None)"; for `jurisdiction`, "Unincorporated <County>"."""
+    region of a layer get "(None)"; for `jurisdiction`, "Unincorporated <County>".
+
+    fold_strays=False skips _fold_strays. Its coverage and share tests only make sense for a
+    county's parcels: parking lots cover a sliver of any region's land and most regions hold
+    under 1% of a county's lots, so folding would move nearly every suburb's lots into a large
+    neighbour (Pomona's into Arcadia). Lots take their parcel's regions instead
+    (bake_cluster.tag_lots_from_parcels)."""
     st = county_fips[:2]
     pts = gpd.GeoDataFrame(geometry=parcels.geometry.to_crs(4326).representative_point(),
                            crs=4326, index=parcels.index)
@@ -282,7 +289,8 @@ def tag_regions(parcels: gpd.GeoDataFrame, county_fips: str,
                 layer = pd.concat([layer[["name", "geometry"]],
                                    gpd.GeoDataFrame({"name": [fill]}, geometry=[rest], crs=layer.crs)],
                                   ignore_index=True)
-        _fold_strays(parcels, f, layer, county_boundary(county_fips))
+        if fold_strays:
+            _fold_strays(parcels, f, layer, county_boundary(county_fips))
         vc = parcels[f].value_counts()
         log(f"  {f}: {len(vc)} regions; top {vc.head(4).to_dict()}")
     return parcels

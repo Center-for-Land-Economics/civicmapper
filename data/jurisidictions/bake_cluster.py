@@ -129,12 +129,76 @@ def parking_stem(b: Bake) -> str:
     return f"{b.key}-{b.state}-parking-lots"
 
 
+def tag_lots_from_parcels(lots: gpd.GeoDataFrame, parcels: gpd.GeoDataFrame,
+                          fields: list[str]) -> dict[str, int]:
+    """Give each lot the regions of the parcel its representative point falls in (in place), so
+    lots count toward the same region as the land under them on the value map. A lot on no
+    parcel (a street, a gap between parcels) keeps its point-in-polygon region unless the parcels
+    never use that region (one the parcel bake folded away as a stray); then it takes the nearest
+    parcel's. Returns how many lots changed region, per field."""
+    fields = [f for f in fields if f in lots.columns and f in parcels.columns]
+    if not fields or lots.empty:
+        return {}
+    before = lots[fields].copy()
+    pts = gpd.GeoDataFrame(geometry=lots.geometry.to_crs(4326).representative_point(),
+                           crs=4326, index=lots.index)
+    src = parcels[[*fields, "geometry"]].to_crs(4326)
+    hit = gpd.sjoin(pts, src, how="left", predicate="within")
+    hit = hit[~hit.index.duplicated(keep="first")].reindex(lots.index)
+    on_parcel = hit["index_right"].notna()
+    for f in fields:
+        lots.loc[on_parcel, f] = hit.loc[on_parcel, f].astype(str)
+    # Off-parcel lots whose region the parcels never use: nearest parcel's regions.
+    unknown = pd.Series(False, index=lots.index)
+    for f in fields:
+        unknown |= ~on_parcel & ~lots[f].isin(set(src[f].astype(str)))
+    if unknown.any():
+        w, s, e, n = pts.loc[unknown].total_bounds
+        pad = 0.05
+        near_src = src.cx[w - pad:e + pad, s - pad:n + pad]
+        if near_src.empty:
+            near_src = src
+        crs = near_src.estimate_utm_crs()
+        near = gpd.sjoin_nearest(pts.loc[unknown].to_crs(crs), near_src.to_crs(crs), how="left")
+        near = near[~near.index.duplicated(keep="first")]
+        for f in fields:
+            lots.loc[near.index, f] = near[f].astype(str)
+    changed = {f: int((lots[f].astype(str) != before[f].astype(str)).sum()) for f in fields}
+    log(f"  lots on a parcel: {int(on_parcel.sum()):,}/{len(lots):,}; "
+        f"region changed vs point-in-polygon: {changed}")
+    return changed
+
+
+def check_lot_regions(lots: gpd.GeoDataFrame, parcels: gpd.GeoDataFrame, fields: list[str],
+                      min_lots: int = 5) -> list[str]:
+    """Regions with real parcels whose lots all went elsewhere: the symptom of the stray-folding
+    bug (LA's Pomona lots tagged Arcadia). A region is suspect when at least `min_lots` lots sit
+    on its parcels but none carries its name. Returns readable problems (empty = fine)."""
+    problems = []
+    fields = [f for f in fields if f in lots.columns and f in parcels.columns]
+    if not fields or lots.empty:
+        return problems
+    pts = gpd.GeoDataFrame(geometry=lots.geometry.to_crs(4326).representative_point(),
+                           crs=4326, index=lots.index)
+    hit = gpd.sjoin(pts, parcels[[*fields, "geometry"]].to_crs(4326), how="inner", predicate="within")
+    hit = hit[~hit.index.duplicated(keep="first")]
+    for f in fields:
+        expected = hit[f].astype(str).value_counts()
+        have = set(lots[f].astype(str))
+        for region, n in expected.items():
+            if n >= min_lots and region not in have:
+                problems.append(f"{f}={region!r}: {n} lots sit on its parcels, none tagged with it")
+    return problems
+
+
 def bake_parking(b: Bake) -> Path:
     """Merge the counties' parking lots into one file for the bake (+ the page's metadata)."""
     sys.path.insert(0, str(ROOT))
     from data.scripts.parking_lot_extraction import _overture_release_tag, compute_parking_metadata
     from region_tagging import county_boundary, tag_regions
+    from build_county import parquet_path
     frames = []
+    problems = []
     for fips in b.counties:
         lots = county_parking(fips)
         if lots is None:
@@ -144,11 +208,23 @@ def bake_parking(b: Bake) -> Path:
         # lot only in the county its representative point falls in, so no lot is counted twice.
         inside = g.geometry.representative_point().within(county_boundary(fips))
         g = g[inside].copy()
-        tag_regions(g, fips, fields=b.region_fields)
+        # Point-in-polygon only (no stray folding, which is for parcels), then each lot takes
+        # its parcel's regions so lots and parcels agree on every region.
+        tag_regions(g, fips, fields=b.region_fields, fold_strays=False)
+        region_cols = [f for f in b.region_fields if f != "county"]
+        ppath = parquet_path(COUNTIES[fips])
+        if region_cols and ppath.exists():
+            parcels = gpd.read_parquet(ppath, columns=["geometry", *region_cols])
+            tag_lots_from_parcels(g, parcels, region_cols)
+            problems += [f"{COUNTIES[fips].label}: {p}" for p in check_lot_regions(g, parcels, region_cols)]
+        elif region_cols:
+            log(f"  WARNING {ppath.name} missing: lots keep point-in-polygon regions")
         tag_local(g, [l for l in COUNTIES[fips].local_layers if l[0] in b.local_fields])
         g["county_fips"] = fips
         log(f"  {COUNTIES[fips].label}: {int(inside.sum()):,} lots ({int((~inside).sum()):,} outside the county dropped)")
         frames.append(g)
+    if problems:
+        raise SystemExit("Parking lots lost their regions (nothing written):\n  " + "\n  ".join(problems))
     p = gpd.GeoDataFrame(pd.concat(frames, ignore_index=True), geometry="geometry", crs=4326)
     for f in b.local_fields:
         p[f] = p[f].fillna(NONE) if f in p else NONE
