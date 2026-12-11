@@ -21,8 +21,10 @@ SOURCE: the parcel files assembled for the Bloomington-Normal land value work in
                                                Normal Township assessor
   geometry: McLean County GIS parcel layer. Owner names are not in these files.
 
-Copy the two .gpq files to data/jurisidictions/data/mclean/ (bloomington-il-parcels_2026.gpq,
-normal-il-parcels_2026.gpq), or set MCLEAN_SRC to a landslide checkout.
+The two .gpq files are stored in the private raw-sources container at
+us/us-il/17113-mclean/2026/ (bloomington-il-parcels_2026.gpq, normal-il-parcels_2026.gpq, copied
+from landslide @ f4db214 with its README); build_county.py fetches them to data/mclean/. Or set
+MCLEAN_SRC to a landslide checkout.
 
 VALUES: 2026 Supervisor of Assessments assessed value (AV), pre-Board of Review, before the
 township multiplier. Illinois outside Cook assesses at one third of market, so market = AV x 3,
@@ -73,8 +75,9 @@ def _src(name: str, landslide_path: str) -> Path:
     root = os.environ.get("MCLEAN_SRC")
     if root and (Path(root) / landslide_path).exists():
         return Path(root) / landslide_path
-    raise SystemExit(f"missing {local}: copy it from the landslide repo ({landslide_path}) "
-                     "or set MCLEAN_SRC to a landslide checkout")
+    raise SystemExit(f"missing {local}: run `python raw_sources.py 17113` (raw-sources "
+                     f"us/us-il/17113-mclean/2026/), or set MCLEAN_SRC to a landslide checkout "
+                     f"({landslide_path})")
 
 
 def link(pin: str) -> str:
@@ -104,7 +107,7 @@ def categorize(code: str, bld: float, condo: bool) -> str:
         return "Industrial"
     if bld <= 0:
         return "Vacant Land"
-    if condo or code == "0041":
+    if condo:   # Bloomington's R 0041 = condo; Normal's 0041 is a model home (35 ILCS 200/10-25)
         return "Condominium"
     if code in ("0042", "0043", "0050"):   # 2-6 unit and 7+ unit apartments
         return "Multifamily"
@@ -140,7 +143,7 @@ def _normal() -> pd.DataFrame:
         "pin": g["PIN"].astype(str).str.zfill(10),
         "geo_pin": g["geo_pin"].astype(str).str.zfill(10),
         "code": code,
-        "condo": g["condo_unit"].fillna(False).astype(bool) | code.eq("0041"),
+        "condo": g["condo_unit"].fillna(False).astype(bool),
         "exempt": code.isin(["0090", "4500"]) | g["tax_status"].ne("Taxable"),
         "land_av": _num(g["land_av"]),
         "bldg_av": _num(g["bldg_av"]),

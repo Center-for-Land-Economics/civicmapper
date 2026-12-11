@@ -9,6 +9,8 @@ A city / town inside a county bake is IN when any of these holds:
   3. it is a state capital (CAPITALS);
   4. it is a county seat (SEATS; county-equivalent cities are their own seat);
   5. it is in OVERRIDES (manual decisions).
+A city listed in COMBINED is never IN on its own: the combined view named there takes its dot
+(twin cities shown as one place, e.g. Bloomington-Normal).
 Rules 1 and 2 need at least MIN_LOADED of the city's Census area inside the bake: a city that
 mostly lies in counties we haven't loaded (Round Rock, League City) would open a nearly empty view.
 A county view, or a whole-bake view, is IN when no IN city lies inside it (Fairfax County,
@@ -96,6 +98,13 @@ OVERRIDES = {
     ("flintmetro", "Flint"), ("brazosvalley", "Bryan"), ("olympiametro", "Olympia"),
     ("lacounty", "Culver City"), ("centralnj", "Princeton"), ("gwinnettmetro", "Duluth"),
     ("dcmetro", "Rockville"), ("bostonmetro", "Somerville"), ("bostonmetro", "Brookline"),
+}
+
+# Twin cities shown as one place: combined view -> (bake, its member jurisdictions). The members
+# get no dot or row of their own (they stay searchable and selectable inside the combined view),
+# and the combined view takes the dot, ordered by the members' summed population.
+COMBINED = {
+    "v-bloomingtonnormal": ("bloomingtonnormal", ("Bloomington", "Normal")),
 }
 
 # Townships are the jurisdictions in these states (region_tagging.JURISDICTION_FROM_COUSUB), so
@@ -219,6 +228,10 @@ def main():
         if (j["bake"], j["name"]) in OVERRIDES:
             why.append("override")
         j["why"] = why
+    combined_members = {(bk, n): k for k, (bk, names) in COMBINED.items() for n in names}
+    for j in juris:
+        if (j["bake"], j["name"]) in combined_members:
+            j["why"] = []
 
     for f, n in SEATS.items():
         if n and f in cpoly and not any(j["bake"] == cpoly[f][0] and j["name"] == n for j in juris):
@@ -226,6 +239,12 @@ def main():
     for bk, n in OVERRIDES:
         if not any(j["bake"] == bk and j["name"] == n for j in juris):
             log(f"  WARNING override {n} ({bk}) is not a jurisdiction of that bake")
+    for k, (bk, names) in COMBINED.items():
+        if k not in views:
+            log(f"  WARNING combined view {k} does not exist")
+        for n in names:
+            if not any(j["bake"] == bk and j["name"] == n for j in juris):
+                log(f"  WARNING combined member {n} ({bk}) is not a jurisdiction of that bake")
 
     # Views for IN cities that have none.
     taken = set(views)
@@ -269,6 +288,11 @@ def main():
         fips = [c["fips"] for c in bakes[v["bake"]]["counties"]
                 if not focus or (focus["field"] == "county" and c["name"] == focus["value"])]
         polys = [cpoly[f][1] for f in fips if f in cpoly]
+        if k in COMBINED:
+            county_dots.append(k)
+            members = COMBINED[k][1]
+            dot_pop[k] = sum(j["pop"] or 0 for j in juris if j["bake"] == v["bake"] and j["name"] in members) or None
+            continue
         if polys and not any(p.contains(pt) for p in polys for pt in in_pts):
             county_dots.append(k)
             dot_pop[k] = sum(county_pop.get(f, 0) for f in fips) or None

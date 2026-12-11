@@ -5,7 +5,7 @@
     "pmtilesMetadataUrl": "bloomingtonnormal-il-parcels-metadata.json",
     "lowZoomOpacityMultiplier": 1.0,
     "parcelMinZoom": 13,
-    "hasParkingData": false
+    "hasParkingData": true
   },
   "county": "County",
   "jurisdiction": "City / Town",
@@ -16,11 +16,11 @@
   "exemption_flag": "Exemption Flag",
   "property_land_use_category": "Property Category (Original)",
   "property_land_use_refined": "Property Category (Refined)",
-  "full_market_value": "Total Market Value (assessed value × 3)",
+  "full_market_value": "Total Market Value (assessed value \u00d7 3)",
   "full_market_value_per_sqft": "Total value/land ft\u00b2",
-  "current_full_land_value": "Land Market Value (assessed value × 3)",
+  "current_full_land_value": "Land Market Value (assessed value \u00d7 3)",
   "land_value_per_sqft": "Land value/land ft\u00b2",
-  "improvement_value": "Improvements Market Value (assessed value × 3)",
+  "improvement_value": "Improvements Market Value (assessed value \u00d7 3)",
   "improvement_value_per_sqft": "Improvements value/land ft\u00b2",
   "land_area_acres": "Land Area (acres)",
   "link": "Parcel Link"

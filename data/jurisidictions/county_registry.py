@@ -720,10 +720,14 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     # McLean IL, county-first (no legacy city): only the City of Bloomington and the Town of
     # Normal are loaded, like Rochester / Providence (mclean_county.py). 2026 Supervisor of
     # Assessments AV, one third of market, so values = AV x 3. Inputs are the parcel files from
-    # the CLE landslide repo (cities/mclean_il_shared), copied to data/mclean/.
+    # the CLE landslide repo (cities/mclean_il_shared, branch claude/tender-feynman-xa9bu5 @ f4db214),
+    # stored in raw-sources us/us-il/17113-mclean/2026/ and fetched to data/mclean/.
     County("17113", "McLean", "il",
            (Source("MCLEAN", "McLean County Supervisor of Assessments (Bloomington and Normal only)", 2026,
-                   frame=lambda d: __import__("mclean_county").build(write=False)),),
+                   frame=lambda d: __import__("mclean_county").build(write=False),
+                   raw_dir="mclean",
+                   raw_files={"bloomington-il-parcels_2026.gpq": "bloomington-il-parcels_2026.gpq",
+                              "normal-il-parcels_2026.gpq": "normal-il-parcels_2026.gpq"}),),
            view="v-bloomingtonnormal"),
     # ── Outside the US (regions_intl.py): the unit is the country's municipality. Oslo kommune is
     # also its own county (fylke 03), like Denver. Values: the 2026 property-tax list, TOTAL value

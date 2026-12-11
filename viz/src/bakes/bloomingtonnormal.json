@@ -6,7 +6,9 @@
  "state": "il",
  "filename": "bloomingtonnormal-il-parcels.parquet",
  "pmtilesFilename": "bloomingtonnormal-il-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-initial",
+ "pmtilesVersion": "2026-12-11-parking",
+ "parkingFilename": "bloomingtonnormal-il-parking-lots.parquet",
+ "parkingVersion": "2026-12-11-parking",
  "counties": [
   {
    "fips": "17113",
@@ -369,7 +371,7 @@
    ],
    "Tri-Valley Community Unit School District 3": [
     -88.9415,
-    40.3266,
+    40.3265,
     -88.6693,
     40.516
    ]
