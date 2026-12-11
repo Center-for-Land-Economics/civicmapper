@@ -8,7 +8,7 @@
  "pmtilesFilename": "saltlakemetro-ut-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "saltlakemetro-ut-parking-lots.parquet",
- "parkingVersion": "2026-12-11",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "49035",

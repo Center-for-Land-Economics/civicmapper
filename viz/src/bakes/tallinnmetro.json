@@ -12,7 +12,7 @@
  "pmtilesFilename": "tallinnmetro-ee-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "tallinnmetro-ee-parking-lots.parquet",
- "parkingVersion": "2026-12-11-initial",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "ee-0784",

@@ -8,7 +8,7 @@
  "pmtilesFilename": "spokanemetro-wa-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-slivers",
  "parkingFilename": "spokanemetro-wa-parking-lots.parquet",
- "parkingVersion": "2026-12-10-districts",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "53063",

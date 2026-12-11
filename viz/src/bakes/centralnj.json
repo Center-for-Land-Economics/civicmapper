@@ -8,7 +8,7 @@
  "pmtilesFilename": "centralnj-nj-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "centralnj-nj-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "34035",

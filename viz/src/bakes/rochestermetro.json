@@ -8,7 +8,7 @@
  "pmtilesFilename": "rochestermetro-ny-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-nopii",
  "parkingFilename": "rochestermetro-ny-parking-lots.parquet",
- "parkingVersion": "2026-12-11-initial",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "36055",

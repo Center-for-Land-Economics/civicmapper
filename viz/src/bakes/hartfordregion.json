@@ -8,7 +8,7 @@
  "pmtilesFilename": "hartfordregion-ct-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-lots",
  "parkingFilename": "hartfordregion-ct-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "09110",
