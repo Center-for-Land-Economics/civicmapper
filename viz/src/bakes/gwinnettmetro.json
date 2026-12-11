@@ -8,7 +8,7 @@
  "pmtilesFilename": "gwinnettmetro-ga-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "gwinnettmetro-ga-parking-lots.parquet",
- "parkingVersion": "2026-12-10-districts",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "13135",

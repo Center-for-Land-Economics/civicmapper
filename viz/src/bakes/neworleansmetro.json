@@ -7,6 +7,8 @@
  "filename": "neworleansmetro-la-parcels.parquet",
  "pmtilesFilename": "neworleansmetro-la-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
+ "parkingFilename": "neworleansmetro-la-parking-lots.parquet",
+ "parkingVersion": "2026-12-11-initial",
  "counties": [
   {
    "fips": "22071",

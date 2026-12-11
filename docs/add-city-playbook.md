@@ -414,6 +414,10 @@ Requirements for the parking UI to show:
 - `VITE_PARKING_ENABLED` is enabled in the build
 - the parking parquet and metadata exist in blob storage under `parking/`
 
+For county-bake views, `python scripts/audit_parking_views.py [--bake <key>]` checks all of the
+above per view, plus lots in the view's focus region and lots tagged with the wrong region (exit 1
+on any FAIL). Run it after every `bake_cluster.py --parking` upload.
+
 ## 12. Register The City In The Frontend
 
 Create `viz/src/cities/<city>.json` — the registry is data-driven and discovers

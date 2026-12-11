@@ -8,7 +8,7 @@
  "pmtilesFilename": "chicagometro-il-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "chicagometro-il-parking-lots.parquet",
- "parkingVersion": "2026-12-10-districts",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "17031",

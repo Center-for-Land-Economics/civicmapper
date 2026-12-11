@@ -8,7 +8,7 @@
  "pmtilesFilename": "stlouismetro-mo-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
  "parkingFilename": "stlouismetro-mo-parking-lots.parquet",
- "parkingVersion": "2026-12-10-initial",
+ "parkingVersion": "2026-12-11-retag",
  "counties": [
   {
    "fips": "29510",
