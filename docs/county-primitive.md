@@ -152,7 +152,8 @@ Known pilot gaps:
   We mark and count the loaded part only. A real fix is B1 (multi-archive), or a dedicated bake for
   that district's counties.
 - **Picker modality switcher** (Cities / Counties / Districts). Mockups to settle the design; the
-  picker lists `stage: "dev"` views in a separate Preview group (localhost + dev site only).
+  picker lists `stage: "dev"` views in their state group (localhost + dev site only). Map dots:
+  every city; a county or whole-bake view only when no city dot falls inside it.
 
 ## Where a city loads: `devOnly` and `stage`
 
@@ -161,7 +162,7 @@ Known pilot gaps:
 | Flag | localhost | dev site (`VITE_DEPLOY_ENV=dev`) | prod |
 |---|---|---|---|
 | `devOnly: true` | loads | falls back to default | falls back to default |
-| `stage: "dev"` | loads, in the picker's Preview group | loads, in the picker's Preview group | falls back to default; not listed |
+| `stage: "dev"` | loads, listed in the picker | loads, listed in the picker | falls back to default; not listed |
 | neither | loads | loads | loads |
 
 A deployed build without `VITE_DEPLOY_ENV=dev` counts as prod, so an unknown host fails closed.

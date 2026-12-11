@@ -14,20 +14,20 @@ import { CITIES, CITY_KEYS, CITY_COORDS, STATE_NAMES, cityAvailable, replacement
 
 // The IBX dataset is an alternate NYC layer that overlaps the nyc dot — keep it out of the picker.
 // devOnly cities (e.g. 'harris') are never listed; they're reachable only via ?city= on localhost.
-// Stage-'dev' views (county-bake previews) are listed on localhost + the dev deployment only, in
-// their own "Preview" group and WITHOUT a map dot: they sit on top of the legacy city they will
-// replace (two "Plano" dots would be confusing), and the group makes clear what they are.
-// A stage-'dev' city that is NOT a bake view (a new legacy city such as Oslo) has nothing under
-// it, so it keeps its dot and its country/state group, on localhost + dev only.
-// Where a legacy city has a county-bake view that may load here (replacementFor), the view takes
-// its place: the legacy city is left out, and the view gets the dot and the state-group row.
-// So on localhost + dev, Plano is the v-plano view; prod still lists the legacy city.
-const REPLACING = new Set(
-  CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly).map((k) => replacementFor(k)).filter(Boolean) as CityKey[]);
+// Stage-'dev' cities and county-bake views are listed only where they may load (localhost + the
+// dev deployment), in their state group like everything else. Where a legacy city has a
+// county-bake view that may load here (replacementFor), the view takes its place: the legacy
+// city is left out. So on localhost + dev, Plano is the v-plano view; prod still lists the
+// legacy city.
+//
+// Map dots: every city (legacy city, or a view of kind 'city'). A county view, or a whole-bake
+// view, gets a dot only when no city dot falls inside it (county polygons from
+// county-index.geojson), so Rochester gets a dot and Monroe County doesn't, while a county
+// with no city view (Fairfax County) keeps one. District views are listed without a dot.
 const PICKER_KEYS = CITY_KEYS.filter((k) => k !== 'ibx' && !CITIES[k].devOnly && !replacementFor(k)
-  && (!CITIES[k].stage || (!CITIES[k].bake && cityAvailable(k)) || REPLACING.has(k)));
-const PREVIEW_KEYS = CITY_KEYS.filter((k) => CITIES[k].stage === 'dev' && !!CITIES[k].bake && cityAvailable(k)
-  && !REPLACING.has(k));
+  && (!CITIES[k].stage || cityAvailable(k)));
+const isCity = (k: CityKey): boolean => !CITIES[k].bake || CITIES[k].kind === 'city';
+const isArea = (k: CityKey): boolean => !!CITIES[k].bake && (CITIES[k].kind === 'county' || !CITIES[k].kind);
 
 interface PickerCity {
   key: CityKey;
@@ -42,8 +42,52 @@ const toPicker = (key: CityKey): PickerCity => {
   return { key, name: CITIES[key].displayName, state: CITIES[key].state, lng, lat };
 };
 const PICKER_CITIES: PickerCity[] = PICKER_KEYS.map(toPicker);
-const PREVIEW_CITIES: PickerCity[] = PREVIEW_KEYS.map(toPicker);
-const PREVIEW_GROUP = '__preview';
+/** Keys that have a map dot: filled in by buildMarkers() once the county polygons are in. */
+const DOTTED = new Set<CityKey>();
+
+// ---- County polygons (which area views hold a city) ----
+type Ring = number[][];
+type Poly = Ring[];
+interface CountyFeature { properties: { name: string; bake: string }; geometry: { type: string; coordinates: any } }
+
+function inRing(x: number, y: number, ring: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function inFeature(x: number, y: number, f: CountyFeature): boolean {
+  const polys: Poly[] = f.geometry.type === 'Polygon' ? [f.geometry.coordinates]
+    : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [];
+  return polys.some((poly) => inRing(x, y, poly[0]) && !poly.slice(1).some((h) => inRing(x, y, h)));
+}
+
+/** The county polygons an area view covers: its focus county, or every county of a whole-bake view. */
+function areaFeatures(k: CityKey, counties: CountyFeature[]): CountyFeature[] {
+  const d = CITIES[k];
+  return counties.filter((f) => f.properties.bake === d.bake
+    && (!d.focus || (d.focus.field === 'county' && f.properties.name === d.focus.value)));
+}
+
+function dottedKeys(counties: CountyFeature[] | null): Set<CityKey> {
+  const cities = PICKER_CITIES.filter((c) => isCity(c.key));
+  const out = new Set<CityKey>(cities.map((c) => c.key));
+  if (!counties) return out;  // no polygons: cities only, rather than a county dot on top of its city
+  for (const c of PICKER_CITIES) {
+    if (!isArea(c.key)) continue;
+    const feats = areaFeatures(c.key, counties);
+    if (!feats.length) continue;
+    if (!cities.some((x) => feats.some((f) => inFeature(x.lng, x.lat, f)))) out.add(c.key);
+  }
+  return out;
+}
+
+const countyIndex: Promise<CountyFeature[] | null> = fetch(`${import.meta.env.BASE_URL}county-index.geojson`)
+  .then((r) => (r.ok ? r.json() : null))
+  .then((g) => (g?.features as CountyFeature[]) ?? null)
+  .catch(() => null);
 
 const initials = (name: string): string =>
   name
@@ -194,12 +238,14 @@ function syncMarkers(): void {
   applyHighlight();
 }
 
-function buildMarkers(): void {
+async function buildMarkers(): Promise<void> {
+  for (const k of dottedKeys(await countyIndex)) DOTTED.add(k);
+  const dots = PICKER_CITIES.filter((c) => DOTTED.has(c.key));
   map.addSource('cities', {
     type: 'geojson',
     data: {
       type: 'FeatureCollection',
-      features: PICKER_CITIES.map((c) => ({
+      features: dots.map((c) => ({
         type: 'Feature',
         properties: { key: c.key },
         geometry: { type: 'Point', coordinates: [c.lng, c.lat] }
@@ -213,12 +259,12 @@ function buildMarkers(): void {
   map.addLayer({ id: 'cities-src', type: 'circle', source: 'cities', paint: { 'circle-radius': 1, 'circle-opacity': 0 } });
 
   const bounds = new maplibregl.LngLatBounds();
-  for (const c of PICKER_CITIES) bounds.extend([c.lng, c.lat]);
+  for (const c of dots) bounds.extend([c.lng, c.lat]);
   map.fitBounds(bounds, { padding: 56, maxZoom: 6 });
 
   map.on('render', syncMarkers);
 }
-map.on('load', buildMarkers);
+map.on('load', () => { void buildMarkers(); });
 
 // Painter's algorithm: stack markers by screen position so lower-right sits on top of
 // upper-left. Recomputed on each sync (i.e. as the map pans/zooms).
@@ -265,15 +311,12 @@ function buildList(): void {
   if (!list || !noResults || !search) return;
 
   const groups = byStateGroups();
-  if (PREVIEW_CITIES.length) {
-    groups.unshift({ st: PREVIEW_GROUP, cities: [...PREVIEW_CITIES].sort((a, b) => a.name.localeCompare(b.name)) });
-  }
   for (const { st, cities } of groups) {
     const wrap = document.createElement('div');
     wrap.className = 'state-group';
     const head = document.createElement('div');
     head.className = 'state-head';
-    head.textContent = st === PREVIEW_GROUP ? 'Preview: county bakes (not on prod)' : (STATE_NAMES[st] ?? st.toUpperCase());
+    head.textContent = STATE_NAMES[st] ?? st.toUpperCase();
     wrap.appendChild(head);
     for (const c of cities) {
       const row = document.createElement('button');
@@ -282,7 +325,7 @@ function buildList(): void {
       row.dataset.search = normalize(c.name + c.key + c.state + (STATE_NAMES[c.state] ?? ''));
       row.innerHTML = `<span class="chip">${initials(c.name)}</span><span class="label">${c.name}</span>`;
       row.addEventListener('click', () => goTo(c.key));
-      if (st !== PREVIEW_GROUP) row.addEventListener('mouseenter', () => highlight(c.key));  // no dot to hop
+      row.addEventListener('mouseenter', () => highlight(DOTTED.has(c.key) ? c.key : null));  // no dot, no hop
       row.addEventListener('mouseleave', () => highlight(null));
       wrap.appendChild(row);
     }

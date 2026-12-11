@@ -48,7 +48,7 @@ export interface CityDef {
    *  via ?city=<key> (falls back to the default). Reachable only on localhost via ?city=<key>. */
   devOnly?: boolean;
   /** Rollout stage. 'dev': loads on localhost AND the dev deployment (VITE_DEPLOY_ENV=dev), listed
-   *  there in the picker's "Preview" group without a map dot; never loads on prod (falls back to
+   *  there in the picker under its state (see cities-page.ts for which get a map dot); never loads on prod (falls back to
    *  the default). Omit once the city is live everywhere. See cityAvailable(). */
   stage?: 'dev';
   /** Parking lot parquet filename inside the parking/ subfolder, or undefined if not available. */
