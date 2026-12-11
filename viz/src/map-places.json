@@ -368,6 +368,15 @@
     "seat"
    ]
   },
+  "v-saltlakecity": {
+   "name": "Salt Lake City",
+   "pop": 217783,
+   "why": [
+    "population",
+    "capital",
+    "seat"
+   ]
+  },
   "v-grandprairie": {
    "name": "Grand Prairie",
    "pop": 207331,
@@ -520,6 +529,13 @@
     "population"
    ]
   },
+  "v-westvalleycity": {
+   "name": "West Valley City",
+   "pop": 138144,
+   "why": [
+    "population"
+   ]
+  },
   "v-pasadenaca": {
    "name": "Pasadena",
    "pop": 137195,
@@ -596,6 +612,13 @@
   "v-richardson": {
    "name": "Richardson",
    "pop": 118221,
+   "why": [
+    "population"
+   ]
+  },
+  "v-westjordan": {
+   "name": "West Jordan",
+   "pop": 116688,
    "why": [
     "population"
    ]
@@ -1016,6 +1039,9 @@
   "v-clayton": 17512,
   "v-stlouis": 279695,
   "v-fortcollins": 170924,
+  "v-saltlakecity": 217783,
+  "v-westjordan": 116688,
+  "v-westvalleycity": 138144,
   "v-arlingtoncounty": 239807,
   "v-fairfaxcounty": 1160925,
   "v-oslo": 717710,

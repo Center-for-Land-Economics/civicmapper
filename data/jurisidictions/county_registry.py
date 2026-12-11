@@ -629,6 +629,11 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("49049", "Utah", "ut",
            (Source("UTAH", "Utah County Assessor", 2026, frame=lambda d: __import__("run_provo").build(county=True, write=False)),),
            view="v-utahcounty"),
+    # County-first (no legacy city): UGRC's LIR sheet for Salt Lake County (saltlake_county.py).
+    County("49035", "Salt Lake", "ut",
+           (Source("SALTLAKE", "Salt Lake County Assessor (via UGRC LIR)", 2026,
+                   frame=lambda d: __import__("saltlake_county").build(write=False)),),
+           view="v-saltlakecounty"),
     County("31055", "Douglas", "ne",
            (Source("DOUGLAS", "Douglas County Assessor", 2026, frame=lambda d: __import__("run_omaha").build(county=True, write=False)),),
            view="v-douglascounty"),
@@ -806,6 +811,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("pueblometro", "co", ("08101",), "Pueblo County", hex_fine_cap=50_000),
     Bake("larimermetro", "co", ("08069",), "Larimer County", hex_fine_cap=50_000),
     Bake("provometro", "ut", ("49049",), "Utah County", hex_fine_cap=50_000),
+    # Its own metro (Salt Lake City MSA), not provometro: ~390k parcels.
+    Bake("saltlakemetro", "ut", ("49035",), "Salt Lake County", hex_fine_cap=500_000),
     Bake("omahametro", "ne", ("31055",), "Douglas County"),
     Bake("lincolnmetro", "ne", ("31109",), "Lancaster County"),
     Bake("gwinnettmetro", "ga", ("13135",), "Gwinnett County"),

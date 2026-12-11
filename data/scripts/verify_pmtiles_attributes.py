@@ -58,10 +58,15 @@ def compare(name: str, got: pd.DataFrame, want: pd.DataFrame) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--city", required=True)
+    ap.add_argument("--city")
+    ap.add_argument("--file", help="parcel parquet (a county bake: data/jurisidictions/data/bakes/<key>-<st>-parcels.parquet); "
+                                   "the .pmtiles beside it is checked")
     ap.add_argument("--drop-remnants", action="store_true")
+    ap.add_argument("--hex-zoom", type=int, default=11,
+                    help="zoom whose parcels_low hexes are r11: 11 on the city ladder, 12 on the "
+                         "county ladder (county bakes; the bake log prints 'parcels_low r11: ... (z12-12)')")
     a = ap.parse_args()
-    pq = resolve_local_path(a.city, None)
+    pq = resolve_local_path(a.city, a.file)
     pm = pq.with_suffix(".pmtiles")
     gdf = gpd.read_parquet(pq)
     if a.drop_remnants and "likely_remnant" in gdf.columns:
@@ -79,7 +84,7 @@ def main() -> int:
     print(f"parcels z{maxz}: {len(got):,} of {len(want):,} uniquely linked parcels found in tiles")
     bad += compare("parcels", got, want.loc[got.index])
 
-    hexz = 11
+    hexz = a.hex_zoom
     feats = decode(pm, hexz, "parcels_low")
     if feats:
         from shapely.geometry import shape
