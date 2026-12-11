@@ -752,6 +752,7 @@ async function runParkingWorkspace() {
     parkingContent!.style.display = '';
     noDataState!.style.display = 'none';
     parkingMap.resize();
+    if (cameraHint) parkingMap.jumpTo({ ...cameraHint, pitch: 0 });
     return;
   }
 
@@ -857,11 +858,14 @@ async function runParkingWorkspace() {
       // When present at load, the visitor arrived via a share link — skip the
       // fit-to-data below so their camera survives.
       const restoredParkingCamera = /(^#|&)pmap=/.test(window.location.hash);
+      // Otherwise open on the camera of the tab the user came from (no fit-to-data below).
+      const startCamera = restoredParkingCamera ? null : cameraHint;
       const map = new maplibregl.Map({
         container: 'parking-map',
         style: PARKING_BASEMAP_STYLE,
-        center: [0, 0],
-        zoom: 2,
+        center: startCamera?.center ?? [0, 0],
+        zoom: startCamera?.zoom ?? 2,
+        bearing: startCamera?.bearing ?? 0,
         hash: 'pmap',
         canvasContextAttributes: { preserveDrawingBuffer: true },
       });
@@ -961,10 +965,10 @@ async function runParkingWorkspace() {
       },
     });
 
-    // ── Fit map to data (unless a shared link already set the camera) ──
+    // ── Fit map to data (unless a shared link or the previous tab set the camera) ──
     const bounds = bbox(geojson);
     addBasemapToggle(map, bounds as [number, number, number, number]);
-    if (bounds && !restoredParkingCamera) {
+    if (bounds && !restoredParkingCamera && !startCamera) {
       map.fitBounds(
         [[bounds[0], bounds[1]], [bounds[2], bounds[3]]],
         { padding: 40 }
@@ -1194,6 +1198,12 @@ export function cancelParkingWorkspaceLoad() {
   hideLoading();
 }
 
-export function initParkingWorkspace() {
+/** Camera handed over from the tab the user is leaving, so the parking map opens where they
+ *  were instead of zooming out to the whole dataset and back in. */
+export type ParkingCameraHint = { center: [number, number]; zoom: number; bearing: number };
+let cameraHint: ParkingCameraHint | null = null;
+
+export function initParkingWorkspace(hint?: ParkingCameraHint | null) {
+  cameraHint = hint ?? null;
   return runParkingWorkspace();
 }
