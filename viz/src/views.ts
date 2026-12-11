@@ -90,10 +90,39 @@ function viewUrl(key: CityKey): string {
   return u.toString();
 }
 
-/** The view key whose focus is exactly this place (a single lit region of `field`), if any. */
-function viewFor(field: string, regions: string[]): CityKey | null {
-  if (regions.length !== 1 || !def?.bake) return null;
-  return viewsInBake(def.bake).find(k => CITIES[k].focus?.field === field
+/** A one-county bake has no County group in the region panel (the panel drops groups with fewer
+ *  than two regions), so there "the county" means the whole bake: every region of whichever group
+ *  is active. True when (field, regions) names that. */
+function isWholeBake(field: string, regions: string[] | 'all'): boolean {
+  if (field !== 'county' || jurisdiction.getGroupFields().includes('county')) return false;
+  const counties = allRegions('county');
+  return regions === 'all' || (counties.length > 0 && counties.every(c => regions.includes(c)));
+}
+
+/** jurisdiction.setState, except that a whole-bake county place (see isWholeBake) lights every
+ *  region of the active group instead of failing. */
+function show(field: string, regions: string[] | 'all'): boolean {
+  if (isWholeBake(field, regions)) return jurisdiction.setState(jurisdiction.getActiveField(), 'all');
+  return jurisdiction.setState(field, regions);
+}
+
+/** Bounds of a place, the whole bake for a whole-bake county place. */
+function placeBounds(field: string, regions: string[] | 'all'): Bounds | null {
+  if (isWholeBake(field, regions)) return regionsBounds('county', allRegions('county'));
+  return regionsBounds(field, regions === 'all' ? allRegions(field) : regions);
+}
+
+/** The view key whose focus is exactly this place (a single lit region of `field`, or everything
+ *  lit when the view is a one-county bake's county), if any. */
+function viewFor(field: string, regions: string[], all = false): CityKey | null {
+  if (!def?.bake) return null;
+  const views = viewsInBake(def.bake);
+  if (all) {
+    const whole = views.find(k => { const f = CITIES[k].focus; return !!f && isWholeBake(f.field, [f.value]); });
+    if (whole) return whole;
+  }
+  if (regions.length !== 1) return null;
+  return views.find(k => CITIES[k].focus?.field === field
     && CITIES[k].focus?.value === regions[0]) ?? null;
 }
 
@@ -127,7 +156,7 @@ function refresh(push = false) {
   // Title (what the report/PDF code reads too) and the switcher.
   const nameEl = document.getElementById('cityName');
   if (nameEl) nameEl.textContent = `${placeTitle(p)}, ${def.displayRegion ?? def.state.toUpperCase()}`;
-  const here = viewFor(p.field, p.regions);
+  const here = viewFor(p.field, p.regions, p.all);
   document.querySelectorAll<HTMLElement>('#viewCrumb .vc-item').forEach(el => {
     const on = el.dataset.view === here;
     el.classList.toggle('is-current', on);
@@ -172,7 +201,7 @@ function go(key: CityKey) {
     return;
   }
   pushNext = true;
-  if (!jurisdiction.setState(v.focus.field, [v.focus.value])) {
+  if (!show(v.focus.field, [v.focus.value])) {
     pushNext = false;
     window.location.href = viewUrl(key);
     return;
@@ -180,8 +209,8 @@ function go(key: CityKey) {
   fitTo(v.focus.field, [v.focus.value]);
 }
 
-function fitTo(field: string, regions: string[]) {
-  const b = regionsBounds(field, regions);
+function fitTo(field: string, regions: string[] | 'all') {
+  const b = placeBounds(field, regions);
   if (b && mapRef) mapRef.fitBounds(b, { padding: 40, duration: 700 });
 }
 
@@ -195,7 +224,7 @@ function onPopState() {
   if (field && !regions.length) regions = 'all';
   if (!field && v?.bake === def.bake && v.focus) { field = v.focus.field; regions = [v.focus.value]; }
   if (!field || !regions.length) return;
-  if (jurisdiction.setState(field, regions)) fitTo(field, regions === 'all' ? allRegions(field) : regions);
+  if (show(field, regions)) fitTo(field, regions);
 }
 
 // ── Ghost layers (context for hidden regions) ────────────────────────────────────────────────
@@ -424,7 +453,7 @@ function goPlace(p: PlaceProps, add: boolean) {
     regions = jurisdiction.getActiveRegions().filter(r => s.has(r));
   }
   pushNext = true;
-  if (!jurisdiction.setState(p.field, regions)) { pushNext = false; return; }
+  if (!show(p.field, regions)) { pushNext = false; return; }
   fitTo(p.field, regions);
 }
 
