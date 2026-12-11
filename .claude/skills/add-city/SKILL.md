@@ -107,6 +107,13 @@ Record the migration in the overlap register (docs/county-primitive.md) when a c
   assessor value-history page; Nebraska's was a year behind the county's own total. And a state
   "Ownership_Type = Exempt" can mean ANY exemption, incl. the partial homestead exemption —
   never use it as a full-exemption flag without checking (see `run_lincoln.py`).
+- **Owner fields: request freely, never publish.** Owner names/mailing addresses are public
+  record, so it's fine to pull them (e.g. for an owner-keyword exemption heuristic). What
+  must never happen is shipping them: `publish_guard.strip_pii` drops owner/taxpayer/mailing/
+  grantee columns in `bake_cluster.py` and `parquet_to_pmtiles.py`, and every legacy
+  `run_<city>.py` calls it before writing its canonical parquet. Keep that call in any new
+  script. (Older scripts' "owner fields are never requested" comments are a stricter past
+  rule, not a requirement.)
 - **Pull geometry with `f=geojson`** (clean CRS + multipolygon/holes) paginated at 2000/page,
   retry per page, and **cache to `<city>-<state>-geometry.parquet`** so re-runs skip the
   multi-minute download.
@@ -183,6 +190,14 @@ them in the ETL: `likely_remnant = (land_area_sqft < 500)`. Two-layer fix:
   (centralized in `setParcelLayerFilter`, no re-bake needed).
 - **Hex layer**: bake with `--drop-remnants` so the H3 aggregate drops them too. **This needs
   a re-bake.** The detail-layer filter alone does NOT clean the hexes.
+- **Check the roll's own acreage against the polygon** (learned on Hartford region and
+  Albuquerque, 2026-12). Where the roll states an area (CT `Land_Acres`, Bernalillo
+  `LEGALDESC` "CONT 72.4647 AC"), a record at >= 20x its polygon is sitting on the wrong
+  shape. First look for its real lot: CT ships some lots as bare polygons (no attributes)
+  with the record on a building footprint inside — move it there when the Parcel_ID matches
+  or the acreage fits within 0.8-1.25x (`run_hartfordmetro.py` `_home_on_lots`). If no lot
+  exists, flag `likely_remnant`. Watch for acreages with no decimal point ("CONT 0616 ACRES"
+  = 0.0616 ac); only trust ones with a decimal.
 - **A citywide average will hide local hex spikes.** When a user says they see distortion in
   the hexes, believe them — a single high-$/sqft sliver in a small/sparse hex dominates that
   hex's area-weighted value even though it's invisible in the citywide mean.
@@ -348,6 +363,15 @@ Calibrate residential and commercial separately: assessors often give **commerci
 token land value (Gwinnett: $1,000 each, all value in the building), so those merge to ~$0.15/sqft
 against a $10 median. That's the assessor's own number — publish it and note it, don't invent a
 replacement (Seattle Westlake Center precedent).
+
+### 6c'. Don't "correct" the assessor's condo land (user decision, 2026-12-11)
+
+Where we can see an assessor's condo land is a formula rather than a land price (Salt Lake
+County sets unit land at a flat ~30% of unit value, so a merged downtown tower shows up to
+$4,594/sq ft), ship the assessor's numbers as reported. Rearranging how a development's value
+is distributed over parcels so it makes visual sense (merging units onto the common lot, §6b)
+is fine; rewriting, discounting or hiding the assessor's land value is not ours to do. Fixing
+OUR errors (broadcast copies counted twice, a record on the wrong shape) is still in scope.
 
 ### 6d. When the assessor never splits condo land at all (New England: MA, RI, CT)
 

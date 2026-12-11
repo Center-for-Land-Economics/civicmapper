@@ -379,6 +379,17 @@ def build_export(raw_gdf: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame | None) -
     gdf["property_land_use_refined"] = gdf.apply(classify_refined, axis=1)
     gdf["area_sqft"] = gdf["geometry"].apply(geodesic_area_sqft)
     gdf.loc[gdf["area_sqft"] <= 0, "area_sqft"] = np.nan
+    # A record whose own legal description puts it at >= 20x the polygon it is drawn on can't
+    # have its land value spread over the right area: e.g. UPC 102105712507031701L1 (Chico Rd
+    # NE), "TOWNE PARK PHASE I, II, III & IV CONT 72.4647 AC", $2.94M land on a 3,025 sq ft
+    # polygon (~$970/sq ft), and the 625 sq ft placeholder squares the assessor draws for
+    # "UNLOCATED" tracts. Flag them like slivers. Only acreages written with a decimal point
+    # count: the roll also has "CONT 0616 ACRES" for 0.0616 acres.
+    legal_sqft = (gdf["LEGALDESC"].astype(str)
+                  .str.extract(r"CONT\s*(\d*\.\d+)\s*AC", expand=False).astype(float) * 43560)
+    unplaced = (legal_sqft >= 20 * gdf["area_sqft"]) & (gdf["current_full_land_value"] > 1)
+    gdf["likely_remnant"] = unplaced.astype(int)
+    print(f"Unplaceable (legal-description acreage >= 20x polygon): {int(unplaced.sum()):,}")
     gdf["land_value_per_sqft"] = gdf["current_full_land_value"] / gdf["area_sqft"]
     gdf["improvement_value_per_sqft"] = gdf["improvement_value"] / gdf["area_sqft"]
     gdf["full_market_value_per_sqft"] = gdf["full_market_value"] / gdf["area_sqft"]
@@ -419,6 +430,7 @@ def build_export(raw_gdf: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame | None) -
         "IMPR_LAND_PCT",
         "IMPR_PCT_TOTAL",
         "area_sqft",
+        "likely_remnant",
         "link",
     ]
 
@@ -467,6 +479,13 @@ def build(
         boundary, boundary_sr = fetch_boundary()
         print("Fetched official Albuquerque jurisdiction boundary")
 
+    # CIVICMAPPER_USE_RAW_CACHE=1: rebuild from the newest cached raw pull instead of
+    # re-downloading (e.g. a processing-only fix run through county_registry/build_county).
+    if os.environ.get("CIVICMAPPER_USE_RAW_CACHE") == "1":
+        use_cache = True
+        cached = sorted(OUTPUT_DIR.glob(f"{'bernalillo' if county else 'albuquerque'}_raw_*.parquet"))
+        if cached:
+            raw_path = cached[-1]
     if use_cache and raw_path.exists():
         print(f"Loading cached raw parquet: {raw_path}")
         raw_gdf = gpd.read_parquet(raw_path)
