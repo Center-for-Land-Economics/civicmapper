@@ -1,0 +1,15 @@
+{
+  "notes": [
+    "View over the copenhagenmetro county bake (docs/county-primitive.md). The units are the kommuner København (dk-0101) and Frederiksberg (dk-0147) (regions_intl.py, DAGI). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'copenhagen' city there (cities.ts replacementFor). No focus: the view shows both kommuner, as the legacy city did.",
+    "Data: both kommuner take the legacy copenhagen build (run_copenhagen.py: Vurderingsstyrelsen's public valuations, newest published per property, condo units summed onto the master property). Read cities/copenhagen.json for the valuation basis, condo and erhverv rules and known limits; they all apply. kr., metric units and 'Denmark' come from the bake (COUNTRY_DISPLAY). Regions: the kommune (`county`) and the parishes (`district`, sogn, dissolved from the build's own parish field)."
+  ],
+  "displayName": "Copenhagen",
+  "state": "dk",
+  "kind": "city",
+  "bake": "copenhagenmetro",
+  "stage": "dev",
+  "coords": [
+    12.5683,
+    55.6761
+  ]
+}

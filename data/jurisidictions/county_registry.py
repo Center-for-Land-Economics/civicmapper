@@ -24,6 +24,7 @@ only needs the registry (bake_cluster, compare_view_to_legacy) stays fast.
 from __future__ import annotations
 
 import re
+import unicodedata
 from pathlib import Path
 from dataclasses import dataclass, field
 from typing import Callable
@@ -100,7 +101,10 @@ class County:
 
     @property
     def slug(self) -> str:
-        return f"{re.sub(r'[^a-z]', '', self.label.lower())}-{self.state}"
+        # Transliterate before stripping (København -> koebenhavn), not drop letters.
+        name = self.label.lower().translate(str.maketrans({"æ": "ae", "ø": "oe", "å": "aa"}))
+        name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+        return f"{re.sub(r'[^a-z]', '', name)}-{self.state}"
 
     @property
     def label(self) -> str:
@@ -139,6 +143,8 @@ class Bake:
 # Display defaults a non-US bake hands its views (cities.ts normalizeView).
 COUNTRY_DISPLAY = {
     "no": {"displayRegion": "Norway", "currencySymbol": "kr ", "unitSystem": "metric"},
+    "dk": {"displayRegion": "Denmark", "currencySymbol": "kr. ", "unitSystem": "metric"},
+    "ee": {"displayRegion": "Estonia", "currencySymbol": "€", "unitSystem": "metric"},
 }
 
 
@@ -696,6 +702,23 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    frame=lambda d: __import__("run_oslo").build(overlay=False, write=False)),),
            view="v-oslo", country="no",
            local_layers=(("district", "City district (bydel)", "viz/public/oslo-district-overlay.geojson"),)),
+    # Copenhagen: København (0101) and Frederiksberg (0147) kommuner, Region Hovedstaden. Both take
+    # the legacy `copenhagen` build (run_copenhagen.py: Vurderingsstyrelsen's public valuations,
+    # newest published per property, condo units summed onto the master property); each kommune
+    # keeps the parcels inside it. Parishes (sogn) are a local layer dissolved from that build.
+    *[County(f"dk-{k}", n, "hovedstaden",
+             (Source("COPENHAGEN", "Vurderingsstyrelsen (Danish property valuations)", 2025,
+                     frame=_legacy_frame("copenhagen")),),
+             view=v, country="dk",
+             local_layers=(("district", "Parish (sogn)", "viz/public/copenhagen-parish-overlay.geojson"),))
+      for k, n, v in (("0101", "København", "v-copenhagen"), ("0147", "Frederiksberg", "v-frederiksberg"))],
+    # Tallinn: the legacy `tallinn` build (run_tallinn.py: Maa-amet national cadastre, maksustamishind
+    # = assessed LAND value; Estonia has no building value), with its city districts (linnaosad).
+    County("ee-0784", "Tallinn", "harju",
+           (Source("TALLINN", "Maa-amet (Estonian cadastre, land tax value)", 2026,
+                   frame=_legacy_frame("tallinn")),),
+           view="v-tallinn", country="ee",
+           local_layers=(("district", "City district (linnaosa)", "viz/public/tallinn-district-overlay.geojson"),)),
 ]}
 
 BAKES: dict[str, Bake] = {b.key: b for b in [
@@ -794,6 +817,11 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # Only `county` from the region fields (the rest are US layers) plus Oslo's bydeler.
     Bake("oslometro", "no", ("no-0301",), "Oslo", region_fields=("county",),
          local_fields=("district",), hex_ladder="city", country="no", combined_value_only=True),
+    # Not "copenhagen"/"tallinn": the legacy cities' blob stems.
+    Bake("copenhagenmetro", "dk", ("dk-0101", "dk-0147"), "Copenhagen", region_fields=("county",),
+         local_fields=("district",), hex_ladder="city", country="dk"),
+    Bake("tallinnmetro", "ee", ("ee-0784",), "Tallinn", region_fields=("county",),
+         local_fields=("district",), hex_ladder="city", country="ee"),
 ]}
 
 
