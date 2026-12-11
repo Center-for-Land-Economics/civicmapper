@@ -478,7 +478,7 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     # other towns stay empty.
     County("44007", "Providence", "ri",
            (Source("PROVIDENCE", "City of Providence Tax Assessor", 2025, frame=_legacy_frame("providence")),),
-           view="v-providencecounty"),
+           view="v-providence"),
     # Somerset: the legacy `somerset` build (NJOGIS MOD-IV composite, all 21 municipalities, tax
     # year 2025 / county equalization ratios).
     County("34035", "Somerset", "nj",
