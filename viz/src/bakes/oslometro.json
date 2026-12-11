@@ -12,8 +12,6 @@
  "filename": "oslometro-no-parcels.parquet",
  "pmtilesFilename": "oslometro-no-parcels.pmtiles",
  "pmtilesVersion": "2026-12-11-regioncurves",
- "parkingFilename": "oslometro-no-parking-lots.parquet",
- "parkingVersion": "2026-12-11-initial",
  "counties": [
   {
    "fips": "no-0301",

@@ -8,6 +8,8 @@ The tab works for a view only when all of these hold:
 and the lots must be tagged with the right regions:
   5. few lots sit outside the bounds of the region they are tagged with (the stray-folding bug
      tagged Pomona's lots "Arcadia"; bounds come from the bake JSON)
+and a combinedValueOnly view (Oslo: total value, no land value) must have no Parking tab: lots are
+priced at land value per area, so total value would overstate every lot beside a building.
 
 Checks 1-2 read the repo only. 3 makes small range requests. 4-5 download each parking parquet
 (~40 MB for every bake); skip them with --no-download.
@@ -127,6 +129,12 @@ def main() -> int:
         row = {"view": key, "bake": v["bake"], "name": v.get("displayName", key),
                "parking_file": fname or "", "flag": flag, "lots_in_focus": "", "status": "", "detail": ""}
 
+        combined = v.get("combinedValueOnly", bake.get("combinedValueOnly")) is True
+        if combined:
+            row["status"], row["detail"] = ("FAIL", "combinedValueOnly (no land value) but parking is on") \
+                if (fname or flag) else ("NONE", "combinedValueOnly: no land value to price lots")
+            rows.append(row)
+            continue
         if not fname:
             row["status"], row["detail"] = ("FAIL", "flag on but no parkingFilename") if flag else \
                 ("NONE", "no parking file baked")
