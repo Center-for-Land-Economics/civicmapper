@@ -717,6 +717,14 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("17031", "Cook", "il",
            (Source("COOK", "Cook County Assessor", 2025, frame=lambda d: __import__("run_chicago").build(county=True, write=False)),),
            view="v-cookcounty"),
+    # McLean IL, county-first (no legacy city): only the City of Bloomington and the Town of
+    # Normal are loaded, like Rochester / Providence (mclean_county.py). 2026 Supervisor of
+    # Assessments AV, one third of market, so values = AV x 3. Inputs are the parcel files from
+    # the CLE landslide repo (cities/mclean_il_shared), copied to data/mclean/.
+    County("17113", "McLean", "il",
+           (Source("MCLEAN", "McLean County Supervisor of Assessments (Bloomington and Normal only)", 2026,
+                   frame=lambda d: __import__("mclean_county").build(write=False)),),
+           view="v-bloomingtonnormal"),
     # ── Outside the US (regions_intl.py): the unit is the country's municipality. Oslo kommune is
     # also its own county (fylke 03), like Denver. Values: the 2026 property-tax list, TOTAL value
     # at market basis (run_oslo.py), so the bake is combined_value_only.
@@ -840,6 +848,9 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("chicagometro", "il", ("17031",), "Cook County",
          region_fields=("county", "jurisdiction", "congressional_district", "state_senate",
                         "state_house", "school_district", "school_district_secondary")),
+    # Bloomington + Normal only (the rest of McLean is not loaded). Both are unified school
+    # districts (District 87, Unit 5), so no school_district_secondary as in chicagometro.
+    Bake("bloomingtonnormal", "il", ("17113",), "Bloomington–Normal"),
     # The first non-US bake. Not "oslo": that stem is the legacy city's blob (oslo-oslo-no-...).
     # Only `county` from the region fields (the rest are US layers) plus Oslo's bydeler.
     Bake("oslometro", "no", ("no-0301",), "Oslo", region_fields=("county",),
