@@ -11,6 +11,16 @@ data handling it keeps, minus the city-limits clip. Run through the registry:
 Raleigh's small Research Triangle Park sliver lies in Durham County, which is not loaded; the
 app shows Raleigh as partly loaded there.
 
+UPSTREAM CHECK: every build compares the pinned parcels with the live layer (record count, max
+OBJECTID, LAND_VAL / BLDG_VAL sums: the service publishes no edit date) and the pinned roll with
+the newest extract on the roll index, and logs what changed. It only warns: nightly edits are
+routine, and a build must not depend on the county's server being up. To check on its own, or
+to pull a new snapshot (then upload both files under a new raw-sources name and point
+Source.raw_files at them):
+
+    python wake_county.py --check-upstream
+    python wake_county.py --refresh
+
 SOURCES (public, no token):
 - Parcels: Wake County GIS, refreshed nightly; one row per REID with geometry, PIN_NUM,
   LAND_VAL / BLDG_VAL, TYPE_AND_USE, LAND_CLASS, BILLCLASS, DEED_ACRES:
@@ -18,6 +28,9 @@ SOURCES (public, no token):
   (maps.wakegov.com, the older host AGOL search points at, is blocked from the cloud build
   host; maps.wake.gov is the same server.) Owner / mailing fields are not requested.
   Pulled whole-county by OBJECTID chunks as GeoJSON, cached to wake-nc-parcels-gis.parquet.
+  The pull the build uses is pinned in raw-sources (Source.raw_files) next to the roll, so a
+  rebuild reads the same parcels as the roll it is joined to, not whatever the nightly layer
+  holds that day.
 - Real-estate roll: Wake Tax Administration's daily fixed-width extract
   (https://services.wake.gov/realdata_extracts/RealEstData<MMDDYYYY>.zip, layout from the
   "Record Layout.pdf" on wake.gov's Real Estate Property Data Files page). The snapshot used
@@ -109,10 +122,15 @@ def _req(method, url, **kw):
 
 
 # ── 1. Parcels (geometry + values), whole county, chunk-cached ───────────────────────────
-def fetch_parcels() -> gpd.GeoDataFrame:
-    if GEOM_CACHE.exists():
+def fetch_parcels(fresh: bool = False) -> gpd.GeoDataFrame:
+    """The pinned pull (raw-sources, via build_county's ensure_raw) when present; else, or with
+    fresh=True, a new whole-county pull from the live layer."""
+    if GEOM_CACHE.exists() and not fresh:
         log(f"Using cached Wake GIS pull: {GEOM_CACHE.name}")
         return gpd.read_parquet(GEOM_CACHE)
+    if fresh and CHUNK_DIR.exists():  # chunks resume a pull; stale ones must not mix in
+        for f in CHUNK_DIR.glob("*.geojson"):
+            f.unlink()
     CHUNK_DIR.mkdir(parents=True, exist_ok=True)
     ids = sorted(_req("GET", PARCELS_URL, params={"where": "1=1", "returnIdsOnly": "true",
                                                   "f": "json"}).json()["objectIds"])
@@ -139,8 +157,71 @@ def fetch_parcels() -> gpd.GeoDataFrame:
     g = gpd.GeoDataFrame(pd.concat(pages, ignore_index=True), crs="EPSG:4326")
     assert len(g) == len(ids), f"pulled {len(g):,} of {len(ids):,}"
     g.to_parquet(GEOM_CACHE, index=False)
+    for f in CHUNK_DIR.glob("*.geojson"):
+        f.unlink()
+    CHUNK_DIR.rmdir()
     log(f"  cached -> {GEOM_CACHE.name} ({len(g):,})")
     return g
+
+
+# ── 1b. Is upstream newer than the pinned snapshot? ────────────────────────────────────
+REAPPRAISAL_SHIFT = 0.10   # a county-wide value sum moving this much is a new valuation
+
+
+def _pinned_roll_blob() -> str:
+    from county_registry import COUNTIES
+    return next(iter(COUNTIES["37183"].sources[0].raw_files.values()))
+
+
+def check_upstream() -> dict:
+    """Compare the pinned parcel pull and roll with what Wake publishes now; log and return
+    the differences. Never raises: a server outage is reported as 'unknown'."""
+    out: dict = {}
+    try:
+        mine = pd.read_parquet(GEOM_CACHE, columns=["OBJECTID", "LAND_VAL", "BLDG_VAL"])
+        stats = [("count", "OBJECTID", "n"), ("max", "OBJECTID", "maxoid"),
+                 ("sum", "LAND_VAL", "land"), ("sum", "BLDG_VAL", "bldg")]
+        r = _req_once("POST", PARCELS_URL, data={"where": "1=1", "f": "json", "outStatistics": json.dumps(
+            [{"statisticType": t, "onStatisticField": f, "outStatisticFieldName": o} for t, f, o in stats])})
+        live = {k.lower(): float(v) for k, v in r.json()["features"][0]["attributes"].items()}
+        pinned = {"n": float(len(mine)), "maxoid": float(mine["OBJECTID"].max()),
+                  "land": float(pd.to_numeric(mine["LAND_VAL"], errors="coerce").sum()),
+                  "bldg": float(pd.to_numeric(mine["BLDG_VAL"], errors="coerce").sum())}
+        shift = {k: (live[k] - pinned[k]) / pinned[k] if pinned[k] else 0.0 for k in ("land", "bldg")}
+        if live == pinned:
+            out["parcels"] = "same"
+            log("Upstream parcels: identical to the pinned snapshot")
+        else:
+            reval = max(abs(v) for v in shift.values()) >= REAPPRAISAL_SHIFT
+            out["parcels"] = "reappraisal" if reval else "edited"
+            log(f"Upstream parcels CHANGED since the pinned snapshot: "
+                f"{int(live['n'] - pinned['n']):+,} records, {int(live['maxoid'] - pinned['maxoid']):+,} "
+                f"new OBJECTIDs, land {shift['land']:+.2%}, buildings {shift['bldg']:+.2%}")
+            log("  looks like a NEW VALUATION: refresh the parcels and the roll together and rebuild"
+                if reval else "  routine nightly edits (splits, new construction); the snapshot is still usable")
+        out["parcel_detail"] = {"pinned": pinned, "live": live}
+    except Exception as e:  # noqa: BLE001
+        out["parcels"] = "unknown"
+        log(f"Upstream parcel check skipped: {type(e).__name__} {e}")
+    try:
+        pinned_roll = _pinned_roll_blob()
+        names = sorted(set(re.findall(r"RealEstData(\d{8})\.zip", _req_once("GET", ROLL_INDEX).text)),
+                       key=lambda d: (d[4:], d[:4]))   # MMDDYYYY -> sort by year, then month-day
+        newest = f"RealEstData{names[-1]}.zip" if names else None
+        out["roll"] = "same" if newest == pinned_roll else ("unknown" if not newest else "newer")
+        out["roll_newest"] = newest
+        log(f"Upstream roll: pinned {pinned_roll}, newest {newest}"
+            + ("" if out["roll"] != "newer" else " (a newer extract exists)"))
+    except Exception as e:  # noqa: BLE001
+        out["roll"] = "unknown"
+        log(f"Upstream roll check skipped: {type(e).__name__} {e}")
+    return out
+
+
+def _req_once(method, url, **kw):
+    r = requests.request(method, url, headers=HEADERS, timeout=60, **kw)
+    r.raise_for_status()
+    return r
 
 
 # ── 2. Roll (fixed width) ────────────────────────────────────────────────────────────────
@@ -220,6 +301,7 @@ def build(write: bool = False) -> gpd.GeoDataFrame:
     from shapely import make_valid
 
     geom = fetch_parcels()
+    check_upstream()
     for c in ("LAND_VAL", "BLDG_VAL", "TOTAL_VALUE_ASSD", "BILLCLASS", "DEED_ACRES", "HEATEDAREA"):
         geom[c] = pd.to_numeric(geom[c], errors="coerce")
     geom = geom[geom.geometry.notna() & ~geom.geometry.is_empty].copy()
@@ -360,5 +442,12 @@ def build(write: bool = False) -> gpd.GeoDataFrame:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--fetch-only"]:
         fetch_parcels()
+    elif sys.argv[1:] == ["--check-upstream"]:
+        check_upstream()
+    elif sys.argv[1:] == ["--refresh"]:
+        fetch_parcels(fresh=True)
+        log(f"New pull at {GEOM_CACHE}. Download the newest roll from {ROLL_INDEX} to "
+            f"{DATA_DIR / ROLL_LOCAL}, upload both to raw-sources us/us-nc/37183-wake/<valuation "
+            "year>/ under new names, and update Source.raw_files in county_registry.py.")
     else:
         build(write=True)
