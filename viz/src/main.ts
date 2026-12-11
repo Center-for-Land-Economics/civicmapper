@@ -2827,6 +2827,9 @@ function applyFilterAndScaling() {
     }
   }
   applyExtrusion();
+  // The colour domain can change here (region curves follow the lit regions; scale-filtered
+  // follows the filter), so the legend's end labels must follow it too.
+  updateLegend();
 }
 
 function renderUnderNow() {
