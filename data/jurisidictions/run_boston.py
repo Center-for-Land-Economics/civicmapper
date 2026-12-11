@@ -108,7 +108,7 @@ BOSTON_KEEP = ["PID", "CM_ID", "GIS_ID", "ST_NUM", "ST_NUM2", "ST_NAME", "UNIT_N
                "LUC", "LU", "LU_DESC", "LAND_SF", "GROSS_AREA", "LAND_VALUE", "BLDG_VALUE",
                "SFYI_VALUE", "TOTAL_VALUE", "GROSS_TAX", "RES_UNITS", "COM_UNITS", "YR_BUILT"]
 MASSGIS_TOWNS = {49: "Cambridge", 274: "Somerville", 46: "Brookline"}
-EXPECTED_FY = {"Boston": 2026, "Cambridge": 2026, "Somerville": 2025, "Brookline": 2027}
+EXPECTED_FY = {"Boston": 2026, "Cambridge": 2027, "Somerville": 2025, "Brookline": 2027}
 
 # Per-parcel deep link only exists for Boston (properties.boston.gov, a hash-routed React app;
 # route verified in github.com/CityOfBoston/boston-property-lookup frontend/src/App.tsx). The
