@@ -386,7 +386,9 @@ def _union_find_footprints(g: pd.DataFrame) -> pd.Series:
 def massgis_adapter(town_id: int, name: str | None = None) -> tuple[pd.DataFrame, gpd.GeoDataFrame]:
     jur = name or MASSGIS_TOWNS[town_id]
     g = load_massgis_town(town_id, jur)
-    g = g[g["POLY_TYPE"].isin(["FEE", "TAX"])].copy()
+    # A record with no LOC_ID has no footprint key (Woburn has one, $0); NaN would also never
+    # terminate union-find (NaN != NaN).
+    g = g[g["POLY_TYPE"].isin(["FEE", "TAX"]) & g["LOC_ID"].notna()].copy()
     for c in ["LAND_VAL", "BLDG_VAL", "OTHER_VAL", "TOTAL_VAL", "LOT_SIZE"]:
         g[c] = pd.to_numeric(g[c], errors="coerce")
     fy = g["FY"].dropna().astype(int).value_counts()
