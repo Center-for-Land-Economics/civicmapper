@@ -302,11 +302,20 @@ def _dmv_frame(key):
 # covers the county exactly. legacy_frames.py reads it (local cache, else parquets-dev), fills
 # land_area_acres and collapses stacked condo rows; rebuild the data with run_<city>.py.
 
-def _legacy_frame(city_key):
+def _legacy_frame(city_key, slim=False):
     def f(data_dir):
         import legacy_frames
-        return legacy_frames.build(city_key)
+        g = legacy_frames.build(city_key)
+        if slim:  # drop raw roll columns (street numbers/names, ids): canonical fields only
+            g = g[[c for c in _CANONICAL if c in g.columns]]
+        return g
     return f
+
+
+_CANONICAL = ("geometry", "exemption_flag", "property_land_use_category", "property_land_use_refined",
+              "current_tax", "current_tax_per_sqft", "current_full_land_value", "land_value_per_sqft",
+              "improvement_value", "improvement_value_per_sqft", "full_market_value",
+              "full_market_value_per_sqft", "likely_remnant", "land_area_acres", "area_source", "condo_units")
 
 
 def _ct_region_frame(fips):
@@ -485,6 +494,15 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("44007", "Providence", "ri",
            (Source("PROVIDENCE", "City of Providence Tax Assessor", 2025, frame=_legacy_frame("providence")),),
            view="v-providence"),
+    # Rochester / Syracuse: the cities' own rolls only (the statewide NYS Tax Parcels layer that
+    # would cover the rest of Monroe / Onondaga is not reachable from here); other towns stay empty.
+    # Values are the city assessments (land + improvement; no full-market column in either roll).
+    County("36055", "Monroe", "ny",
+           (Source("ROCHESTER", "City of Rochester Assessment", 2026, frame=_legacy_frame("rochester", slim=True)),),
+           view="v-rochester"),
+    County("36067", "Onondaga", "ny",
+           (Source("SYRACUSE", "City of Syracuse Assessment", 2026, frame=_legacy_frame("syracuse", slim=True)),),
+           view="v-syracuse"),
     # Somerset: the legacy `somerset` build (NJOGIS MOD-IV composite, all 21 municipalities, tax
     # year 2025 / county equalization ratios).
     County("34035", "Somerset", "nj",
@@ -754,6 +772,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("bostonmetro", "ma", ("25025", "25017", "25021"), "Greater Boston"),
     Bake("hartfordregion", "ct", ("09110",), "Capitol Planning Region"),
     Bake("providencemetro", "ri", ("44007",), "Providence"),
+    Bake("rochestermetro", "ny", ("36055",), "Rochester"),
+    Bake("syracusemetro", "ny", ("36067",), "Syracuse"),
     Bake("centralnj", "nj", ("34035", "34021"), "Central New Jersey"),
     # Bexar alone for now (Comal/Guadalupe slivers of San Antonio not yet included).
     # Not "sanantonio": that stem is the legacy city's blob.
