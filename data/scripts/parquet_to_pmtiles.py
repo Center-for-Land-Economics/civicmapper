@@ -1601,6 +1601,10 @@ def main() -> None:
     print("=" * 60)
     gdf = gpd.read_parquet(parquet_path)
     print(f"Loaded {len(gdf):,} features")
+    # Tiles are public: drop owner/mailing-name columns even if an upstream build kept them.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jurisidictions"))
+    from publish_guard import strip_pii
+    gdf = strip_pii(gdf)
     if "county_fips" not in gdf.columns:
         # Print-only reminder; the bake is unchanged. Bulk tooling re-bakes are not a trigger.
         print("NOTE: legacy single-city bake. If you are changing this city's DATA (new roll, data fix, "

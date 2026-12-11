@@ -95,6 +95,10 @@ def concat_counties(b: Bake, allow_missing: bool = False) -> Path:
                                      ignore_index=True), geometry="geometry", crs=4326)
     for f in b.local_fields:  # counties without that local layer
         out[f] = out[f].fillna(NONE) if f in out else NONE
+    # The bake is published to a public container: never ship owner/mailing names, and catch
+    # vacant scraps the per-source remnant rule missed (publish_guard.py).
+    from publish_guard import flag_slivers, strip_pii
+    out = flag_slivers(strip_pii(out, log=log), log=log)
     BAKE_DATA.mkdir(parents=True, exist_ok=True)
     path = BAKE_DATA / f"{stem(b)}.parquet"
     out.to_parquet(path, index=False)

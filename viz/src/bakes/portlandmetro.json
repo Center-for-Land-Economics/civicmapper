@@ -6,7 +6,7 @@
  "state": "or",
  "filename": "portlandmetro-or-parcels.parquet",
  "pmtilesFilename": "portlandmetro-or-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-11-nopii",
  "parkingFilename": "portlandmetro-or-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

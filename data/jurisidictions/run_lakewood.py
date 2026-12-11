@@ -1064,6 +1064,8 @@ def build(county: bool = False, write: bool = True,
         # County mode writes under a county name so the shipped city parquet is untouched.
         stem = "jefferson-co-county-parcels" if county else "lakewood-co-parcels"
         out_path = OUTPUT_DIR / f"{stem}.parquet"
+        from publish_guard import strip_pii  # public file: never ship owner/mailing names
+        out = strip_pii(out)
         out.to_parquet(out_path, index=False)
         stamp = datetime.now().strftime("%Y_%m_%d")
         snap = OUTPUT_DIR / f"{stem}_{stamp}.parquet"
