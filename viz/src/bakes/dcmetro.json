@@ -6,7 +6,7 @@
  "state": "dc",
  "filename": "dcmetro-dc-parcels.parquet",
  "pmtilesFilename": "dcmetro-dc-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-11-stacks",
  "counties": [
   {
    "fips": "11001",
