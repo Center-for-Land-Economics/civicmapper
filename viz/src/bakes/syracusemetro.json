@@ -6,7 +6,7 @@
  "state": "ny",
  "filename": "syracusemetro-ny-parcels.parquet",
  "pmtilesFilename": "syracusemetro-ny-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-11-nopii",
  "parkingFilename": "syracusemetro-ny-parking-lots.parquet",
  "parkingVersion": "2026-12-11-initial",
  "counties": [

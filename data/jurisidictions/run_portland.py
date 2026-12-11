@@ -541,6 +541,8 @@ def build(county: bool = False, write: bool = True, use_cache: bool = False) -> 
 
     export = build_export(raw_gdf, boundary, county=county)
     if write:
+        from publish_guard import strip_pii  # public file: never ship owner/mailing names
+        export = strip_pii(export)
         export.to_parquet(output_path, index=False)
         export.to_parquet(dated_path, index=False)
         print(f"Saved canonical parquet: {output_path}")

@@ -3173,6 +3173,8 @@ def build(county: bool = False, write: bool = True, use_cache: bool = False) -> 
     if write:
         canonical_path = OUTPUT_DIR / f"{prefix}-parcels.parquet"
         dated_path = OUTPUT_DIR / f"{prefix}-parcels_{today_str}.parquet"
+        from publish_guard import strip_pii  # public file: never ship owner/mailing names
+        export = strip_pii(export)
         export.to_parquet(canonical_path, index=False)
         export.to_parquet(dated_path, index=False)
         print(f"\nSaved canonical parquet: {canonical_path}")

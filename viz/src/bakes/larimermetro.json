@@ -6,7 +6,7 @@
  "state": "co",
  "filename": "larimermetro-co-parcels.parquet",
  "pmtilesFilename": "larimermetro-co-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-11-nopii",
  "parkingFilename": "larimermetro-co-parking-lots.parquet",
  "parkingVersion": "2026-12-10-initial",
  "counties": [

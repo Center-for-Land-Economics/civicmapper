@@ -6,7 +6,7 @@
  "state": "oh",
  "filename": "clevelandmetro-oh-parcels.parquet",
  "pmtilesFilename": "clevelandmetro-oh-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-11-nopii",
  "parkingFilename": "clevelandmetro-oh-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [

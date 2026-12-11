@@ -379,6 +379,8 @@ def build(
 
     export = build_export(raw_gdf, county=county)
     if write:
+        from publish_guard import strip_pii  # public file: never ship owner/mailing names
+        export = strip_pii(export)
         export.to_parquet(canonical_path, index=False)
         export.to_parquet(dated_path, index=False)
         print(f"Saved canonical parquet: {canonical_path}")
