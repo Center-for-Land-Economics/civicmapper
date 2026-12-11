@@ -6,7 +6,7 @@
  "state": "ok",
  "filename": "tulsametro-ok-parcels.parquet",
  "pmtilesFilename": "tulsametro-ok-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-11-slivers",
  "parkingFilename": "tulsametro-ok-parking-lots.parquet",
  "parkingVersion": "2026-12-10-districts",
  "counties": [
