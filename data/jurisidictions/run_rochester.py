@@ -19,13 +19,14 @@ City mode (default): the City of Rochester's own assessment roll as published by
   business exemptions: STAR, veterans, seniors, 485-b ...) and whose amount is at least the
   parcel's total AV. Veterans' and STAR amounts apply to one levy each (county / town / school),
   so exemption amounts are never summed across codes.
-- Rochester's own layer has no full-market value. Full value = AV / ny_rps.EQ_RATES['261400'];
-  that rate is NOT configured yet (the ORPTS rate table is on hosts not reachable here), so city
-  mode STOPS with an error until ny_rps.EQ_RATES['261400'] is filled in for the roll year.
-  `--allow-unequalized` overrides that and ships assessed values flagged value_equalized = 0
-  (not comparable with other jurisdictions; for inspection only).
-  A 2024-25 sales check (median AV / sale price of 1-3 family sales > $30k, not screened for
-  arm's length) gives ~0.82-0.88, i.e. assessments trail market by roughly 15%.
+- Rochester's own layer has no full-market value. Full value = AV / ny_rps.EQ_RATES['261400'].
+  That rate is currently a CivicMapper estimate (0.80, from the city's own sales; derivation in
+  ny_rps.EQ_RATES; rows carry equalization_source = civicmapper_sales_ratio_2026), because the
+  ORPTS rate tables were not reachable. Replace it with the published ORPTS 2026 rate when known.
+  Without a rate, city mode stops with an error; `--allow-unequalized` ships bare assessed values
+  flagged value_equalized = 0 (not comparable with other jurisdictions; inspection only).
+  Sales against the 2026 roll sit near 1.00 in early 2023 and fall to ~0.80 by mid-2025: the
+  roll reflects roughly 2023 market levels.
 
 County mode (build(county=True) / --county): every Monroe County parcel from the NYS GIS
 Clearinghouse public tax-parcel layer (SWIS 26xxxx; ny_rps.fetch_nys_parcels), with ORPTS's

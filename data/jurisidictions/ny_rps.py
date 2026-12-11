@@ -72,7 +72,18 @@ NYS_OPTIONAL = ("FULL_MARKET_VAL", "ROLL_SECTION", "MUNI_NAME", "CITYTOWN_NAME",
 # Optional per-SWIS equalization rates (fraction, e.g. 0.85) for sources with no FULL_MARKET_VAL.
 # Fill from the NYS ORPTS equalization-rate table for the roll year being built; the county build
 # logs the rate implied by FULL_MARKET_VAL for every municipality.
-EQ_RATES: dict[str, float] = {}
+EQ_RATES: dict[str, float] = {
+    # City of Rochester, 2026 roll. CIVICMAPPER ESTIMATE, not the ORPTS rate (the ORPTS tables on
+    # tax.ny.gov were not reachable when this was set): median current-roll AV / sale price of
+    # residential (class 2xx) warranty-deed, single-parcel sales over $30k from the city's own
+    # parcel layer, 1.5x IQR trimmed, around the 2026 rate's July 1, 2025 full-value date:
+    # Jul 2024-Jun 2025 0.824 (n=1,807, COD 21.4); Jul 2025-Jun 2026 0.791 (n=1,823, COD 23.7).
+    # Commercial (4xx) sales run lower (~0.64-0.69, n~150/yr). Replace with the published ORPTS
+    # 2026 equalization rate for SWIS 261400 when available.
+    "261400": 0.80,
+}
+# Where each EQ_RATES entry came from; written per row as equalization_source.
+EQ_RATE_SOURCES: dict[str, str] = {"261400": "civicmapper_sales_ratio_2026"}
 
 EXCLUDED_CATEGORIES = {"Utility / ROW"}
 
@@ -342,6 +353,11 @@ def canonical_frame(parcel: gpd.GeoDataFrame, *, label: str,
     parcel["land_full"] = lav / rate
     parcel["impr_full"] = (parcel["full_value"] - parcel["land_full"]).clip(lower=0)
     parcel["value_equalized"] = (~unequalized).astype(int)
+    from_roll = row_rate.notna() | parcel["swis"].map(muni_rate).notna()
+    parcel["equalization_source"] = np.where(
+        unequalized, "none",
+        np.where(from_roll, "orpts_full_market_val",
+                 parcel["swis"].map(EQ_RATE_SOURCES).fillna("eq_rates_config")))
     summary = (parcel.assign(n=1).groupby(["swis", "municipality"])
                .agg(n=("n", "size"), rate=("equalization_rate", "median"),
                     av=("total_av", "sum"), fv=("full_value", "sum"))
@@ -435,7 +451,8 @@ def canonical_frame(parcel: gpd.GeoDataFrame, *, label: str,
             "full_market_value", "full_market_value_per_sqft", "current_full_land_value",
             "land_value_per_sqft", "improvement_value", "improvement_value_per_sqft", "TLLDIMPROV",
             "IMPR_LAND_RATIO", "IMPR_LAND_PCT", "IMPR_PCT_TOTAL", "assessed_land_value",
-            "assessed_total_value", "equalization_rate", "value_equalized", "land_value_estimated",
+            "assessed_total_value", "equalization_rate", "value_equalized", "equalization_source",
+            "land_value_estimated",
             "roll_year", "stacked_units", "link", "land_area_acres", "area_source", "likely_remnant"]
     for c in cols:
         if c not in ex.columns:
