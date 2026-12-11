@@ -132,7 +132,10 @@ function setClusterPill(m: LiveMarker): void {
     pill.textContent = focus.name;
     small.textContent = `+ ${keys.length - 1} nearby · click to zoom`;
   } else {
-    const names = keys.map((k) => cityByKey.get(k)?.name ?? k).sort((a, b) => a.localeCompare(b));
+    // Largest place first (map-places.json population), then by name.
+    const pop = (k: string): number => (mapPlaces.population as Record<string, number | null>)[k] ?? 0;
+    const names = [...keys].sort((a, b) => pop(b) - pop(a) || (cityByKey.get(a)?.name ?? a).localeCompare(cityByKey.get(b)?.name ?? b))
+      .map((k) => cityByKey.get(k)?.name ?? k);
     pill.textContent = names.slice(0, 3).join(', ');
     small.textContent = names.length > 3 ? `and ${names.length - 3} more · click to zoom` : 'click to zoom';
   }
