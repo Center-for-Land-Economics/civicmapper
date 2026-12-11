@@ -299,6 +299,66 @@ def compute_render_curves(gdf: pd.DataFrame) -> dict[str, dict]:
     return out
 
 
+# ---- Region curves (per city / county / district) ------------------------------------------
+# The bake-wide curves above colour a city view by its whole bake's distribution (Salt Lake City
+# by all of Salt Lake County: 38% of the city's land value fell in the county's top shade). Region
+# curves are the same 101-point quantile / share curves computed per region of every region
+# group, so a view showing ONE region colours by that region alone. They ship in a sidecar file
+# (<stem>-region-curves.json, ~0.5 MB for a county bake) the frontend loads after the metadata;
+# metadata["regionCurvesUrl"] names it. Bakes without it keep the bake-wide curves.
+REGION_CURVE_MIN_PARCELS = 50   # fewer parcels: the curve is noise, the view keeps the bake curve
+REGION_CURVE_SKIP = {"", "(None)", "None", "nan"}
+
+
+def _round4(a: list[float]) -> list[float]:
+    return [float(f"{x:.4g}") for x in a]
+
+
+def compute_region_curves(gdf: pd.DataFrame, group_fields) -> dict:
+    """{group field: {region name: {render field: {"q": quantile curve, "s": share curve}}}}.
+
+    Run on the region NAMES (before encode_categoricals turns them into ids) and on the same rows
+    as the bake-wide curves (remnants already dropped). The frontend takes the colour domain from
+    the quantile curve too: q[1] = p1, q[100] = p99.9 (the cap), matching the bake-wide domain."""
+    out: dict = {}
+    for gf in group_fields:
+        if gf not in gdf.columns:
+            continue
+        per: dict = {}
+        for name, sub in gdf.groupby(gdf[gf].astype("string"), sort=False):
+            if name is None or str(name) in REGION_CURVE_SKIP or len(sub) < REGION_CURVE_MIN_PARCELS:
+                continue
+            entry = {}
+            for field, c in compute_render_curves(sub).items():
+                e = {"q": _round4(c["quantile"])}
+                if c["share"] is not None:
+                    e["s"] = _round4(c["share"])
+                entry[field] = e
+            if entry:
+                per[str(name)] = entry
+        if per:
+            out[gf] = per
+    return out
+
+
+def write_region_curves(gdf: pd.DataFrame, metadata: dict, metadata_path: Path) -> Path | None:
+    """Write <stem>-region-curves.json beside the metadata and point metadata["regionCurvesUrl"]
+    at it. Call BEFORE encode_categoricals (needs the region names)."""
+    fields = [f for f in categorical_fields(gdf.columns) if f in gdf.columns]
+    curves = compute_region_curves(gdf, fields)
+    if not curves:
+        metadata.pop("regionCurvesUrl", None)
+        return None
+    name = metadata_path.name.replace("-metadata.json", "-region-curves.json")
+    path = metadata_path.with_name(name)
+    path.write_text(json.dumps(curves, separators=(",", ":")))
+    metadata["regionCurvesUrl"] = name
+    n = sum(len(v) for v in curves.values())
+    print(f"✅ Region curves: {n} regions in {len(curves)} group(s) -> {path.name} "
+          f"({path.stat().st_size / 1e6:.2f} MB)")
+    return path
+
+
 def apply_render_curves(metadata: dict, gdf: pd.DataFrame) -> dict[str, dict]:
     """Write quantileCurve / shareCurve (+ shareWeights) into a metadata dict; returns the curves."""
     curves = compute_render_curves(gdf)
@@ -1627,6 +1687,8 @@ def main() -> None:
           f"{len(metadata['categories']['refined'])} refined categories")
     if h3_plan:
         metadata["parcelMinZoom"] = h3_plan["parcel_minzoom"]
+    # Per-region colour curves (sidecar file), while the region fields still hold names.
+    region_curves_path = write_region_curves(gdf, metadata, parquet_path.parent / metadata_filename)
     # Integer-encode the categorical region fields (shrinks tiles; see encode_categoricals).
     # In place on gdf so parcels AND the per-hex dominant value share one id<->name mapping.
     encode_categoricals(gdf, metadata)
@@ -1791,6 +1853,8 @@ def main() -> None:
 
         upload_file(container_client, pmtiles_path, pmtiles_filename, args.overwrite)
         upload_file(container_client, metadata_path, metadata_filename, args.overwrite)
+        if region_curves_path:
+            upload_file(container_client, region_curves_path, region_curves_path.name, args.overwrite)
 
         print("=" * 60)
         print("✅ Conversion complete!")

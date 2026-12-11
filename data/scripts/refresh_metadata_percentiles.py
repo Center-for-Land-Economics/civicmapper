@@ -3,7 +3,7 @@ Metadata-only percentile refresh for already-baked PMTiles cities.
 
 Adds/updates each city's robust percentiles (p1 / p99 / p999), quantile breaks and the 101-point
 colour curves (quantileCurve = count CDF, shareCurve = dollar-weighted CDF; the frontend's quantiles
-and equal-share axes) in its `<slug>-parcels-metadata.json` WITHOUT re-baking the tiles. This is cheap and correct because the
+and equal-share axes), plus the per-region curves sidecar (<stem>-region-curves.json, regionCurvesUrl) in its `<slug>-parcels-metadata.json` WITHOUT re-baking the tiles. This is cheap and correct because the
 percentiles are derived from the SOURCE PARQUET, not the tiles — so patching the JSON is all that's
 needed to give an existing PMTiles city the new p99.9 colour-domain top (frontend reads
 percentiles[field].p999; older tiles without it fall back to max). The computation is imported from
@@ -39,7 +39,7 @@ import geopandas as gpd
 _HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(_HERE))              # data/scripts  → parquet_to_pmtiles
 sys.path.insert(0, str(_HERE.parent))       # data/         → parquet_registry
-from parquet_to_pmtiles import apply_render_curves, compute_render_percentiles, upload_file  # noqa: E402  (shared logic)
+from parquet_to_pmtiles import apply_render_curves, compute_render_percentiles, upload_file, write_region_curves  # noqa: E402  (shared logic)
 from parquet_registry import CITY_PARQUETS, list_cities                  # noqa: E402
 
 DATA_DIR = _HERE.parent / "jurisidictions" / "data"
@@ -89,6 +89,7 @@ def refresh_paths(label: str, ppath: Path, mpath: Path, out_path: Path, do_uploa
         meta["percentiles"][field] = pct
         meta["quantileBreaks"][field] = breaks
     curves = apply_render_curves(meta, gdf)
+    region_path = write_region_curves(gdf, meta, out_path)
 
     if out_path == mpath:
         backup = mpath.with_name(mpath.name + ".prep999")
@@ -109,6 +110,8 @@ def refresh_paths(label: str, ppath: Path, mpath: Path, out_path: Path, do_uploa
             svc = BlobServiceClient.from_connection_string(conn, connection_timeout=120, read_timeout=300, retry_total=6)
             cc = svc.get_container_client(container)
             upload_file(cc, mpath, mpath.name, overwrite=True)
+            if region_path:
+                upload_file(cc, region_path, region_path.name, overwrite=True)
     return True
 
 

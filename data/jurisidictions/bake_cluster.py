@@ -304,7 +304,8 @@ def print_upload_paths(b) -> None:
     /data/parking/<file>, so a parking file at the container root shows "not available yet"."""
     out = HERE / "data" / "bakes"
     rows = [(f, f) for f in (f"{b.key}-{b.state}-parcels.pmtiles", f"{b.key}-{b.state}-parcels-metadata.json",
-                             f"{b.key}-{b.state}-parcels.parquet")]
+                             f"{b.key}-{b.state}-parcels.parquet",
+                             f"{b.key}-{b.state}-parcels-region-curves.json")]
     rows += [(f, f"parking/{f}") for f in (f"{b.key}-{b.state}-parking-lots.parquet",
                                            f"{b.key}-{b.state}-parking-lots-metadata.json")]
     log("Upload to parquets-dev (local file -> blob path):")
