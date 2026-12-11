@@ -5,10 +5,17 @@
  * partition the city — municipal jurisdiction, city council district, super neighborhood, civic
  * club. Each is a "group". The user picks ONE active group; the region list is always open.
  *
- * Each region row has two icon toggles:
+ * Each region row has two icon toggles and a name:
  *   - eye    → VISIBILITY: whether the region renders in the value surface (parcels/hexes).
- *   - square → OVERLAY: whether the region's boundary outline is drawn on the map.
+ *   - square → OUTLINE: whether the region's boundary outline is drawn on the map. These squares
+ *              are the ONE control for region outlines (views draw no outline of their own).
+ *   - name   → PICK: show only that region and outline it (views also zoom + record history).
  * A header row above the list has a global eye and global square that toggle all regions at once.
+ *
+ * Outlines follow navigation: picking a place (name click, setState from the views switcher / map
+ * click / back-forward, or a primary-only default) outlines exactly what is shown, and nothing
+ * when everything is shown. Hiding a region with its eye drops its outline. Otherwise the squares
+ * are the user's.
  *
  * main ANDs `selectedClause()` (active field ∈ visible regions) into the parcel + hex layer
  * filters, so hidden regions don't render; and reads `getOverlayRegions()` to draw the boundary
@@ -126,7 +133,10 @@ function ensureStyle() {
                 border-bottom:1px solid var(--border, #d8dee9); }
     .jur-list { max-height:187px; overflow-y:auto; padding-right:6px; }
     .jur-row { display:flex; align-items:center; gap:1px; padding:1px 0; }
-    .jur-row .jur-name { flex:1; margin-left:6px; font-size:var(--text-sm); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .jur-row .jur-name { flex:1; min-width:0; margin-left:6px; padding:2px 0; border:none; background:none; cursor:pointer;
+      font:inherit; font-size:var(--text-sm); color:inherit; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .jur-row .jur-name:hover { text-decoration:underline; }
+    .jur-row .jur-name:focus-visible { outline:2px solid var(--accent-primary, #5b8def); outline-offset:1px; border-radius:3px; }
     .jur-row .jur-count { font-size:var(--text-xs); }
     .jur-ico { display:inline-flex; align-items:center; justify-content:center; flex:none;
                width:20px; height:24px; padding:0; border:none; background:none; cursor:pointer;
@@ -154,6 +164,11 @@ const updateEye = (btn: HTMLElement | null, visible: boolean) => {
 
 function escapeHtml(s: string) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!)); }
 
+/** The outline set that goes with a shown set: the shown regions, or none when all are shown. */
+function outlinesFor(visible: Set<string>, regions: string[]): Set<string> {
+  return visible.size && visible.size < regions.length ? new Set(visible) : new Set();
+}
+
 /** Create an independent region widget instance (own state + callbacks). */
 export function createJurisdiction() {
   const S: State = { active: false, groups: [], activeIdx: 0 };
@@ -166,6 +181,8 @@ export function createJurisdiction() {
   // When set (views), the "Aa" toggle drives these map labels instead of the overlay labels.
   let labelsHook: ((on: boolean) => void) | null = null;
   let panelCard: HTMLElement | null = null;     // the built panel, so setState() can re-render it
+  // When set (views), a name click goes through the views navigation (fit + history) instead.
+  let pickHook: ((field: string, region: string) => void) | null = null;
   const listeners: Array<() => void> = [];      // subscribe(): told after every state change
   /** Visibility or the active group changed (user or setState): re-filter, then tell listeners. */
   const changed = () => { onChange(); for (const fn of listeners) fn(); };
@@ -279,7 +296,7 @@ export function createJurisdiction() {
       const nameToId = def.ids && def.ids.length
         ? new Map(def.ids.map((n, i) => [n, i] as [string, number]))
         : null;
-      built.push({ field: def.field, label: def.label, primary, defaultMode, regions, counts, visible, overlays: new Set(), overlayUrl: def.overlayUrl, nameToId,
+      built.push({ field: def.field, label: def.label, primary, defaultMode, regions, counts, visible, overlays: outlinesFor(visible, regions), overlayUrl: def.overlayUrl, nameToId,
                    note: def.note, partial: new Set(def.partial || []) });
     }
 
@@ -387,7 +404,8 @@ export function createJurisdiction() {
                 title="Show/hide this region" aria-label="Show/hide this region: ${escapeHtml(r)}" aria-pressed="${g.visible.has(r)}">${eyeImg(g.visible.has(r))}</button>
         <button class="jur-ico jur-sq" data-region="${escapeHtml(r)}" type="button"
                 title="Show/hide this overlay" aria-label="Show/hide this overlay: ${escapeHtml(r)}" aria-pressed="${g.overlays.has(r)}">${squareSvg(regionColor(r), g.overlays.has(r))}</button>
-        <span class="jur-name">${escapeHtml(r)}</span>
+        <button class="jur-name" data-region="${escapeHtml(r)}" type="button"
+                title="Show only ${escapeHtml(r)}">${escapeHtml(r)}</button>
         ${g.partial.has(r) ? '<span class="jur-partial" title="Only partly inside the loaded counties: the count and totals cover the loaded part only">◐</span>' : ''}
         <span class="muted jur-count">${(g.counts[r] || 0).toLocaleString()}</span>
       </div>`).join('');
@@ -414,7 +432,17 @@ export function createJurisdiction() {
     rowEyes().forEach(btn => btn.addEventListener('click', () => {
       const r = btn.dataset.region as string;
       if (g.visible.has(r)) g.visible.delete(r); else g.visible.add(r);
-      updateEye(btn, g.visible.has(r)); syncGlobals(); changed();
+      updateEye(btn, g.visible.has(r));
+      // A hidden region is never left outlined.
+      const dropped = !g.visible.has(r) && g.overlays.delete(r);
+      if (dropped) updateSquare(body.querySelector<HTMLElement>(`.jur-sq[data-region="${CSS.escape(r)}"]`), r, false);
+      syncGlobals(); changed();
+      if (dropped) onOverlaysChange();
+    }));
+    // Name: pick this region (show only it, outline it; views also zoom and record history).
+    body.querySelectorAll<HTMLButtonElement>('.jur-name').forEach(btn => btn.addEventListener('click', () => {
+      const r = btn.dataset.region as string;
+      if (pickHook) pickHook(g.field, r); else setState(g.field, [r]);
     }));
     // Per-row square: toggle the boundary overlay for that region.
     body.querySelectorAll<HTMLButtonElement>('.jur-sq').forEach(btn => btn.addEventListener('click', () => {
@@ -433,7 +461,13 @@ export function createJurisdiction() {
       const turnOn = !allVisible();
       g.visible = turnOn ? new Set(g.regions) : new Set();
       rowEyes().forEach(b => updateEye(b, turnOn));
+      const hadOutlines = !turnOn && g.overlays.size > 0;
+      if (hadOutlines) {
+        g.overlays = new Set();
+        body.querySelectorAll<HTMLButtonElement>('.jur-sq').forEach(b => updateSquare(b, b.dataset.region as string, false));
+      }
       syncGlobals(); changed();
+      if (hadOutlines) onOverlaysChange();
     });
     // Global square: outline all, or (when already all on) clear all.
     sqAll?.addEventListener('click', () => {
@@ -458,6 +492,7 @@ export function createJurisdiction() {
     S.activeIdx = idx;
     const g = ag();
     g.visible = regions === 'all' ? new Set(g.regions) : new Set(regions.filter(r => g.regions.includes(r)));
+    g.overlays = outlinesFor(g.visible, g.regions);  // navigation: outline what is shown
     if (panelCard) {
       const sel = panelCard.querySelector<HTMLSelectElement>(`#${panelCard.id}-group`);
       if (sel) sel.value = String(idx);
@@ -468,13 +503,16 @@ export function createJurisdiction() {
     return true;
   }
 
+  /** Route name clicks through `fn` (views: fit the map + history) instead of a plain setState. */
+  function bindPick(fn: (field: string, region: string) => void) { pickHook = fn; }
+
   /** Be told after every visibility / group change. */
   function subscribe(fn: () => void) { listeners.push(fn); }
 
   return {
     configure, buildPanel, selectedClause, getSelected, getOverlayRegions, getActiveOverlayUrl,
     getActiveField, getActiveLabel, getRegionCount, labelsEnabled, bindMapLabels, isActive, makeVisibleTest,
-    regionColor, regionColorIndex, nameForId, getActiveRegions, getGroupFields, setState, subscribe,
+    regionColor, regionColorIndex, nameForId, getActiveRegions, getGroupFields, setState, subscribe, bindPick,
   };
 }
 
@@ -501,4 +539,5 @@ export const nameForId = _default.nameForId;
 export const getActiveRegions = _default.getActiveRegions;
 export const getGroupFields = _default.getGroupFields;
 export const setState = _default.setState;
+export const bindPick = _default.bindPick;
 export const subscribe = _default.subscribe;

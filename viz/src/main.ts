@@ -1533,6 +1533,7 @@ async function loadSelectedColumns() {
       onOverlaysChange: refreshOverlays,
     })) {
       jurisdiction.buildPanel(map);
+      drawInitialOutlines();
     }
 
     // dropdown = predetermined fields (ensure they exist)
@@ -3951,6 +3952,7 @@ const OVERLAY_SRC = 'region-overlays';
 const OVERLAY_FILL = 'region-overlays-fill';
 const OVERLAY_HATCH = 'region-overlays-hatch';
 const OVERLAY_LINE = 'region-overlays-line';
+const OVERLAY_EDGE = 'region-overlays-edge';
 const OVERLAY_LABEL = 'region-overlays-label';
 // Palette lives in jurisdiction.ts so the list swatch and the map overlay use the SAME region→
 // color mapping (by region order, not feature order).
@@ -3961,7 +3963,7 @@ let overlayGen = 0;
 /** Add a thin diagonal crosshatch image (in each palette color) for the overlay fill pattern.
  *  Drawn slightly past the tile edges so the lines tile seamlessly. */
 function removeOverlayLayers() {
-  for (const id of [OVERLAY_LABEL, OVERLAY_LINE, OVERLAY_HATCH, OVERLAY_FILL]) {
+  for (const id of [OVERLAY_LABEL, OVERLAY_LINE, OVERLAY_EDGE, OVERLAY_HATCH, OVERLAY_FILL]) {
     if (map.getLayer(id)) map.removeLayer(id);
   }
   if (map.getSource(OVERLAY_SRC)) map.removeSource(OVERLAY_SRC);
@@ -3970,6 +3972,14 @@ function removeOverlayLayers() {
 /** Draw (or clear) boundary overlays for the active group's overlay-toggled regions: a thick inset
  *  border in the region's categorical color (no fill/tint or hatch — outline only). Driven by the
  *  per-row square toggles via jurisdiction.getOverlayRegions(). */
+/** A page that opens on one place (a primary-only default, a view's focus) starts with that
+ *  place outlined: draw it once the style can take the layers. */
+function drawInitialOutlines() {
+  if (!jurisdiction.getOverlayRegions().size) return;
+  if (map.isStyleLoaded()) void refreshOverlays();
+  else map.once('idle', () => { void refreshOverlays(); });
+}
+
 async function refreshOverlays() {
   const gen = ++overlayGen;
   removeOverlayLayers();
@@ -3999,13 +4009,21 @@ async function refreshOverlays() {
   removeOverlayLayers();
   const filter = ['in', ['get', 'name'], ['literal', Array.from(regions)]] as any;
   map.addSource(OVERLAY_SRC, { type: 'geojson', data: gj });
+  // Under the views' clickable place names, so an outline never hides a label.
+  const below = ['view-place-label-slice', 'view-place-label-county'].find(id => map.getLayer(id));
+  // A thin white edge just inside the coloured band, so the band reads against dark parcels.
+  map.addLayer({
+    id: OVERLAY_EDGE, type: 'line', source: OVERLAY_SRC, filter,
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-offset': 5, 'line-opacity': 0.9 },
+  }, below);
   map.addLayer({
     id: OVERLAY_LINE, type: 'line', source: OVERLAY_SRC, filter,
     layout: { 'line-join': 'round' },
     // Inset the stroke by half its width (winding normalized above) so each region's outline hugs
     // the inside of its own boundary; on a shared edge both colors show side by side.
     paint: { 'line-color': ['get', '__ovColor'], 'line-width': 4, 'line-offset': 2, 'line-opacity': 1 },
-  });
+  }, below);
   // Region-name labels for the same overlaid regions, when "Overlay labels" is on.
   if (jurisdiction.labelsEnabled()) {
     map.addLayer({
@@ -4705,6 +4723,7 @@ async function loadPmtilesDataset() {
       jurisdiction.buildPanel(map);
       // County-bake views: restore a shared ?g=&r= place and derive the title from it.
       views.applyUrlState();
+      drawInitialOutlines();
     }
     updateLandBlurb();   // initial fill (now that the region widget is configured)
 
