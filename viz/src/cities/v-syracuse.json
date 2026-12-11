@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the syracusemetro county bake (docs/county-primitive.md). Data fields come from src/bakes/syracusemetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'syracuse' city there (cities.ts replacementFor).",
+    "Source: legacy syracuse build (City of Syracuse open-data parcels, city assessed values). Onondaga County's other towns are not loaded (the NYS Tax Parcels layer is not reachable)."
+  ],
+  "displayName": "Syracuse",
+  "state": "ny",
+  "kind": "city",
+  "bake": "syracusemetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Syracuse"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -76.1474,
+    43.0481
+  ]
+}

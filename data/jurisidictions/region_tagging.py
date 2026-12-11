@@ -276,6 +276,12 @@ def tag_regions(parcels: gpd.GeoDataFrame, county_fips: str,
         hit = hit[~hit.index.duplicated(keep="first")]["name"]
         fill = f"Unincorporated {cname}" if f == "jurisdiction" else NONE
         parcels[f] = hit.reindex(parcels.index).fillna(fill).astype(str)
+        if f == "jurisdiction":  # the unincorporated rest is a region too (a city-only source's edge parcels)
+            rest = county_boundary(county_fips).difference(layer.geometry.union_all())
+            if not rest.is_empty:
+                layer = pd.concat([layer[["name", "geometry"]],
+                                   gpd.GeoDataFrame({"name": [fill]}, geometry=[rest], crs=layer.crs)],
+                                  ignore_index=True)
         _fold_strays(parcels, f, layer, county_boundary(county_fips))
         vc = parcels[f].value_counts()
         log(f"  {f}: {len(vc)} regions; top {vc.head(4).to_dict()}")
