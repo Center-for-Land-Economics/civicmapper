@@ -60,7 +60,13 @@ from pyproj import Geod  # noqa: E402
 
 DATA_DIR = ROOT / "data" / "jurisidictions" / "data" / "hartfordmetro"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-GEOM_CACHE = DATA_DIR / "hartfordmetro-ct-raw.parquet"
+# --county <fips>: every town of a Connecticut planning region (TIGER COUSUB), written as
+# county<fips>-ct-* outputs for county_registry; default = the 12 core towns (legacy city).
+STEM = "hartfordmetro-ct"
+COUNTY = sys.argv[sys.argv.index("--county") + 1] if "--county" in sys.argv else None
+if COUNTY:
+    STEM = f"county{COUNTY}-ct"
+GEOM_CACHE = DATA_DIR / f"{STEM}-raw.parquet"
 
 STATE_URL = ("https://services3.arcgis.com/3FL1kr7L4LvwA2Kb/arcgis/rest/services/"
              "Connecticut_CAMA_and_Parcel_Layer_2024/FeatureServer/0/query")
@@ -69,8 +75,21 @@ CORE_TOWNS = ["Hartford", "West Hartford", "East Hartford", "Newington", "Wether
               "Glastonbury", "Farmington"]
 FIELDS = ("Town_Name,Parcel_ID,Location_1,Owner,Appraised_Land,Appraised_Building,"
           "Appraised_Outbuilding,Valuation_Year,Land_Acres")
-HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/124 Safari/537.36",
-           "Accept": "application/json, text/plain, */*"}
+HEADERS = {"User-Agent": "civicmapper-etl/1.0", "Accept": "application/json, text/plain, */*"}
+
+
+def county_towns(county_fips: str) -> list[str]:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import region_tagging as rt
+    stem = "tl_2025_09_cousub"
+    z = rt._download(f"{rt.TIGER_BASE}/COUSUB/{stem}.zip", rt.TIGER_DIR / f"{stem}.zip")
+    g = gpd.read_file(f"zip://{z}")
+    g = g[(g["COUNTYFP"] == county_fips[2:]) & g["LSAD"].ne("00")]
+    return sorted(g["NAME"])
+
+
+if COUNTY:
+    CORE_TOWNS = county_towns(COUNTY)
 SQFT_PER_ACRE = 43560.0
 PAGE = 2000
 geod = Geod(ellps="WGS84")
@@ -100,35 +119,31 @@ def fetch_towns():
         return gpd.read_parquet(GEOM_CACHE)
     town_list = ",".join(f"'{t}'" for t in CORE_TOWNS)
     where = f"Town_Name IN ({town_list})"
-    total = requests.get(STATE_URL, params={"where": where, "returnCountOnly": "true",
-                         "f": "json"}, headers=HEADERS, timeout=120).json().get("count", 0)
-    log(f"Pulling {total:,} parcels across {len(CORE_TOWNS)} towns (paginated GeoJSON)...")
-    pages, off = [], 0
-    while off < total:
-        gdf = None
+    # ObjectID batches (POST): deep resultOffset pages on these statewide layers time out, and
+    # gpd.read_file cannot read GeoJSON from memory in this environment.
+    def post(data):
         for attempt in range(6):
             try:
-                r = requests.get(STATE_URL, params={
-                    "where": where, "outFields": FIELDS, "returnGeometry": "true",
-                    "resultOffset": off, "resultRecordCount": PAGE, "outSR": 4326,
-                    "orderByFields": "OBJECTID", "f": "geojson"},
-                    headers=HEADERS, timeout=240)
+                r = requests.post(STATE_URL, data=data, headers=HEADERS, timeout=300)
                 r.raise_for_status()
-                gdf = gpd.read_file(io.BytesIO(r.content))
-                break
+                d = r.json()
+                if "error" in d:
+                    raise RuntimeError(str(d["error"])[:160])
+                return d
             except Exception as e:  # noqa: BLE001
-                log(f"  retry {attempt+1} @off {off}: {type(e).__name__}: {e}")
+                log(f"  retry {attempt+1}: {type(e).__name__}: {str(e)[:120]}")
                 time.sleep(5 * (attempt + 1))
-        if gdf is None:
-            raise RuntimeError(f"Fetch failed at offset {off}")
-        if not len(gdf):
-            break
-        pages.append(gdf)
-        off += len(gdf)
-        if off % 20000 < PAGE:
-            log(f"  fetched {off:,}/{total:,}")
-        if len(gdf) < PAGE:
-            break
+        raise RuntimeError(f"Fetch failed: {where}")
+    ids = sorted(post({"where": where, "returnIdsOnly": "true", "f": "json"}).get("objectIds") or [])
+    log(f"Pulling {len(ids):,} parcels across {len(CORE_TOWNS)} towns (objectId batches)...")
+    pages = []
+    for k in range(0, len(ids), 1000):
+        d = post({"objectIds": ",".join(map(str, ids[k:k + 1000])), "outFields": FIELDS,
+                  "returnGeometry": "true", "outSR": 4326, "f": "geojson"})
+        if d["features"]:
+            pages.append(gpd.GeoDataFrame.from_features(d["features"], crs="EPSG:4326"))
+        if (k // 1000) % 20 == 0:
+            log(f"  fetched {min(k + 1000, len(ids)):,}/{len(ids):,}")
     geom = gpd.GeoDataFrame(pd.concat(pages, ignore_index=True), crs="EPSG:4326")
     geom.to_parquet(GEOM_CACHE, index=False)
     log(f"  cached -> {GEOM_CACHE.name} ({len(geom):,} rows)")
@@ -244,9 +259,9 @@ final = ex[COLUMNS].rename(columns={"land_value": "current_full_land_value"})
 final["geometry"] = final["geometry"].apply(lambda x: x if x is None or x.is_valid else x.buffer(0))
 final = gpd.GeoDataFrame(final, geometry="geometry", crs="EPSG:4326")
 final = final[final.geometry.notnull() & ~final.geometry.is_empty].copy()
-out = DATA_DIR / "hartfordmetro-ct-parcels.parquet"
+out = DATA_DIR / f"{STEM}-parcels.parquet"
 final.to_parquet(out, index=False)
-final.to_parquet(DATA_DIR / f"hartfordmetro-ct-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet", index=False)
+final.to_parquet(DATA_DIR / f"{STEM}-parcels_{datetime.now().strftime('%Y_%m_%d')}.parquet", index=False)
 log(f"SAVED {out} | rows {len(final):,}")
 
 # ── town-boundary overlay (dissolve parcels by town) ──────────────────────────
@@ -254,7 +269,7 @@ log("Building jurisdiction overlay (dissolve by town)...")
 diss = final.dissolve(by="jurisdiction").reset_index()[["jurisdiction", "geometry"]]
 diss = diss.rename(columns={"jurisdiction": "name"})
 diss["geometry"] = diss["geometry"].simplify(0.00015)
-ov = DATA_DIR / "hartfordmetro-jurisdiction-overlay.geojson"
+ov = DATA_DIR / f"{STEM}-jurisdiction-overlay.geojson"
 diss.to_file(ov, driver="GeoJSON")
 log(f"SAVED {ov} ({len(diss)} towns)")
 

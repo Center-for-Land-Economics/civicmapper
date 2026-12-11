@@ -1,5 +1,5 @@
 import { API_BASE as ENV_API_BASE } from './env';
-import { CITIES, resolveCityKey, cityAvailable, replacementFor } from './cities';
+import { CITIES, type CityKey, resolveCityKey, cityAvailable, replacementFor } from './cities';
 
 // Repo migrated to Center-for-Land-Economics/civicmapper (2026-07-07).
 
@@ -183,7 +183,12 @@ function getCityFromUrl() {
     if (!cityAvailable(key)) key = 'southbend';
     // A legacy city with a county-bake view that may load here opens as that view (and the URL
     // says so). ?legacy=1 keeps the legacy city, for side-by-side checks.
-    const view = u.searchParams.get('legacy') === '1' ? null : replacementFor(key);
+    // An alias with its own view (?city=cambridge, an alias of the legacy Greater Boston build,
+    // when v-cambridge exists) opens that view rather than the whole legacy city's view.
+    const raw = (u.searchParams.get('city') ?? '').toLowerCase().trim();
+    const own = `v-${raw}` as CityKey;
+    const view = u.searchParams.get('legacy') === '1' ? null
+      : (raw !== key && CITIES[own]?.bake && cityAvailable(own) ? own : replacementFor(key));
     if (view) {
       key = view;
       if (u.searchParams.has('city')) {
