@@ -780,9 +780,25 @@ function cancelParkingWorkspaceIfNeeded() {
   }).catch(() => {});
 }
 
-async function ensureParkingWorkspace() {
+// Loaded parking module, kept so leaving the Parking tab can read its camera synchronously.
+let parkingModuleRef: ParkingModule | null = null;
+
+// The camera of a value map, for the Parking tab to open on -- or null while that map still sits
+// on its pre-fit placeholder camera (e.g. a direct load into the Parking tab), in which case the
+// parking map fits its own data as before.
+function cameraHintFrom(m: maplibregl.Map) {
+  const c = m.getCenter();
+  const atInit = m.getZoom() === INIT_ZOOM &&
+    Math.abs(c.lat - INIT_CENTER[1]) < 1e-3 && Math.abs(c.lng - INIT_CENTER[0]) < 1e-3;
+  if (atInit) return null;
+  return { center: [c.lng, c.lat] as [number, number], zoom: m.getZoom(), bearing: m.getBearing() };
+}
+
+async function ensureParkingWorkspace(from: maplibregl.Map) {
+  const hint = cameraHintFrom(from);
   const parkingModule = await getParkingModule();
-  await parkingModule.initParkingWorkspace();
+  parkingModuleRef = parkingModule;
+  await parkingModule.initParkingWorkspace(hint);
   parkingModule.resizeParkingWorkspace();
 }
 
@@ -2202,6 +2218,14 @@ function setTab(tab: TabKey) {
     cancelParkingWorkspaceIfNeeded();
   }
 
+  const prevTab = currentTab;
+  // Leaving Parking: carry its center/zoom back to the value maps (the Under/Ratio branches
+  // below sync from the main map), keeping the main map's own pitch.
+  if (prevTab === 'parking' && tab !== 'parking') {
+    const pm = parkingModuleRef?.getParkingMap();
+    if (pm) map.jumpTo({ center: pm.getCenter(), zoom: pm.getZoom(), bearing: pm.getBearing() });
+  }
+
   currentTab = tab;
   mainSection.classList.toggle('is-active', tab === 'main');
   underSection.classList.toggle('is-active', tab === 'under');
@@ -2247,7 +2271,7 @@ function setTab(tab: TabKey) {
     setUrlView('parking');
     analysisShellMain?.classList.remove('sidebar-open');
     analysisShellUnder?.classList.remove('sidebar-open');
-    void ensureParkingWorkspace();
+    void ensureParkingWorkspace(prevTab === 'under' ? mapUnder : map);
   } else if (tab === 'ratio') {
     syncMapView(map, mapRatio);
     if (categoryFieldset) categoryFieldset.style.display = 'none';
