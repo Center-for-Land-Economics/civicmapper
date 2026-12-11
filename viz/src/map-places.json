@@ -166,6 +166,16 @@
     "seat"
    ]
   },
+  "v-raleigh": {
+   "name": "Raleigh",
+   "pop": 499825,
+   "why": [
+    "population",
+    "anchor",
+    "capital",
+    "seat"
+   ]
+  },
   "v-omaha": {
    "name": "Omaha",
    "pop": 489265,
@@ -444,6 +454,13 @@
     "population",
     "anchor",
     "seat"
+   ]
+  },
+  "v-cary": {
+   "name": "Cary",
+   "pop": 182659,
+   "why": [
+    "population"
    ]
   },
   "v-fortcollins": {
@@ -983,6 +1000,8 @@
   "v-richardson": 118221,
   "v-albuquerque": 560326,
   "v-hartford": 122129,
+  "v-cary": 182659,
+  "v-raleigh": 499825,
   "v-olympia": 56271,
   "v-vancouver": 198992,
   "v-southbend": 103713,
