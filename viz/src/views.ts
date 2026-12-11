@@ -264,7 +264,7 @@ export function updateGhost(map: maplibregl.Map, sel: any | null) {
 //
 // Each tier draws a name label and an invisible wide hit line along every boundary (no visible
 // line: outlines belong to the region panel's squares). Hovering a boundary previews the region on
-// the cursor's side of it (a shared edge belongs to two) as a dashed line in its panel colour and
+// the cursor's side of it (a shared edge belongs to two) as a dashed line in the outline colour and
 // shows its name; click goes there, shift-click adds / removes it from the lit set. The name labels are the ONE label set on the map for views (the region panel's
 // "Overlay labels" checkbox is hidden here; its coloured squares stay for comparing regions).
 
@@ -447,10 +447,10 @@ function addPlaces(map: maplibregl.Map) {
   const zoomed = (tier: Tier) => (tier === 'county' ? { maxzoom: 11 } : { maxzoom: 14 });
   for (const tier of TIERS) {
     const isCounty = tier === 'county';
-    // Hover preview: the place's outline, dashed, in its panel colour (set in setHover).
+    // Hover preview: the place's outline, dashed, in the outline colour (set in setHover).
     map.addLayer({ id: `view-place-hover-${tier}`, type: 'line', source: PLACE_SRC, ...zoomed(tier),
       filter: ['==', ['get', 'name'], '\u0000'],
-      paint: { 'line-color': '#2563eb', 'line-width': isCounty ? 3 : 2.5, 'line-dasharray': [2, 1.5] } } as any);
+      paint: { 'line-color': '#2563eb', 'line-width': isCounty ? 2 : 1.75, 'line-dasharray': [2, 1.5] } } as any);
     // Invisible wide strip along every boundary: the hover / click target.
     map.addLayer({ id: `view-place-hit-${tier}`, type: 'line', source: PLACE_SRC, ...zoomed(tier),
       filter: ['==', ['get', 'tier'], tier],
@@ -474,9 +474,9 @@ function addPlaces(map: maplibregl.Map) {
     const key = p ? placeKey(p) : '';
     if (key !== hovered) {
       hovered = key;
-      // The panel colour when it is a region of the panel's group, else the link blue.
+      // The outline colour when it is a region of the panel's group, else the link blue.
       const color = p && p.field && p.field === jurisdiction.getActiveField()
-        ? jurisdiction.regionColor(p.name) : '#2563eb';
+        ? jurisdiction.OUTLINE_COLOR : '#2563eb';
       for (const tier of TIERS) {
         if (p && p.tier === tier) map.setPaintProperty(`view-place-hover-${tier}`, 'line-color', color);
         map.setFilter(`view-place-hover-${tier}`, p && p.tier === tier
