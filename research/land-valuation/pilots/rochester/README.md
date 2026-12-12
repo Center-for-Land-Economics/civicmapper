@@ -233,6 +233,13 @@ from July 2016, 99.6% of usable ones matching a parcel on the 2024 roll.
   the pattern above: +0.5% at the median against look-alikes with no transfer since July 2021,
   but an interquartile range of −11% to +14% for chased parcels against −7% to +8%.
 
+- **The previous reassessment did the same** (`tables/salesweb_roll2021_av_equals_price_by_quarter.csv`). The values on the 2021–2023 rolls come
+  from the city's earlier reassessment. For state-usable 1–3 family sales from April 2017 to June 2019,
+  **53% (of 4,703) carry a value exactly equal to the sale price** (within $100, no trend
+  factor), against 13% of other transfers. After that it falls to 13% in 2019 Q3 and to 2–3% by 2020. The median
+  ratio on those sales is exactly 1.00 in every quarter of that window. The state's equity
+  reports show "Review of Reassessment" with no COD for this period as well.
+
 **What the city says about method.** The mayor's letter to Council of 12 February 2024
 (`sources.md`) says the reassessment was done in-house, "led by our City Assessor", over
 more than a year. He says the values are "weighted heavily by comparable sales across the
@@ -442,6 +449,50 @@ across a city, so land should absorb most of the gain. Rochester's reassessment 
 the gain into buildings, and unevenly by place. That fits §5: location is in the building
 values.
 
+**MAftM land absorption study** (`scripts/land_absorption.py`, `results_land_absorption.json`,
+`tables/land_absorption_h8_2019_2023_*.csv`). This compares the previous reassessment's values with
+the 2024 reassessment's, as of their valuation dates.
+
+- **Base dates.** The 2021–2023 rolls carry the previous reassessment. On those rolls the median
+  ratio of state-usable sales is exactly 1.00 in every quarter from 2017 Q2 to 2019 Q2, so
+  their values are taken as of July 2019. The 2024 values are as of July 2023.
+- **Market side (LPI).** For each H3 r8 area, the change in median price per sqft of
+  state-usable 1–3 family sales in the 24 months to each date, time-adjusted to the date. 64
+  areas have at least 25 sales in both periods.
+- **Assessor side (ATI, ACI).** In the same areas, the change in median total and building
+  AV per sqft from the 2023 roll to the 2024 roll. It covers 1–3 family houses built before 2019,
+  with the same class on both rolls and **no recorded transfer since July 2016**, so no sale
+  price fed either value (21,690 parcels).
+- **Cost index (LCI).** None is local, so three are bracketed. Two are BLS producer price indexes
+  from FRED: goods inputs to residential construction (+35.1%) and services inputs to single-family
+  construction (+27.3%). The third is the handbook's fallback, the assessor's own citywide building change (+73%).
+  The fallback is circular here: §5 shows that location is in Rochester's building values.
+
+| | median across areas |
+|---|---|
+| market price change per sqft (LPI) | +59% |
+| assessed total change per sqft (ATI) | +74% (correlation with LPI 0.62) |
+| assessed building change per sqft (ACI) | +77% |
+| share of the assessed change given to buildings (RACI) | **1.03** |
+| share the market implies (RMCI), PPI goods / services | **0.59 / 0.46** |
+| areas where buildings got more than the market implies | 83% / 88% |
+| correlation of RACI with RMCI across areas | −0.12 |
+
+- **Buildings took more than all of the increase.** The assessor's split gives buildings 103%
+  of the assessed increase, so land rose less than the total. At published construction-input
+  costs, the market's 59% rise implies buildings should account for about half of the change
+  and land for the other half. For buildings to warrant RACI ≈ 1.03, construction costs would
+  have needed to rise about 61% in four years; the PPIs say 27–35%.
+- **The split does not follow the market** (correlation −0.12). Totals track it better (0.62).
+- **The handbook's fallback reverses the verdict** (buildings over-credited in only 36% of
+  areas). Using the assessor's own building change as the cost index assumes what the test is
+  meant to check. Our MAftM notes now suggest an external index wherever one exists.
+- **Caveats.** The PPIs leave out site labour. Building values on these old houses also
+  depend on the city's depreciation tables, which may have changed. Totals rose more than
+  the market (+74% vs +59%): the 2019 values were exactly 1.00 only on the sales the city
+  had matched to prices, so unsold homes likely started below market. That catch-up raises
+  ATI but should have gone to land and buildings alike.
+
 Taken together: location value is assigned to buildings, so land is under-valued and
 improvements over-valued. A land-value or split-rate tax built on this roll would start
 from a land base perhaps a third of its market size.
@@ -459,7 +510,7 @@ Other land observations:
 
 | test | why not | what would enable it |
 |---|---|---|
-| Land absorption study (full) | the state's RP-5217 sales are now on hand (`scripts/fetch_salesweb.py`), so local price indices by area can be built; not yet run | a construction cost index (countywide index as a proxy, as in Wake) |
+| Land absorption with a local cost index | run in §6 with national PPIs; no local or labour-inclusive cost index | the city's cost tables, or Marshall & Swift via a partner |
 | Paired market area study | the roll exposes no market areas or neighbourhood codes | the city's assessment neighbourhoods; otherwise H3 can stand in, as here |
 | Land schedule residual | needs depreciated replacement cost | the city's cost tables, or Marshall & Swift via a partner |
 | Sales chasing after the reassessment | 2025 and 2026 are carried forward (99%+ unchanged), so there is nothing to chase yet | the 2028 reassessment roll |
@@ -487,13 +538,15 @@ python -I scripts/fetch.py <raw_dir>
 python -I scripts/prep.py <raw_dir> <frame.parquet>
 python -I scripts/analyze.py <frame.parquet> research/land-valuation/pilots/rochester
 python -I scripts/figures.py research/land-valuation/pilots/rochester
-python -I scripts/fetch_state_rolls.py <rolls_dir>
+python -I scripts/fetch_state_rolls.py <rolls_dir>   # 2021-2025; data.ny.gov holds no earlier rolls
 python -I scripts/vintages.py <frame.parquet> <rolls_dir> research/land-valuation/pilots/rochester
 python -I scripts/fetch_salesweb.py <ca_bundle.pem> <salesweb.parquet> 2016 2026   # buyer/seller names dropped on read
+# FRED PPI series WPUIP2311001, WPUIP2311102 -> <fred_dir>/<id>.csv (fredgraph.csv?id=<id>)
+python -I scripts/land_absorption.py <salesweb.parquet> <frame.parquet> <rolls_dir> <fred_dir> research/land-valuation/pilots/rochester
 python -I scripts/salesweb.py <salesweb.parquet> <frame.parquet> <city_sales.parquet> <rolls_dir> research/land-valuation/pilots/rochester
 (cd research/land-valuation/suite && python test_ors.py)   # VEI against IAAO's worked example
 ```
 
 The scripts need `pandas`, `pyarrow`, `requests`, `h3`, `statsmodels`, `scipy` and
 `matplotlib`. Every figure's numbers are in `tables/`, and every number quoted above is in
-`results.json`, `results_vintages.json` or `results_salesweb.json`.
+`results.json`, `results_vintages.json`, `results_salesweb.json` or `results_land_absorption.json`.

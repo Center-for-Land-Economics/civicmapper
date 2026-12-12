@@ -203,6 +203,19 @@ fig.text(0.01, -0.02, "State-usable 1–3 family sales (ORPTS Sales Web). Shaded
          "Dashed line: 1 + months before July 2023 ÷ 120.", fontsize=8, color=INK2, ha="left", va="top")
 fig.savefig(PILOT / "figures" / "salesweb_trended_price.png"); plt.close(fig)
 
+# previous reassessment (values on the 2021-2023 rolls): AV = sale price exactly, by quarter ---------
+r21 = roll[2021].drop_duplicates("pk").set_index("pk").assessment_total.astype(float)
+p = s[s.pk.isin(r21.index) & (s.price >= 1000)].copy()
+p["T"] = r21.reindex(p.pk).to_numpy(); p = p[p["T"] > 0]
+p["hit"] = core.price_match(p["T"], p.price)
+p["usable13"] = p.cod_usable & p.grp.notna()
+pq = p[p.usable13].groupby(p.date.dt.to_period("Q").astype(str)).agg(
+    n=("hit", "size"), av_equals_price=("hit", "mean"), median_ratio=("T", lambda v: float(np.median(v / p.loc[v.index, "price"])))).reset_index(names="quarter")
+pq.to_csv(TAB / "salesweb_roll2021_av_equals_price_by_quarter.csv", index=False)
+pw = p[(p.date >= "2017-04-01") & (p.date < "2019-07-01")]
+R["roll2021_window_2017q2_2019q2"] = {k: {"n": int(len(g)), "av_equals_price": float(g.hit.mean())}
+                                      for k, g in [("state-usable 1-3 family", pw[pw.usable13]), ("other transfers", pw[~pw.usable13])]}
+
 (PILOT / "results_salesweb.json").write_text(json.dumps(core.clean(R), indent=1))
 print(fun.to_string()); print(cvs.to_string()); print(json.dumps(core.clean(R["city_vs_state"]), indent=1))
 print(tr.round(3).to_string()); print(R["roll2024_window_summary"]); print(qt.round(3).to_string()); print(R["roll2024_before_excluding_av_equals_price"]); print(rs.round(3).to_string()); print(ch.round(4).to_string()); print(sv.round(4).to_string())

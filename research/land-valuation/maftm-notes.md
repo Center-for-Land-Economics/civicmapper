@@ -152,6 +152,14 @@ ratio maps and neighbourhood strata.
     per square foot on unchanged houses as the LCI, on the handbook's principle that
     construction costs barely vary within a county.
   - Then compare RACI with RMCI area by area.
+  - **Caution from Rochester:** the fallback is circular wherever location has leaked into
+    building values, which is the very fault the test is meant to catch. In Rochester the
+    assessor's own building change (+73%, 2019→2023) gives "buildings over-credited" in 36% of
+    areas. National producer price indexes for construction inputs (BLS via FRED: goods +35%,
+    services +27%) give 83–88%. Suggest the handbook prefer any external cost series, even a
+    national one, and use the assessor's own figure only as a sensitivity check.
+  - Pick unsold parcels for the assessor side. Where sales were chased, sold parcels' values
+    are their prices, and they would pull ACI and ATI toward the market by construction.
 
 ## 7. Earlier fixes, carried over from the brief
 

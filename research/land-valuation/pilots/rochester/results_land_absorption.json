@@ -1,0 +1,82 @@
+{
+ "citywide_LPI": 1.54346,
+ "land_absorption": {
+  "unsold since 2016-07": {
+   "areas": 64,
+   "parcels": 21690,
+   "LCI": {
+    "PPI WPUIP2311001": 1.35122,
+    "PPI WPUIP2311102": 1.27308,
+    "assessor citywide ACI (circular)": 1.73058
+   },
+   "median_LPI": 1.5939,
+   "median_ATI": 1.74084,
+   "median_ACI": 1.76627,
+   "corr_LPI_ATI": 0.6218,
+   "corr_LPI_ACI": 0.63034,
+   "median_RACI": 1.03339,
+   "sd_log_ATI": 0.12948,
+   "sd_log_ACI": 0.13356,
+   "by_LCI": {
+    "PPI WPUIP2311001": {
+     "median_RMCI": 0.5914,
+     "share_areas_RACI_above_RMCI": 0.82812,
+     "corr_RACI_RMCI": -0.11502
+    },
+    "PPI WPUIP2311102": {
+     "median_RMCI": 0.45982,
+     "share_areas_RACI_above_RMCI": 0.875,
+     "corr_RACI_RMCI": -0.11502
+    },
+    "assessor citywide ACI (circular)": {
+     "median_RMCI": 1.23017,
+     "share_areas_RACI_above_RMCI": 0.35938,
+     "corr_RACI_RMCI": -0.11502
+    }
+   }
+  },
+  "all unchanged houses": {
+   "areas": 64,
+   "parcels": 42205,
+   "LCI": {
+    "PPI WPUIP2311001": 1.35122,
+    "PPI WPUIP2311102": 1.27308,
+    "assessor citywide ACI (circular)": 1.73955
+   },
+   "median_LPI": 1.5939,
+   "median_ATI": 1.74165,
+   "median_ACI": 1.77624,
+   "corr_LPI_ATI": 0.6253,
+   "corr_LPI_ACI": 0.64212,
+   "median_RACI": 1.03241,
+   "sd_log_ATI": 0.12545,
+   "sd_log_ACI": 0.12871,
+   "by_LCI": {
+    "PPI WPUIP2311001": {
+     "median_RMCI": 0.5914,
+     "share_areas_RACI_above_RMCI": 0.82812,
+     "corr_RACI_RMCI": -0.18431
+    },
+    "PPI WPUIP2311102": {
+     "median_RMCI": 0.45982,
+     "share_areas_RACI_above_RMCI": 0.875,
+     "corr_RACI_RMCI": -0.18431
+    },
+    "assessor citywide ACI (circular)": {
+     "median_RMCI": 1.24528,
+     "share_areas_RACI_above_RMCI": 0.34375,
+     "corr_RACI_RMCI": -0.18431
+    }
+   }
+  }
+ },
+ "design": {
+  "area": "h8",
+  "min_sales_each_period": 25,
+  "min_parcels": 25,
+  "base_dates": [
+   "2019-07-01",
+   "2023-07-01"
+  ]
+ }
+}
