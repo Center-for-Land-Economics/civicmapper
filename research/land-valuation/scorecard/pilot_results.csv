@@ -1,0 +1,22 @@
+county_fips,pilot,indicator,value,standard,meets,source
+36055,Rochester,level (median ratio; 24 months to 2026; 1-3 family trimmed),0.79,IAAO 0.90-1.10 (NY allows a uniform fraction),no,pilots/rochester/README.md §1
+36055,Rochester,COD out of sample (state-usable sales Jul 2023-Jun 2024 vs 2024 roll; trimmed),18.0,IAAO <=15 older single-family; NY group C <=15,no,pilots/rochester/README.md §2 (Sales Web)
+36055,Rochester,COD on 2026 roll (Jul 2025-Jun 2026; trimmed),23.2,<=15,no,pilots/rochester/README.md §2 (Sales Web)
+36055,Rochester,PRD (2024 roll out of sample; trimmed),1.03,0.98-1.03,borderline,pilots/rochester/README.md §2 (Sales Web)
+36055,Rochester,VEI 1-3 family (untrimmed / trimmed),-27.1 / -5.7,IAAO ED1 |VEI|<=10 or not significant,mixed,pilots/rochester/README.md §3
+36055,Rochester,sales chasing: share of usable sales valued at own (trended) price in reassessment window,42.6% (2024); 53.3% (prior reassessment),~1-3% base rate,no,pilots/rochester/README.md §2
+36055,Rochester,in-sample vs out-of-sample COD (2024 roll; trimmed),4.3 vs 18.0,similar,no,pilots/rochester/README.md §2
+36055,Rochester,location share of within-cell improvement variation,61%,MAftM: location belongs in land (low),no,pilots/rochester/README.md §5
+36055,Rochester,land absorption: share of 2019-2023 increase given to buildings vs market-implied (PPI goods),1.03 vs 0.59,RACI close to RMCI,no,pilots/rochester/README.md §6
+36055,Rochester,land-share stratum b_L/b_I,3.1,1.0,no,pilots/rochester/README.md §6
+36055,Rochester,state published COD/PRD for the reassessment,none (Review of Reassessment),published,no,pilots/rochester/sources.md
+37183,Wake,level (out of sample; time-adjusted; trimmed),0.966,0.90-1.10,yes,pilots/wake/README.md §1
+37183,Wake,COD out of sample (trimmed / untrimmed),7.1 / 11.0,<=15,yes,pilots/wake/README.md §1
+37183,Wake,PRD / PRB out of sample (trimmed),1.020 / -0.050,0.98-1.03 / ±0.05,yes (PRB at limit),pilots/wake/README.md §1
+37183,Wake,VEI out of sample (untrimmed; sale-price proxy / county neighbourhoods),-14.2 / -10.7,|VEI|<=10 or not significant,no (regressive two years on),pilots/wake/README.md §3
+37183,Wake,sales chasing: AV equals rounded price (in sample),0.3%,~base rate,yes,pilots/wake/README.md §2
+37183,Wake,in-sample vs out-of-sample COD (trimmed),3.9-5.1 vs 7.1,similar,yes,pilots/wake/README.md §1
+37183,Wake,location share of within-cell improvement variation,12%,low,yes,pilots/wake/README.md §4
+37183,Wake,land absorption: buildings' share of increase vs market-implied (assessor ACI as cost index),0.84 vs 0.78,RACI close to RMCI,roughly,pilots/wake/README.md §5
+37183,Wake,land-share stratum b_L/b_I,1.005,1.0,yes,pilots/wake/README.md §5
+37183,Wake,vacant land level (trimmed),0.74,0.90-1.10,no,pilots/wake/README.md §5

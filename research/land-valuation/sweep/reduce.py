@@ -54,7 +54,7 @@ def one(n):
     pc = pick(cols, "land_value_per_sqft", "REALLANDVA_per_sqft")
     use = [c for c in [lc, ic, tc, ac, pc, "property_land_use_category", "county", "county_fips",
                        "exemption_flag", "likely_remnant", "condo_units", "n_condo_units",
-                       "condo_land_imputed", "assessor_land_value", "geometry"] if c and c in cols]
+                       "condo_land_imputed", "assessor_land_value", "jurisdiction", "geometry"] if c and c in cols]
     with fs.open(BASE + n, "rb") as f:
         df = pq.read_table(f, columns=list(dict.fromkeys(use))).to_pandas()
     L = df[lc].astype(float)
@@ -97,6 +97,8 @@ def one(n):
     sf = pd.DataFrame({"county_fips": county[m].to_numpy(), "county": cname[m].to_numpy(),
                        "L": L[m].to_numpy(), "I": I[m].to_numpy(), "T": T[m].to_numpy(),
                        "A": A[m].to_numpy(), "lon": shapely.get_x(pt), "lat": shapely.get_y(pt)})
+    sf["jurisdiction"] = (df.loc[m, "jurisdiction"].astype(str).to_numpy() if "jurisdiction" in df
+                          else np.full(int(m.sum()), "", dtype=object))
     sf.insert(0, "parquet", n)
     sf.to_parquet(OUT / f"{n}.sf.parquet", index=False)
     return n, len(sf)

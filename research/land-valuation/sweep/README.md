@@ -55,9 +55,9 @@ left out of the summaries.
    slowly across neighbourhoods than total values (land elasticity < 1, below the improvements
    elasticity). That is the Rochester pattern, though usually milder. The weakest are Cameron 0.59,
    Clark WA 0.67, Denton 0.68, Arlington 0.74, Webb 0.74, Somerset 0.75, Prince George's 0.76, Bexar 0.77,
-   Randall 0.79 and El Paso 0.81. Where land does carry location: Wayne 1.85 (not yet checked whether this is the
-   Detroit–suburb split), Larimer 1.67, Ramsey 1.54, St. Louis County 1.50, Denver 1.48, Mercer 1.34,
-   Tulsa 1.29, Hennepin 1.26.
+   Randall 0.79 and El Paso 0.81. Where land does carry location: Larimer 1.67, Ramsey 1.54, St. Louis County 1.50, Denver 1.48, Mercer 1.34,
+   Tulsa 1.29. (Wayne's 1.85 is mostly the gap between Detroit, where single-family land is 3.7% of value, and its
+   suburbs at 22.7%; within Detroit the figure is 1.06 and outside it 1.32. See assessing units below.)
 2. **Land is priced per lot, not per square foot.** The median within-neighbourhood elasticity to lot size is 0.33.
    Gwinnett (0.03) and Prince George's (0.06) are close to a flat per-lot site value. Denver (0.88), Cook (0.86)
    and Webb (0.85) price by area. MAftM's own expectation is somewhere between: a smaller lot carries a higher
@@ -69,6 +69,12 @@ left out of the summaries.
 4. **Formula splits are rare.** The most common land share covers at most 2–3% of parcels anywhere (Suffolk MA 2.3%,
    Harrisonburg 2.1%, Denver 2.0%). No county applies a single ratio to everyone. Los Angeles (11.6%)
    is the Prop 13 base-year artefact.
+
+## Assessing units (`tables/assessing_units.csv`)
+In Michigan, New Jersey, Massachusetts, Rhode Island and Connecticut, cities and towns assess, and so do most cities in
+Hennepin County, MN. A county figure there pools several assessors. `run.py` also scores each jurisdiction with
+at least 2,000 single-family parcels: 158 units, 54 of them with enough sales areas and place-to-place spread
+(s.d. of log hex value ≥ 0.25) to read the location measures. Results are in `../scorecard/README.md`.
 
 ## Limits
 * Coverage: 66 counties. The second pass fixed two problems:

@@ -1,0 +1,159 @@
+state,county_fips,county,jurisdiction,n_sf,land_share_p50,loc_land_elast,loc_impr_elast,hex_value_spread_sd_log,location,land_chd_p50,land_rates,land_lot_elast,lot_pricing
+MA,25017,Middlesex County,Acton,4951,0.41,0.424,1.32,0.195,not measurable,8.044,within norms,0.077,flat per lot
+MA,25017,Middlesex County,Arlington,8003,0.558,0.763,1.191,0.165,not measurable,5.174,within norms,0.388,declining rate per sqft
+MA,25017,Middlesex County,Ashland,3794,0.457,0.424,1.408,0.209,not measurable,10.665,dispersed,0.146,flat per lot
+MA,25017,Middlesex County,Bedford,3429,0.594,0.33,1.75,0.165,not measurable,7.702,within norms,0.111,flat per lot
+MA,25017,Middlesex County,Belmont,4541,0.64,,,,not measurable,8.723,within norms,0.297,declining rate per sqft
+MA,25017,Middlesex County,Billerica,11018,0.514,0.626,1.348,0.113,not measurable,7.728,within norms,0.16,declining rate per sqft
+MA,25017,Middlesex County,Burlington,6590,0.59,0.443,1.702,0.058,not measurable,5.184,within norms,0.08,flat per lot
+MA,25017,Middlesex County,Cambridge,3917,0.473,0.842,1.118,0.391,location in buildings,11.108,dispersed,0.524,declining rate per sqft
+MA,25017,Middlesex County,Chelmsford,9011,0.503,0.813,1.163,0.117,not measurable,10.187,dispersed,0.153,declining rate per sqft
+MA,25017,Middlesex County,Concord,4534,0.462,0.746,1.142,0.276,location in buildings,9.163,within norms,0.2,declining rate per sqft
+MA,25017,Middlesex County,Dracut,7870,0.395,0.411,1.311,0.206,not measurable,9.007,within norms,0.143,flat per lot
+MA,25017,Middlesex County,Everett,2681,0.429,,,,not measurable,8.013,within norms,0.172,declining rate per sqft
+MA,25017,Middlesex County,Framingham,13506,0.449,0.628,1.242,0.226,not measurable,7.818,within norms,0.1,flat per lot
+MA,25017,Middlesex County,Groton,3013,0.345,0.338,1.372,0.221,not measurable,12.593,dispersed,0.126,flat per lot
+MA,25017,Middlesex County,Holliston,4416,0.413,0.213,1.463,0.204,not measurable,10.911,dispersed,0.089,flat per lot
+MA,25017,Middlesex County,Hopkinton,4473,0.388,0.744,1.163,0.274,location in buildings,12.475,dispersed,0.124,flat per lot
+MA,25017,Middlesex County,Hudson,4451,0.353,0.814,1.112,0.163,not measurable,7.601,within norms,0.196,declining rate per sqft
+MA,25017,Middlesex County,Lexington,9032,0.552,0.595,1.461,0.178,not measurable,11.406,dispersed,0.151,declining rate per sqft
+MA,25017,Middlesex County,Littleton,3048,0.355,0.292,1.355,0.196,not measurable,11.873,dispersed,0.088,flat per lot
+MA,25017,Middlesex County,Lowell,11925,0.36,1.732,0.642,0.132,not measurable,6.436,within norms,0.256,declining rate per sqft
+MA,25017,Middlesex County,Malden,5674,0.498,0.515,1.402,0.07,not measurable,6.816,within norms,0.197,declining rate per sqft
+MA,25017,Middlesex County,Marlborough,7049,0.419,0.287,1.432,0.219,not measurable,12.446,dispersed,0.099,flat per lot
+MA,25017,Middlesex County,Maynard,2693,0.532,,,,not measurable,8.181,within norms,0.077,flat per lot
+MA,25017,Middlesex County,Medford,7869,0.514,1.235,0.835,0.112,not measurable,6.018,within norms,0.236,declining rate per sqft
+MA,25017,Middlesex County,Melrose,6389,0.575,,,,not measurable,7.763,within norms,0.145,flat per lot
+MA,25017,Middlesex County,Natick,8524,0.596,0.354,1.718,0.201,not measurable,8.401,within norms,0.136,flat per lot
+MA,25017,Middlesex County,Newton,15287,0.7,0.731,1.538,0.33,location in buildings,8.287,within norms,0.258,declining rate per sqft
+MA,25017,Middlesex County,North Reading,4276,0.54,0.469,1.58,0.226,not measurable,12.042,dispersed,0.11,flat per lot
+MA,25017,Middlesex County,Pepperell,3033,0.33,0.622,1.242,0.143,not measurable,10.069,dispersed,0.161,declining rate per sqft
+MA,25017,Middlesex County,Reading,6578,0.572,0.558,1.432,0.162,not measurable,9.635,within norms,0.111,flat per lot
+MA,25017,Middlesex County,Somerville,2323,0.49,,,,not measurable,9.127,within norms,0.34,declining rate per sqft
+MA,25017,Middlesex County,Stoneham,5123,0.509,,,,not measurable,6.758,within norms,0.118,flat per lot
+MA,25017,Middlesex County,Stow,2048,0.518,0.27,1.556,0.161,not measurable,16.342,dispersed,0.108,flat per lot
+MA,25017,Middlesex County,Sudbury,5288,0.441,0.485,1.394,0.211,not measurable,13.418,dispersed,0.144,flat per lot
+MA,25017,Middlesex County,Tewksbury,7933,0.51,0.605,1.43,0.134,not measurable,8.465,within norms,0.103,flat per lot
+MA,25017,Middlesex County,Townsend,2713,0.241,0.373,1.148,0.077,not measurable,4.818,within norms,0.086,flat per lot
+MA,25017,Middlesex County,Tyngsborough,3111,0.416,0.824,1.116,0.154,not measurable,10.813,dispersed,0.133,flat per lot
+MA,25017,Middlesex County,Wakefield,6248,0.524,0.406,1.632,0.074,not measurable,8.464,within norms,0.106,flat per lot
+MA,25017,Middlesex County,Waltham,8734,0.582,0.754,1.257,0.164,not measurable,5.951,within norms,0.205,declining rate per sqft
+MA,25017,Middlesex County,Watertown,2842,0.581,,,,not measurable,5.434,within norms,0.22,declining rate per sqft
+MA,25017,Middlesex County,Wayland,4056,0.532,0.606,1.401,0.228,not measurable,12.219,dispersed,0.182,declining rate per sqft
+MA,25017,Middlesex County,Westford,6408,0.42,0.419,1.462,0.206,not measurable,13.485,dispersed,0.046,flat per lot
+MA,25017,Middlesex County,Weston,3300,0.527,0.696,1.224,0.25,location in buildings,16.549,dispersed,0.34,declining rate per sqft
+MA,25017,Middlesex County,Wilmington,7145,0.445,0.336,1.431,0.16,not measurable,8.111,within norms,0.097,flat per lot
+MA,25017,Middlesex County,Winchester,5681,0.591,0.937,1.089,0.23,not measurable,8.757,within norms,0.27,declining rate per sqft
+MA,25017,Middlesex County,Woburn,8113,0.507,0.932,1.044,0.087,not measurable,10.124,dispersed,0.123,flat per lot
+MA,25021,Norfolk County,Bellingham,4853,0.381,0.356,1.331,0.158,not measurable,10.287,dispersed,0.059,flat per lot
+MA,25021,Norfolk County,Braintree Town,9109,0.541,0.408,1.581,0.128,not measurable,7.485,within norms,0.174,declining rate per sqft
+MA,25021,Norfolk County,Brookline,4569,0.512,0.948,1.055,0.439,neutral,7.114,within norms,0.435,declining rate per sqft
+MA,25021,Norfolk County,Canton,5504,0.439,0.24,1.491,0.26,location in buildings,12.138,dispersed,0.075,flat per lot
+MA,25021,Norfolk County,Cohasset,2394,0.525,1.045,0.813,0.416,neutral,16.533,dispersed,0.199,declining rate per sqft
+MA,25021,Norfolk County,Dedham,6626,0.502,0.625,1.348,0.282,location in buildings,7.724,within norms,0.118,flat per lot
+MA,25021,Norfolk County,Foxborough,4362,0.406,0.62,1.232,0.214,not measurable,8.613,within norms,0.158,declining rate per sqft
+MA,25021,Norfolk County,Franklin Town,7709,0.426,0.766,1.222,0.192,not measurable,12.286,dispersed,0.093,flat per lot
+MA,25021,Norfolk County,Holbrook,3195,0.486,0.462,1.393,0.096,not measurable,7.085,within norms,0.14,flat per lot
+MA,25021,Norfolk County,Medfield,3472,0.51,0.359,1.583,0.206,not measurable,10.58,dispersed,0.14,flat per lot
+MA,25021,Norfolk County,Medway,3723,0.501,0.364,1.617,0.156,not measurable,11.148,dispersed,0.069,flat per lot
+MA,25021,Norfolk County,Millis,2213,0.419,0.305,1.424,0.178,not measurable,15.9,dispersed,0.088,flat per lot
+MA,25021,Norfolk County,Milton,7202,0.523,0.682,1.326,0.28,location in buildings,8.886,within norms,0.146,flat per lot
+MA,25021,Norfolk County,Needham,8390,0.597,0.41,1.779,0.236,not measurable,8.531,within norms,0.085,flat per lot
+MA,25021,Norfolk County,Norfolk,3135,0.37,0.074,1.669,0.197,not measurable,15.848,dispersed,0.153,declining rate per sqft
+MA,25021,Norfolk County,Norwood,5854,0.483,0.556,1.321,0.142,not measurable,7.057,within norms,0.175,declining rate per sqft
+MA,25021,Norfolk County,Quincy,13672,0.509,0.81,1.132,0.139,not measurable,5.329,within norms,0.225,declining rate per sqft
+MA,25021,Norfolk County,Randolph Town,7268,0.47,0.546,1.378,0.071,not measurable,9.67,within norms,0.066,flat per lot
+MA,25021,Norfolk County,Sharon,5316,0.573,0.432,1.727,0.188,not measurable,8.154,within norms,0.115,flat per lot
+MA,25021,Norfolk County,Stoughton,6691,0.436,0.39,1.416,0.158,not measurable,8.578,within norms,0.126,flat per lot
+MA,25021,Norfolk County,Walpole,6607,0.474,0.447,1.403,0.268,location in buildings,10.517,dispersed,0.071,flat per lot
+MA,25021,Norfolk County,Wellesley,7308,0.642,0.596,1.68,0.311,location in buildings,7.238,within norms,0.407,declining rate per sqft
+MA,25021,Norfolk County,Westwood,4512,0.508,0.782,1.183,0.332,location in buildings,8.371,within norms,0.226,declining rate per sqft
+MA,25021,Norfolk County,Weymouth Town,13482,0.402,0.063,1.471,0.112,not measurable,8.942,within norms,0.111,flat per lot
+MA,25021,Norfolk County,Wrentham,3607,0.448,0.163,1.538,0.207,not measurable,13.573,dispersed,0.064,flat per lot
+MA,25025,Suffolk County,Boston,30389,0.341,1.006,1.001,0.455,neutral,6.968,within norms,0.421,declining rate per sqft
+MA,25025,Suffolk County,Revere,4459,0.479,0.45,1.042,0.096,not measurable,5.755,within norms,0.231,declining rate per sqft
+MA,25025,Suffolk County,Winthrop Town,2299,0.554,,,,not measurable,6.958,within norms,0.185,declining rate per sqft
+MI,26049,Genesee County,Flint,30096,0.212,0.995,1.014,0.623,neutral,6.288,within norms,0.764,close to flat per sqft
+MI,26163,Wayne County,Allen Park,10588,0.185,1.098,1.008,0.176,not measurable,7.981,within norms,0.518,declining rate per sqft
+MI,26163,Wayne County,Brownstown Township,9518,0.192,0.949,1.021,0.264,neutral,5.244,within norms,0.15,declining rate per sqft
+MI,26163,Wayne County,Canton Township,23566,0.373,0.628,1.22,0.295,location in buildings,4.626,within norms,0.164,declining rate per sqft
+MI,26163,Wayne County,Dearborn,30378,0.435,1.271,0.789,0.317,land carries location,9.061,within norms,0.563,declining rate per sqft
+MI,26163,Wayne County,Dearborn Heights,21244,0.244,1.054,1.005,0.371,neutral,4.047,within norms,0.723,declining rate per sqft
+MI,26163,Wayne County,Detroit,186796,0.037,1.064,0.999,0.49,neutral,0.699,flat rate table,0.935,close to flat per sqft
+MI,26163,Wayne County,Ecorse,3111,0.037,,,,not measurable,4.222,within norms,0.719,declining rate per sqft
+MI,26163,Wayne County,Flat Rock,2645,0.172,,,,not measurable,5.5,within norms,0.29,declining rate per sqft
+MI,26163,Wayne County,Garden City,10722,0.127,1.136,0.977,0.076,not measurable,3.443,within norms,0.311,declining rate per sqft
+MI,26163,Wayne County,Grosse Ile Township,4315,0.222,1.197,0.884,0.328,land carries location,9.444,within norms,0.478,declining rate per sqft
+MI,26163,Wayne County,Grosse Pointe,2079,0.196,,,,not measurable,5.224,within norms,0.405,declining rate per sqft
+MI,26163,Wayne County,Grosse Pointe Farms,3873,0.182,,,,not measurable,5.402,within norms,0.792,close to flat per sqft
+MI,26163,Wayne County,Grosse Pointe Park,4008,0.209,,,,not measurable,3.529,within norms,0.594,declining rate per sqft
+MI,26163,Wayne County,Grosse Pointe Woods,6353,0.187,,,,not measurable,4.49,within norms,0.64,declining rate per sqft
+MI,26163,Wayne County,Hamtramck,5378,0.101,,,,not measurable,1.77,flat rate table,0.423,declining rate per sqft
+MI,26163,Wayne County,Harper Woods,5400,0.209,,,,not measurable,4.403,within norms,0.421,declining rate per sqft
+MI,26163,Wayne County,Highland Park,2578,0.184,,,,not measurable,3.209,within norms,0.675,declining rate per sqft
+MI,26163,Wayne County,Huron Township,4309,0.223,0.802,1.039,0.277,location in buildings,2.034,within norms,0.021,flat per lot
+MI,26163,Wayne County,Inkster,8326,0.082,0.7,1.02,0.282,location in buildings,2.882,within norms,0.407,declining rate per sqft
+MI,26163,Wayne County,Lincoln Park,14150,0.34,0.862,1.094,0.077,not measurable,3.657,within norms,0.866,close to flat per sqft
+MI,26163,Wayne County,Livonia,34934,0.238,0.845,1.07,0.225,not measurable,6.234,within norms,0.157,declining rate per sqft
+MI,26163,Wayne County,Melvindale,3601,0.407,,,,not measurable,3.858,within norms,0.392,declining rate per sqft
+MI,26163,Wayne County,Northville Township,7326,0.222,0.972,1.02,0.282,neutral,8.254,within norms,0.18,declining rate per sqft
+MI,26163,Wayne County,Plymouth,2597,0.228,,,,not measurable,6.044,within norms,0.441,declining rate per sqft
+MI,26163,Wayne County,Plymouth Township,9739,0.297,0.923,1.049,0.344,neutral,8.165,within norms,0.183,declining rate per sqft
+MI,26163,Wayne County,Redford Township,18606,0.123,0.928,1.016,0.16,not measurable,5.144,within norms,0.304,declining rate per sqft
+MI,26163,Wayne County,River Rouge,2435,0.094,,,,not measurable,5.129,within norms,0.448,declining rate per sqft
+MI,26163,Wayne County,Riverview,3652,0.18,,,,not measurable,4.118,within norms,0.596,declining rate per sqft
+MI,26163,Wayne County,Romulus,6397,0.226,0.756,1.047,0.278,location in buildings,5.003,within norms,0.14,flat per lot
+MI,26163,Wayne County,Southgate,9819,0.128,0.642,1.029,0.229,not measurable,4.559,within norms,0.307,declining rate per sqft
+MI,26163,Wayne County,Sumpter Township,2500,0.189,0.495,1.194,0.138,not measurable,7.559,within norms,0.214,declining rate per sqft
+MI,26163,Wayne County,Taylor,19091,0.074,1.132,0.988,0.294,land carries location,3.959,within norms,0.506,declining rate per sqft
+MI,26163,Wayne County,Trenton,5845,0.214,1.177,0.962,0.188,not measurable,5.812,within norms,0.373,declining rate per sqft
+MI,26163,Wayne County,Van Buren Township,6710,0.232,1.172,0.917,0.27,land carries location,5.865,within norms,0.085,flat per lot
+MI,26163,Wayne County,Wayne,5285,0.211,0.952,1.038,0.224,not measurable,6.269,within norms,0.333,declining rate per sqft
+MI,26163,Wayne County,Westland,26176,0.345,0.972,1.012,0.322,neutral,3.86,within norms,0.352,declining rate per sqft
+MI,26163,Wayne County,Woodhaven,3367,0.198,,,,not measurable,2.91,within norms,0.184,declining rate per sqft
+MI,26163,Wayne County,Wyandotte,8722,0.205,1.094,1.015,0.111,not measurable,8.342,within norms,0.585,declining rate per sqft
+MN,27053,Hennepin County,Bloomington,23660,0.382,0.822,1.062,0.236,not measurable,8.366,within norms,0.509,declining rate per sqft
+MN,27053,Hennepin County,Brooklyn Center,7973,0.298,2.607,0.507,0.105,not measurable,5.047,within norms,0.456,declining rate per sqft
+MN,27053,Hennepin County,Brooklyn Park,21427,0.341,0.605,1.222,0.247,not measurable,7.964,within norms,0.381,declining rate per sqft
+MN,27053,Hennepin County,Champlin,7488,0.262,0.558,1.072,0.23,not measurable,8.334,within norms,0.492,declining rate per sqft
+MN,27053,Hennepin County,Corcoran,2884,0.261,1.307,0.996,0.206,not measurable,6.586,within norms,0.29,declining rate per sqft
+MN,27053,Hennepin County,Crystal,7521,0.321,1.469,0.769,0.132,not measurable,6.018,within norms,0.32,declining rate per sqft
+MN,27053,Hennepin County,Dayton,3795,0.177,0.596,1.092,0.27,location in buildings,8.698,within norms,0.466,declining rate per sqft
+MN,27053,Hennepin County,Eden Prairie,16954,0.303,0.865,1.062,0.335,location in buildings,11.708,dispersed,0.309,declining rate per sqft
+MN,27053,Hennepin County,Edina,13369,0.566,0.99,1.122,0.36,neutral,8.664,within norms,0.558,declining rate per sqft
+MN,27053,Hennepin County,Golden Valley,6908,0.363,1.342,0.77,0.292,land carries location,12.062,dispersed,0.499,declining rate per sqft
+MN,27053,Hennepin County,Hopkins,2986,0.38,,,,not measurable,7.876,within norms,0.325,declining rate per sqft
+MN,27053,Hennepin County,Maple Grove,22365,0.262,0.982,1.011,0.311,neutral,9.052,within norms,0.344,declining rate per sqft
+MN,27053,Hennepin County,Medina,2100,0.243,0.536,1.222,0.332,location in buildings,10.114,dispersed,0.318,declining rate per sqft
+MN,27053,Hennepin County,Minneapolis,75664,0.39,1.644,0.709,0.405,land carries location,4.384,within norms,0.684,declining rate per sqft
+MN,27053,Hennepin County,Minnetonka,15537,0.393,0.959,0.94,0.324,neutral,10.606,dispersed,0.404,declining rate per sqft
+MN,27053,Hennepin County,Minnetrista,3106,0.26,1.844,0.662,0.386,land carries location,12.279,dispersed,0.478,declining rate per sqft
+MN,27053,Hennepin County,Mound,3523,0.288,1.868,0.295,0.488,land carries location,35.654,dispersed,0.461,declining rate per sqft
+MN,27053,Hennepin County,New Hope,5009,0.299,1.676,0.572,0.07,not measurable,5.719,within norms,0.401,declining rate per sqft
+MN,27053,Hennepin County,Orono,3164,0.444,1.271,0.712,0.492,land carries location,37.889,dispersed,0.498,declining rate per sqft
+MN,27053,Hennepin County,Plymouth,22926,0.285,1.127,0.947,0.275,land carries location,10.941,dispersed,0.405,declining rate per sqft
+MN,27053,Hennepin County,Richfield,9768,0.397,2.234,0.238,0.068,not measurable,3.581,within norms,0.261,declining rate per sqft
+MN,27053,Hennepin County,Robbinsdale,4564,0.35,,,,not measurable,6.214,within norms,0.318,declining rate per sqft
+MN,27053,Hennepin County,Rogers,5086,0.14,2.189,0.86,0.171,not measurable,8.614,within norms,0.598,declining rate per sqft
+MN,27053,Hennepin County,Shorewood,2887,0.387,1.232,0.527,0.425,land carries location,15.769,dispersed,0.195,declining rate per sqft
+MN,27053,Hennepin County,St. Louis Park,12151,0.422,1.536,0.621,0.258,land carries location,5.13,within norms,0.613,declining rate per sqft
+NJ,34021,Mercer County,East Windsor Township,4402,0.43,0.599,1.279,0.227,not measurable,5.977,within norms,0.187,declining rate per sqft
+NJ,34021,Mercer County,Ewing Township,9668,0.302,1.149,0.935,0.33,land carries location,8.177,within norms,0.154,declining rate per sqft
+NJ,34021,Mercer County,Hamilton Township,26700,0.311,1.093,0.979,0.364,neutral,7.708,within norms,0.161,declining rate per sqft
+NJ,34021,Mercer County,Hopewell Township,4611,0.504,0.751,1.213,0.302,location in buildings,10.781,dispersed,0.182,declining rate per sqft
+NJ,34021,Mercer County,Lawrence Township,7287,0.312,0.906,1.034,0.4,neutral,8.095,within norms,0.232,declining rate per sqft
+NJ,34021,Mercer County,Princeton,5582,0.572,0.708,1.305,0.325,location in buildings,9.981,within norms,0.204,declining rate per sqft
+NJ,34021,Mercer County,Robbinsville Township,3498,0.445,0.742,1.195,0.244,not measurable,8.649,within norms,0.196,declining rate per sqft
+NJ,34021,Mercer County,Trenton,18381,0.17,1.586,0.817,0.454,land carries location,16.316,dispersed,0.319,declining rate per sqft
+NJ,34021,Mercer County,West Windsor Township,6672,0.417,0.72,1.248,0.283,location in buildings,7.603,within norms,0.201,declining rate per sqft
+NJ,34035,Somerset County,Bernards Township,5832,0.361,0.347,1.373,0.21,not measurable,11.442,dispersed,0.106,flat per lot
+NJ,34035,Somerset County,Branchburg Township,4147,0.269,0.721,1.109,0.226,not measurable,9.996,within norms,0.161,declining rate per sqft
+NJ,34035,Somerset County,Bridgewater Township,11545,0.441,0.64,1.246,0.262,location in buildings,12.347,dispersed,0.098,flat per lot
+NJ,34035,Somerset County,Franklin Township,13942,0.493,0.734,1.258,0.285,location in buildings,8.338,within norms,0.16,declining rate per sqft
+NJ,34035,Somerset County,Hillsborough Township,9740,0.507,0.789,1.192,0.256,location in buildings,8.413,within norms,0.075,flat per lot
+NJ,34035,Somerset County,Manville,2532,0.571,,,,not measurable,7.955,within norms,0.089,flat per lot
+NJ,34035,Somerset County,Montgomery Township,6529,0.465,0.467,1.514,0.241,not measurable,8.376,within norms,0.086,flat per lot
+NJ,34035,Somerset County,North Plainfield,3592,0.38,,,,not measurable,11.309,dispersed,0.158,declining rate per sqft
+NJ,34035,Somerset County,Somerville,2225,0.449,,,,not measurable,7.585,within norms,0.232,declining rate per sqft
+NJ,34035,Somerset County,Warren Township,4915,0.417,0.422,1.428,0.244,not measurable,13.406,dispersed,0.102,flat per lot
+RI,44007,Providence County,Providence,14641,0.415,1.249,0.768,0.468,land carries location,6.249,within norms,0.162,declining rate per sqft

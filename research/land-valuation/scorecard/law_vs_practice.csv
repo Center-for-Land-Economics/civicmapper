@@ -1,0 +1,23 @@
+dimension,value,counties,states,median_loc_land_elast,share_location_in_buildings,share_flat_rate_table,median_land_lot_elast
+sales_disclosure,confidential,3,1,1.482,0.333,0.0,0.405
+sales_disclosure,full,36,15,1.045,0.179,0.028,0.266
+sales_disclosure,non-disclosure,18,4,0.894,0.5,0.167,0.443
+sales_disclosure,partial,2,2,1.264,0.0,0.0,0.241
+cycle,1-3y,13,1,0.816,0.615,0.231,0.456
+cycle,1y,22,11,1.063,0.118,0.0,0.308
+cycle,2-4y,7,1,0.987,0.333,0.0,0.271
+cycle,2y,5,2,1.482,0.4,0.0,0.405
+cycle,3-4y,1,1,1.046,0.0,1.0,0.859
+cycle,3y,8,4,1.121,0.125,0.0,0.251
+cycle,none,3,2,1.013,0.0,0.0,0.238
+value_caps,NYC/Nassau only,1,1,1.013,0.0,0.0,0.543
+value_caps,all,1,1,1.294,0.0,0.0,0.201
+value_caps,all-taxable,2,1,0.995,0.0,0.0,0.589
+value_caps,homestead,18,4,0.899,0.5,0.167,0.404
+value_caps,none,36,14,1.078,0.207,0.028,0.281
+value_caps,residential,1,1,0.954,0.0,0.0,0.42
+ratio_standard,existence,21,6,0.965,0.45,0.19,0.456
+ratio_standard,numeric,14,7,1.215,0.125,0.0,0.342
+ratio_standard,unverified,24,9,1.055,0.217,0.0,0.254
+state,TX,13,1,0.816,0.615,0.231,0.456
+state,all other,46,21,1.059,0.184,0.022,0.278
