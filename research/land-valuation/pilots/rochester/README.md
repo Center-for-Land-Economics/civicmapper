@@ -20,6 +20,14 @@ the map or the CivicMapper buckets.
   - 8,340 commercial structure records.
 - **Excluded.** Right-of-way and draft parcels, leaving 64,527 parcels with
   value.
+- **State-filed rolls, 2021–2025.** These are the final rolls the city filed with New York
+  State (data.ny.gov, "Property Assessment Data from Local Assessment Rolls", SWIS 261400),
+  fetched by `scripts/fetch_state_rolls.py`, with land and total AV per print key and no
+  owner fields. They cover the rolls before (2021–2023) and after (2024–2025) the 2024
+  reassessment; the comparison is in `scripts/vintages.py`.
+- **State oversight figures.** These are the equalization rates and the Assessment Equity
+  Statistics by Municipality (data.ny.gov). The documents read on how the reassessment was
+  done are listed in `sources.md`.
 - **Values.** All values are the city's AVs. A ratio is AV / price, so the median ratio
   is the roll's level of assessment. No equalization rate is applied. (The 0.80 rate
   now in `ny_rps.py` was derived from these same sales, so applying it here would be circular.)
@@ -56,8 +64,14 @@ Trimming uses the IAAO 1.5×IQR fence (IAAO *Standard on Ratio Studies*, Appendi
 
 Rochester last reassessed for the 2024 roll; the previous citywide reassessment was in 2020
 ([WXXI, Feb 2024](https://www.wxxinews.org/local-news/2024-02-08/some-rochester-homes-more-than-double-in-value-with-reassessment)).
-The median ratio was about 1.00 for sales in mid-2023 and has fallen ever since. The 2025
-and 2026 rolls carried those values forward.
+The median ratio was about 1.00 for sales in mid-2023 and has fallen ever since.
+
+The state-filed rolls confirm that the 2025 and 2026 rolls carried the 2024 values forward
+(`tables/vintage_carry_forward.csv`):
+
+- 2024 → 2025: 99.0% of parcels have an identical total AV;
+- 2025 → 2026: 99.99%;
+- 2023 → 2024 (the reassessment): 6.9% unchanged, median change +67%.
 
 | 24 months, time-adjusted, trimmed | n | median | COD | PRD | PRB (95% CI) |
 |---|---:|---:|---:|---:|---|
@@ -71,11 +85,30 @@ Against IAAO targets (level 0.90–1.10; COD ≤15 for older single-family stock
 PRB ±0.05):
 
 - **Level fails.** New York does not require 100% assessment, so the level matters
-  through the equalization rate, not as a breach. The state's rate for Rochester (96–100)
-  is well above what these sales show.
+  through the equalization rate, not as a breach. The state's rate is well above what
+  these sales show; see the table below.
 - **COD fails** in every group.
 - **PRD passes** for residential and fails for commercial.
 - **PRB passes** once the data are trimmed.
+
+**What the state says.** This comes from the state's equalization rates and its Assessment
+Equity Statistics by Municipality, both on data.ny.gov:
+
+| rate year | state equalization rate | state residential market value ratio | median sale ratio, 1-family, from these sales (quarters in that year) |
+|---|---:|---:|---|
+| 2022 | 92 | 84.2 | — |
+| 2023 | 83 | 74.8 | — |
+| 2024 | 100 | 100 | 0.80–0.89 |
+| 2025 | 100 | 100 | 0.78–0.83 |
+
+- **Method.** For every year from 2004 to 2025 the state lists its method of evaluating
+  Rochester's equity as "Review of Reassessment", and it publishes no COD or PRD for the city.
+  The 2024 and 2025 rates of 100 are the state accepting the reassessment, not a measurement
+  against sales.
+- **Gap.** Our 2024 and 2025 sales put the roll at about 0.80–0.89 of price.
+- **Caveat.** Equalization rates measure a roll against market value as of the state's own
+  valuation date, which precedes the roll year. So the comparison is approximate by up to a
+  year. In a market rising about 0.3% a month, that does not close a 10–20 point gap.
 
 Untrimmed, the 12-month PRB is -0.137 for 1-family homes: clearly regressive. The trim
 removes the high-ratio, low-price sales that carry the regressivity. See §3.
@@ -123,8 +156,37 @@ What it does:
   unsold look-alikes at the median, and the spread is much wider at the top. This is the
   "welcome stranger" pattern.
 
+**Sold against unsold, across the reassessment** (IAAO's test, now possible with the
+state-filed 2023 and 2024 rolls; `tables/vintage_sold_vs_unsold_2023_2024.csv`). We compared
+the 2023 → 2024 change in total AV against unsold look-alikes in the same cluster:
+
+| group | n | median change | median vs look-alikes | 25th–75th percentile vs look-alikes |
+|---|---:|---:|---:|---|
+| not sold since July 2021 | 19,669 | +72.5% | 0% | −7% to +8% |
+| sold in window, value = (trended) price | 833 | +74.6% | +0.8% | −10% to **+14%** |
+| sold in window, other value | 1,423 | +79.3% | +0.8% | −9% to +11% |
+| sold after the window | 5,437 | +77.8% | +0.8% | −9% to +10% |
+
+**The standard test misses this chasing.** At the median, chased parcels rose only 0.8%
+more than unsold look-alikes. Copying a market price does not move the *level* much; what
+it does is widen the spread. The chased group's interquartile range of change is 24 points
+against 15 for unsold parcels, with a long upper tail. So a sold-vs-unsold check that looks
+only at medians would have cleared this roll. Compare dispersion, and run the exact-match
+test above.
+
+**What the city says about method.** The mayor's letter to Council of 12 February 2024
+(`sources.md`) says the reassessment was done in-house, "led by our City Assessor", over
+more than a year. He says the values are "weighted heavily by comparable sales across the
+city, and utilize complex regression analysis and appropriate property-by-property
+adjustments."
+
+- **Property-by-property adjustments.** The letter does not say how sale prices entered
+  individual values. Those adjustments are where a sale-price override would sit.
+- **Informal reviews.** The city held 5,418 informal review appointments, Dec 2023 – Feb
+  2024. Reviews of that kind can also pull values toward recent prices.
+
 Before this goes outside the Center, ask the city or ORPTS how sale prices entered the 2024
-values. Rochester's assessment pages are not reachable from this environment.
+values and what the informal reviews changed.
 
 ### 3. Vertical equity
 
@@ -306,6 +368,21 @@ The regression's coefficients absorb anything that travels with land AV, so 23% 
 point estimate of the true land share. The stratum study controls for place and points the
 same way, though, and the improvement-location result explains the mechanism.
 
+**Across the reassessment** (state-filed rolls; `tables/vintage_land_share.csv`,
+`tables/vintage_value_growth_by_h3r7_2023_2024.csv`):
+
+- **Land share fell.** It went from 9.1–9.3% of total AV on the 2021–2023 rolls to 7.6% on the
+  2024 roll; for 1–3 family homes, from 7.0% to 6.2%.
+- **Land rose less than buildings.** On the same 1–3 family parcels, land AV rose +47% at
+  the median and buildings +74%.
+- **Building changes varied widely by area.** Across H3 r7 areas, building increases ran
+  from +52% to +96% (10th–90th percentile) and land from +17% to +94%.
+
+In a rising market MAftM expects the opposite: buildings depreciate and costs move alike
+across a city, so land should absorb most of the gain. Rochester's reassessment instead put
+the gain into buildings, and unevenly by place. That fits §5: location is in the building
+values.
+
 Taken together: location value is assigned to buildings, so land is under-valued and
 improvements over-valued. A land-value or split-rate tax built on this roll would start
 from a land base perhaps a third of its market size.
@@ -323,10 +400,10 @@ Other land observations:
 
 | test | why not | what would enable it |
 |---|---|---|
-| Land absorption study | needs a land / improvement time series | the city's prior rolls (2020, 2024 reassessments) from ORPTS or a FOIL request; a construction cost index |
+| Land absorption study (full) | the 2021–2025 rolls are now on hand (§6), but the sales file holds only each parcel's last sale, so there is no local price index by area over time | the state's RP-5217 sales file (SalesWeb, on `www.tax.ny.gov`, still blocked here); a construction cost index |
 | Paired market area study | the roll exposes no market areas or neighbourhood codes | the city's assessment neighbourhoods; otherwise H3 can stand in, as here |
 | Land schedule residual | needs depreciated replacement cost | the city's cost tables, or Marshall & Swift via a partner |
-| Sales chasing in the 2026 roll proper | only one roll vintage | 2025 and 2027 tentative rolls (comparing changes for sold and unsold parcels) |
+| Sales chasing after the reassessment | 2025 and 2026 are carried forward (99%+ unchanged), so there is nothing to chase yet | the 2028 reassessment roll |
 
 ## Lessons for the national sweep
 
@@ -351,9 +428,11 @@ python -I scripts/fetch.py <raw_dir>
 python -I scripts/prep.py <raw_dir> <frame.parquet>
 python -I scripts/analyze.py <frame.parquet> research/land-valuation/pilots/rochester
 python -I scripts/figures.py research/land-valuation/pilots/rochester
+python -I scripts/fetch_state_rolls.py <rolls_dir>
+python -I scripts/vintages.py <frame.parquet> <rolls_dir> research/land-valuation/pilots/rochester
 (cd research/land-valuation/suite && python test_ors.py)   # VEI against IAAO's worked example
 ```
 
 The scripts need `pandas`, `pyarrow`, `requests`, `h3`, `statsmodels`, `scipy` and
 `matplotlib`. Every figure's numbers are in `tables/`, and every number quoted above is in
-`results.json`.
+`results.json` or `results_vintages.json`.

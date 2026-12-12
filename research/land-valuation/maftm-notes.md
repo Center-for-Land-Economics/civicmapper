@@ -33,8 +33,13 @@ first:
    spike; honest models leave a smooth hump. Compare it with sales *after* the valuation date,
    which nobody could have copied.
 3. **Sold vs unsold (IAAO).** Compare the change in value across the reappraisal for parcels
-   that sold before it against unsold look-alikes in the same cluster. Chased parcels move
-   more.
+   that sold before it against unsold look-alikes in the same cluster. **Compare the spread,
+   not just the median.**
+   - In Rochester, with the state-filed 2023 and 2024 rolls, chased parcels rose only 0.8%
+     more than look-alikes at the median.
+   - But their interquartile range of change was 24 points against 15.
+   - Copying a market price leaves the level roughly right and makes the values noisier. A
+     median-only check would have cleared a roll where a third of window sales were copied.
 
 Wake County is the contrast case. Its in-sample COD is low: 5.1 trimmed, against 7.1 on
 later sales. But exact copies are 0.3%, and sold parcels moved only +0.5% more than unsold

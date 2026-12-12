@@ -1,0 +1,135 @@
+{
+ "carry_forward": [
+  {
+   "from": 2021,
+   "to": 2022,
+   "parcels_on_both": 65051,
+   "total_unchanged_share": 0.98172,
+   "land_unchanged_share": 0.99951,
+   "median_total_change": 0.0
+  },
+  {
+   "from": 2022,
+   "to": 2023,
+   "parcels_on_both": 64980,
+   "total_unchanged_share": 0.98772,
+   "land_unchanged_share": 0.99929,
+   "median_total_change": 0.0
+  },
+  {
+   "from": 2023,
+   "to": 2024,
+   "parcels_on_both": 64903,
+   "total_unchanged_share": 0.06907,
+   "land_unchanged_share": 0.14566,
+   "median_total_change": 0.66842
+  },
+  {
+   "from": 2024,
+   "to": 2025,
+   "parcels_on_both": 64811,
+   "total_unchanged_share": 0.99016,
+   "land_unchanged_share": 0.99671,
+   "median_total_change": 0.0
+  },
+  {
+   "from": 2025,
+   "to": 2026,
+   "parcels_on_both": 64490,
+   "total_unchanged_share": 0.99994,
+   "land_unchanged_share": 0.99997,
+   "median_total_change": 0.0
+  }
+ ],
+ "land_share": [
+  {
+   "roll_year": 2021,
+   "parcels": 65279,
+   "total_bn": 10.58623,
+   "land_share_all": 0.09254,
+   "land_share_1to3_family": 0.07025
+  },
+  {
+   "roll_year": 2022,
+   "parcels": 65187,
+   "total_bn": 10.70276,
+   "land_share_all": 0.09155,
+   "land_share_1to3_family": 0.06996
+  },
+  {
+   "roll_year": 2023,
+   "parcels": 65120,
+   "total_bn": 10.80141,
+   "land_share_all": 0.09133,
+   "land_share_1to3_family": 0.06975
+  },
+  {
+   "roll_year": 2024,
+   "parcels": 65006,
+   "total_bn": 15.26059,
+   "land_share_all": 0.07599,
+   "land_share_1to3_family": 0.06212
+  },
+  {
+   "roll_year": 2025,
+   "parcels": 64939,
+   "total_bn": 15.33556,
+   "land_share_all": 0.07562,
+   "land_share_1to3_family": 0.06225
+  },
+  {
+   "roll_year": 2026,
+   "parcels": 64490,
+   "total_bn": 13.85336,
+   "land_share_all": 0.08282,
+   "land_share_1to3_family": 0.06226
+  }
+ ],
+ "sold_vs_unsold": [
+  {
+   "status": "not sold since 2021-07",
+   "n": 19669,
+   "median_change": 0.72522,
+   "median_vs_unsold_lookalikes": 0.0,
+   "p25": -0.0721,
+   "p75": 0.07983
+  },
+  {
+   "status": "sold after window",
+   "n": 5437,
+   "median_change": 0.77834,
+   "median_vs_unsold_lookalikes": 0.00764,
+   "p25": -0.08534,
+   "p75": 0.10298
+  },
+  {
+   "status": "sold in window, other value",
+   "n": 1423,
+   "median_change": 0.79294,
+   "median_vs_unsold_lookalikes": 0.00807,
+   "p25": -0.08752,
+   "p75": 0.11025
+  },
+  {
+   "status": "sold in window, value = (trended) price",
+   "n": 833,
+   "median_change": 0.74621,
+   "median_vs_unsold_lookalikes": 0.00794,
+   "p25": -0.10232,
+   "p75": 0.13605
+  }
+ ],
+ "growth_2023_2024": {
+  "parcels": 51373,
+  "areas": 24,
+  "median_land_growth": 0.47436,
+  "median_building_growth": 0.73721,
+  "area_p10_land": 0.17284,
+  "area_p90_land": 0.94023,
+  "area_p10_building": 0.52474,
+  "area_p90_building": 0.96273,
+  "area_sd_log_land": 0.17888,
+  "area_sd_log_building": 0.10482,
+  "land_unchanged_share": 0.0074
+ }
+}
