@@ -14,6 +14,18 @@ Center's public tool on the same rows.
 
 Additions that are not in the site and do not change its outputs: a COD per
 stratum and VEI_significance_inner_gap (see _conclude).
+
+method="iaao_ed1" follows the IAAO Standard on Ratio Studies exposure draft of
+September 2025 (ED1) instead, where it differs from the site:
+- groups: boundaries at ceil(N * k / G) (ED1 Appendix F), so leftover sales
+  fall in alternating groups, and ties are not extended. This reproduces ED1
+  Table 4 exactly (test_ors.py).
+- significance: lower CI limit of the end group with the higher median minus the
+  upper CI limit of the end group with the lower median (ED1 8.2.1 step 6 and
+  its worked example), i.e. always the inner gap; inequity is significant if it
+  exceeds 10 and the intervals do not overlap.
+ED2 (2026) moves this to Appendix E and changes the percentile-rank method; ED2
+was not available, so ED1 is the reference.
 """
 import math
 import numpy as np
@@ -73,6 +85,27 @@ def _strata(groups, ratios, level):
     return out
 
 
+def group_iaao_ed1(key, G):
+    key = np.asarray(key); N = len(key)
+    idx = sorted(range(N), key=lambda i: (key[i], i))
+    b = [0] + [math.ceil(N * k / G) for k in range(1, G + 1)]
+    return [idx[b[k]:b[k + 1]] for k in range(G) if b[k + 1] > b[k]]
+
+
+def _conclude_ed1(strata, med):
+    first, last = strata[0], strata[-1]
+    vei = (last["median"] - first["median"]) / med * 100
+    hi_g, lo_g = (last, first) if last["median"] >= first["median"] else (first, last)
+    sig = (hi_g["ci_low"] - lo_g["ci_high"]) / med * 100
+    if abs(vei) <= 10:
+        c = "Compliant"
+    elif sig > 10:
+        c = "Progressivity" if vei > 0 else "Regressivity"
+    else:
+        c = "Inconclusive"
+    return {"VEI": vei, "VEI_significance": sig, "VEI_significance_inner_gap": sig, "conclusion": c}
+
+
 def _conclude(strata, med):
     first, last = strata[0], strata[-1]
     vei = (last["median"] - first["median"]) / med * 100
@@ -91,18 +124,24 @@ def _conclude(strata, med):
     return {"VEI": vei, "VEI_significance": sig, "VEI_significance_inner_gap": inner, "conclusion": c}
 
 
-def vei(sale, val):
+def vei(sale, val, method="site"):
     sale, val = np.asarray(sale, float), np.asarray(val, float)
     ratios = val / sale; N = len(ratios)
     if N < 20:
         return {"VEI": np.nan, "conclusion": "Insufficient Data", "strata": []}
     med = float(np.median(ratios))
     proxy = 0.5 * sale + 0.5 * (val / med)
+    if method == "iaao_ed1":
+        st = _strata(group_iaao_ed1(proxy, n_groups(N)), ratios, proxy)
+        return {**_conclude_ed1(st, med), "n": N, "median": med, "strata": st}
     st = _strata(group_by_sort_key(proxy, n_groups(N)), ratios, proxy)
     return {**_conclude(st, med), "n": N, "median": med, "strata": st}
 
 
-def region_vei(sale, val, regions):
+def region_vei(sale, val, regions, method="site"):
+    """Neighbourhood price-level study. IAAO has no such test; method="iaao_ed1"
+    keeps the site's grouping (which keeps each region in one group) and applies
+    ED1's significance rule."""
     sale, val = np.asarray(sale, float), np.asarray(val, float)
     regions = np.asarray(regions).astype(str)
     ratios = val / sale; N = len(ratios)
@@ -115,4 +154,5 @@ def region_vei(sale, val, regions):
     st = _strata(group_by_sort_key(key, n_groups(N)), ratios, key)
     for s, g in zip(st, group_by_sort_key(key, n_groups(N))):
         s["regions"] = int(len(np.unique(regions[g])))
-    return {**_conclude(st, med), "n": N, "median": med, "regions": len(lvl), "strata": st}
+    concl = _conclude_ed1 if method == "iaao_ed1" else _conclude
+    return {**concl(st, med), "n": N, "median": med, "regions": len(lvl), "strata": st}

@@ -81,8 +81,8 @@ fig.savefig(FIG / "vertical_equity.png"); plt.close(fig)
 
 
 # 2b. VEI and neighbourhood price-level strata (openratiostudy.com method) ------
-vs = pd.read_csv(TAB / "vei_strata.csv")
-vm = pd.read_csv(TAB / "vei_summary.csv")
+vs = pd.read_csv(TAB / "vei_strata.csv"); vs = vs[vs.method == "iaao_ed1"]
+vm = pd.read_csv(TAB / "vei_summary.csv"); vm = vm[vm.method == "iaao_ed1"]
 GRAY = "#8c8c8c"
 
 
@@ -111,10 +111,10 @@ axs[0].set_ylabel("median ratio (90% CI)")
 axs[1].legend(frameon=False, loc="lower right", fontsize=8)
 fig.suptitle("Same sales, two sortings: the cheapest houses but the richest neighbourhoods are assessed highest",
              x=0.01, ha="left", fontweight="bold", y=1.03)
-note(fig, "1-3 family sales, 24 months, time-adjusted to mid-2025. Computed with a line-for-line port of "
-          "openratiostudy.com (proxy = 0.5 x price + 0.5 x AV / median ratio; ten equal groups of sales; "
-          "a neighbourhood's level is the median proxy of its sales, H3 res 8, 116 hexes). "
-          "IAAO-proposed rule: |VEI| <= 10 compliant.")
+note(fig, "1-3 family sales, 24 months, time-adjusted to mid-2025. VEI per the IAAO Standard on Ratio Studies "
+          "exposure draft (Sept 2025): proxy = 0.5 x price + 0.5 x AV / median ratio, ten groups, 90% CIs; |VEI| <= 10 "
+          "compliant. Neighbourhood panel: openratiostudy.com's price-level method (a neighbourhood's level is the "
+          "median proxy of its sales; H3 res 8, 116 hexes; no hex split across groups) with the draft's significance rule.")
 fig.savefig(FIG / "vertical_equity_neighbourhood.png"); plt.close(fig)
 
 # 2c. per-parcel sales ratios on a map (MAftM: paint sales ratios on a map) ------

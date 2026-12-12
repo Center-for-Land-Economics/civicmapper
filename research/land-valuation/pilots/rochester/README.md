@@ -128,20 +128,28 @@ values. Rochester's assessment pages are not reachable from this environment.
 
 ### 3. Vertical equity
 
-Every number in this section comes from a line-for-line port of the Center's own tool,
-openratiostudy.com (`scripts/ors.py`, ported from the site's `worker.js` as served on
-2026-12-12). On the same 3,820 rows, the port and the site's JavaScript give identical
-results: VEI, significance, all ten strata and their confidence intervals, and the
-neighbourhood study.
-
-The method:
+VEI follows the IAAO *Standard on Ratio Studies* exposure draft of September 2025 (ED1,
+§8.2.1 and Appendix F):
 - **Value proxy:** 0.5 × price + 0.5 × AV ÷ median ratio.
-- **Strata:** ten equal-sized groups of sales.
-- **Confidence intervals:** 90%, from IAAO's rank formula.
-- **VEI:** (top-stratum median − bottom-stratum median) ÷ overall median.
-- **Rule** (IAAO proposed): |VEI| ≤ 10 is compliant. Beyond that, the result counts as
-  regressive or progressive only if the two end strata's confidence intervals are
-  separated by more than 10%.
+- **Strata:** 2, 4 or 10 percentile groups, depending on the number of sales.
+- **Confidence intervals:** 90%, from the rank formula.
+- **VEI:** 100 × (last-group median − first-group median) ÷ sample median.
+- **Rule:** |VEI| ≤ 10 is compliant. Beyond that, inequity is established only if the
+  end groups' confidence intervals do not overlap and the inner gap between them exceeds
+  10%.
+
+The implementation is `scripts/ors.py`. `scripts/test_ors.py` checks it against the
+draft's own worked example and reproduces its Table 4 exactly: group sizes, medians and
+90% CIs. VEI comes out at 50.18% against the draft's 50.12%, because the draft rounds
+the medians first.
+
+IAAO's 2026 second draft (ED2) moves the procedure to Appendix E and changes the
+percentile-rank method. ED2 is not public on IAAO's site, so ED1 is the reference here.
+
+`ors.py` also ports openratiostudy.com's `worker.js` line for line (method `"site"`),
+including its neighbourhood price-level study, which IAAO does not define. Both methods'
+results are in `tables/vei_summary.csv`; see the end of this section for where they
+differ.
 
 **Sample.** 1–3 family homes, 24 months of sales time-adjusted to mid-2025. The site
 does not trim outliers, so every test is reported both untrimmed and IAAO-trimmed.
@@ -149,7 +157,8 @@ does not trim outliers, so every test is reported both untrimmed and IAAO-trimme
 ![VEI and neighbourhood strata](figures/vertical_equity_neighbourhood.png)
 
 **Stratum study by neighbourhood price level** (the handbook's neighbourhood test; the
-right panel). Neighbourhoods are H3 res-8 hexes: 116 hexes, each with at least one sale.
+right panel; openratiostudy.com's grouping, with ED1's significance rule). Neighbourhoods
+are H3 res-8 hexes: 116 hexes, each with at least one sale.
 A neighbourhood's price level is the median proxy of its sales. Sales are sorted by
 their neighbourhood's level into ten equal groups, and no neighbourhood is split
 between groups.
@@ -181,13 +190,13 @@ neighbourhoods have appreciated more since. The timing check (MAftM false-positi
 scenario 3) passes: a neighbourhood's price level is unrelated to how long ago its homes
 sold (Spearman -0.01, p = 0.90).
 
-**VEI by each sale's own proxy** (the left panel; `tables/vei_summary.csv`).
+**VEI by each sale's own proxy** (the left panel; IAAO ED1; `tables/vei_summary.csv`).
 
 | model group | untrimmed VEI | conclusion | trimmed VEI | conclusion |
 |---|---:|---|---:|---|
 | 1–3 family | -27.1 | **regressivity** | -5.7 | compliant |
 | 1-family | -27.0 | **regressivity** | -8.3 | compliant |
-| 2-family | -24.3 | **regressivity** | -2.2 | compliant |
+| 2-family | -24.3 | inconclusive (inner CI gap 6.0%) | -2.2 | compliant |
 | 3-family (n≈100) | -5.6 | compliant | +17.4 | inconclusive |
 | Apartments (n=166) | +20.8 | inconclusive | | |
 | Commercial (n=136) | -35.9 | inconclusive | | |
@@ -218,17 +227,27 @@ The map is mostly salt-and-pepper: very high and very low ratios sit next to eac
 almost everywhere. That is what COD 23–30 looks like on the ground. The neighbourhood-
 level differences in §4 are real, but they are small next to house-to-house dispersion.
 
-**A possible issue in openratiostudy.com.** The site computes VEI significance as
-(top-stratum CI low − bottom-stratum CI high) ÷ median.
-- When VEI > 0, that is the inner gap between the two intervals, which is conservative.
-- When VEI < 0 (regressivity), it is the **outer** gap, which is anti-conservative. The
-  inner gap would be (top CI high − bottom CI low).
+**Where openratiostudy.com departs from the IAAO draft.** Two differences, both
+confirmed against ED1's text and worked example:
 
-Here it does not change any conclusion: the untrimmed 1–3 family inner gap is still
--17.9%, beyond 10, and the intervals do not overlap. But it could flag regressivity
-where the IAAO rule would not. The port keeps the site's formula and adds the inner gap
-as a separate column (`VEI_significance_inner_gap`). This is worth checking against the
-IAAO draft's Appendix E, which is not reachable from this environment.
+1. **Significance when VEI is negative.** ED1 defines VEI significance as the lower CI
+   limit of the end group with the *higher* median minus the upper CI limit of the end
+   group with the *lower* median: "the closest of these two confidence intervals". (The
+   printed formula says "Highest Median" twice, a typo; the worked example settles it.)
+   The site always computes top-group CI low − bottom-group CI high. That is the same
+   thing when VEI > 0, but the *outer* gap when VEI < 0, which overstates significance
+   for regressivity. On Rochester it changes one result: untrimmed 2-family homes are
+   **Regressivity** on the site (-46.7%) but **Inconclusive** under ED1 (an inner gap of
+   6.0%).
+2. **Group sizes.** ED1 Appendix F puts boundaries at ceil(N × k ÷ G), so with 54 sales
+   the quartiles are 14/13/14/13. The site gives the remainder to the first groups
+   (14/14/13/13), and it also extends group boundaries across tied proxies. The end groups,
+   and so VEI, matched in every Rochester test. Middle groups can differ, as they do in
+   ED1's example.
+
+For the site: use the inner gap for both signs, and use ED1's Appendix F boundaries
+(or ED2's percentile-rank method, once it is published) for the VEI test. The tie
+extension is still needed for the neighbourhood study, so that a region is never split.
 
 ### 4. Level varies by place
 
@@ -314,8 +333,8 @@ Other land observations:
 1. **Test for chasing before trusting any ratio study.** Look for an exact price × factor
    match on the jurisdiction's own sales. It costs one script and found the biggest story
    here. Add it to the roll-only sweep wherever sales are on the parcel layer.
-2. **Run VEI and the neighbourhood price-level study together, untrimmed and trimmed,
-   with the openratiostudy port.** Between them they separate house-level from
+2. **Run VEI (IAAO ED1 method) and the neighbourhood price-level study together,
+   untrimmed and trimmed.** Between them they separate house-level from
    neighbourhood-level inequity, which no single statistic does. In Rochester the IAAO
    trim flips VEI from regressive to compliant, so report both.
 3. **Run the improvement HUS with and without location.** The gap between the two is a
@@ -331,6 +350,7 @@ python -I scripts/fetch.py <raw_dir>
 python -I scripts/prep.py <raw_dir> <frame.parquet>
 python -I scripts/analyze.py <frame.parquet> research/land-valuation/pilots/rochester
 python -I scripts/figures.py research/land-valuation/pilots/rochester
+(cd scripts && python test_ors.py)   # VEI against IAAO's worked example
 ```
 
 The scripts need `pandas`, `pyarrow`, `requests`, `h3`, `statsmodels`, `scipy` and

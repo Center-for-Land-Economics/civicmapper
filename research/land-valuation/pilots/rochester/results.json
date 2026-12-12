@@ -1141,6 +1141,7 @@
  },
  "vei": [
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "1-3 family",
    "sample": "untrimmed",
@@ -1148,11 +1149,12 @@
    "median": 0.8235,
    "regions": null,
    "VEI": -27.1318,
-   "VEI_significance": -36.6857,
-   "VEI_significance_inner_gap": -17.89,
+   "VEI_significance": 17.89,
+   "VEI_significance_inner_gap": 17.89,
    "conclusion": "Regressivity"
   },
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "1-family",
    "sample": "untrimmed",
@@ -1160,11 +1162,12 @@
    "median": 0.8109,
    "regions": null,
    "VEI": -27.0425,
-   "VEI_significance": -40.4721,
-   "VEI_significance_inner_gap": -17.6456,
+   "VEI_significance": 17.6456,
+   "VEI_significance_inner_gap": 17.6456,
    "conclusion": "Regressivity"
   },
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "2-family",
    "sample": "untrimmed",
@@ -1172,11 +1175,12 @@
    "median": 0.8636,
    "regions": null,
    "VEI": -24.304,
-   "VEI_significance": -46.7039,
-   "VEI_significance_inner_gap": -6.0251,
-   "conclusion": "Regressivity"
+   "VEI_significance": 6.0251,
+   "VEI_significance_inner_gap": 6.0251,
+   "conclusion": "Inconclusive"
   },
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "3-family",
    "sample": "untrimmed",
@@ -1184,11 +1188,12 @@
    "median": 0.887,
    "regions": null,
    "VEI": -5.6301,
-   "VEI_significance": -40.0139,
-   "VEI_significance_inner_gap": 23.5816,
+   "VEI_significance": -23.5816,
+   "VEI_significance_inner_gap": -23.5816,
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "Neighbourhood price level (H3 h7)",
    "model_group": "1-3 family",
    "sample": "untrimmed",
@@ -1201,6 +1206,7 @@
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "Neighbourhood price level (H3 h8)",
    "model_group": "1-3 family",
    "sample": "untrimmed",
@@ -1213,6 +1219,7 @@
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "Neighbourhood price level (H3 h9)",
    "model_group": "1-3 family",
    "sample": "untrimmed",
@@ -1225,6 +1232,7 @@
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "Neighbourhood price level (H3 h8)",
    "model_group": "1-family",
    "sample": "untrimmed",
@@ -1237,6 +1245,7 @@
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "1-3 family",
    "sample": "IAAO-trimmed",
@@ -1244,11 +1253,12 @@
    "median": 0.8052,
    "regions": null,
    "VEI": -5.6741,
-   "VEI_significance": -12.3425,
-   "VEI_significance_inner_gap": 0.3016,
+   "VEI_significance": -0.3016,
+   "VEI_significance_inner_gap": -0.3016,
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "1-family",
    "sample": "IAAO-trimmed",
@@ -1256,11 +1266,12 @@
    "median": 0.7928,
    "regions": null,
    "VEI": -8.2817,
-   "VEI_significance": -16.1481,
-   "VEI_significance_inner_gap": -1.0221,
+   "VEI_significance": 1.0221,
+   "VEI_significance_inner_gap": 1.0221,
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "2-family",
    "sample": "IAAO-trimmed",
@@ -1268,11 +1279,12 @@
    "median": 0.8384,
    "regions": null,
    "VEI": -2.1559,
-   "VEI_significance": -16.5473,
-   "VEI_significance_inner_gap": 11.9303,
+   "VEI_significance": -11.9303,
+   "VEI_significance_inner_gap": -11.9303,
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "3-family",
    "sample": "IAAO-trimmed",
@@ -1285,6 +1297,7 @@
    "conclusion": "Inconclusive"
   },
   {
+   "method": "iaao_ed1",
    "test": "Neighbourhood price level (H3 h7)",
    "model_group": "1-3 family",
    "sample": "IAAO-trimmed",
@@ -1297,6 +1310,7 @@
    "conclusion": "Inconclusive"
   },
   {
+   "method": "iaao_ed1",
    "test": "Neighbourhood price level (H3 h8)",
    "model_group": "1-3 family",
    "sample": "IAAO-trimmed",
@@ -1309,6 +1323,7 @@
    "conclusion": "Inconclusive"
   },
   {
+   "method": "iaao_ed1",
    "test": "Neighbourhood price level (H3 h9)",
    "model_group": "1-3 family",
    "sample": "IAAO-trimmed",
@@ -1321,6 +1336,7 @@
    "conclusion": "Compliant"
   },
   {
+   "method": "iaao_ed1",
    "test": "Neighbourhood price level (H3 h8)",
    "model_group": "1-family",
    "sample": "IAAO-trimmed",
@@ -1333,6 +1349,7 @@
    "conclusion": "Inconclusive"
   },
   {
+   "method": "iaao_ed1",
    "test": "VEI (sale proxy)",
    "model_group": "Apartments",
    "sample": "untrimmed",
@@ -1345,6 +1362,241 @@
    "conclusion": "Inconclusive"
   },
   {
+   "method": "iaao_ed1",
+   "test": "VEI (sale proxy)",
+   "model_group": "Commercial",
+   "sample": "untrimmed",
+   "n": 136,
+   "median": 0.603,
+   "regions": null,
+   "VEI": -35.9077,
+   "VEI_significance": -0.954,
+   "VEI_significance_inner_gap": -0.954,
+   "conclusion": "Inconclusive"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "1-3 family",
+   "sample": "untrimmed",
+   "n": 3820,
+   "median": 0.8235,
+   "regions": null,
+   "VEI": -27.1318,
+   "VEI_significance": -36.6857,
+   "VEI_significance_inner_gap": -17.89,
+   "conclusion": "Regressivity"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "1-family",
+   "sample": "untrimmed",
+   "n": 2782,
+   "median": 0.8109,
+   "regions": null,
+   "VEI": -27.0425,
+   "VEI_significance": -40.4721,
+   "VEI_significance_inner_gap": -17.6456,
+   "conclusion": "Regressivity"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "2-family",
+   "sample": "untrimmed",
+   "n": 933,
+   "median": 0.8636,
+   "regions": null,
+   "VEI": -24.304,
+   "VEI_significance": -46.7039,
+   "VEI_significance_inner_gap": -6.0251,
+   "conclusion": "Regressivity"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "3-family",
+   "sample": "untrimmed",
+   "n": 105,
+   "median": 0.887,
+   "regions": null,
+   "VEI": -5.6301,
+   "VEI_significance": -40.0139,
+   "VEI_significance_inner_gap": 23.5816,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "Neighbourhood price level (H3 h7)",
+   "model_group": "1-3 family",
+   "sample": "untrimmed",
+   "n": 3820,
+   "median": 0.8235,
+   "regions": 25.0,
+   "VEI": 9.0215,
+   "VEI_significance": -0.6573,
+   "VEI_significance_inner_gap": -0.6573,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "Neighbourhood price level (H3 h8)",
+   "model_group": "1-3 family",
+   "sample": "untrimmed",
+   "n": 3820,
+   "median": 0.8235,
+   "regions": 116.0,
+   "VEI": 6.7452,
+   "VEI_significance": 1.1745,
+   "VEI_significance_inner_gap": 1.1745,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "Neighbourhood price level (H3 h9)",
+   "model_group": "1-3 family",
+   "sample": "untrimmed",
+   "n": 3820,
+   "median": 0.8235,
+   "regions": 567.0,
+   "VEI": 2.3852,
+   "VEI_significance": -6.1435,
+   "VEI_significance_inner_gap": -6.1435,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "Neighbourhood price level (H3 h8)",
+   "model_group": "1-family",
+   "sample": "untrimmed",
+   "n": 2782,
+   "median": 0.8109,
+   "regions": 116.0,
+   "VEI": 0.9558,
+   "VEI_significance": -16.384,
+   "VEI_significance_inner_gap": -16.384,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "1-3 family",
+   "sample": "IAAO-trimmed",
+   "n": 3574,
+   "median": 0.8052,
+   "regions": null,
+   "VEI": -5.6741,
+   "VEI_significance": -12.3425,
+   "VEI_significance_inner_gap": 0.3016,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "1-family",
+   "sample": "IAAO-trimmed",
+   "n": 2609,
+   "median": 0.7928,
+   "regions": null,
+   "VEI": -8.2817,
+   "VEI_significance": -16.1481,
+   "VEI_significance_inner_gap": -1.0221,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "2-family",
+   "sample": "IAAO-trimmed",
+   "n": 867,
+   "median": 0.8384,
+   "regions": null,
+   "VEI": -2.1559,
+   "VEI_significance": -16.5473,
+   "VEI_significance_inner_gap": 11.9303,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "3-family",
+   "sample": "IAAO-trimmed",
+   "n": 98,
+   "median": 0.8555,
+   "regions": null,
+   "VEI": 17.3901,
+   "VEI_significance": -21.693,
+   "VEI_significance_inner_gap": -21.693,
+   "conclusion": "Inconclusive"
+  },
+  {
+   "method": "site",
+   "test": "Neighbourhood price level (H3 h7)",
+   "model_group": "1-3 family",
+   "sample": "IAAO-trimmed",
+   "n": 3574,
+   "median": 0.8052,
+   "regions": 25.0,
+   "VEI": 14.9451,
+   "VEI_significance": 4.8617,
+   "VEI_significance_inner_gap": 4.8617,
+   "conclusion": "Inconclusive"
+  },
+  {
+   "method": "site",
+   "test": "Neighbourhood price level (H3 h8)",
+   "model_group": "1-3 family",
+   "sample": "IAAO-trimmed",
+   "n": 3574,
+   "median": 0.8052,
+   "regions": 116.0,
+   "VEI": 15.1778,
+   "VEI_significance": 8.823,
+   "VEI_significance_inner_gap": 8.823,
+   "conclusion": "Inconclusive"
+  },
+  {
+   "method": "site",
+   "test": "Neighbourhood price level (H3 h9)",
+   "model_group": "1-3 family",
+   "sample": "IAAO-trimmed",
+   "n": 3574,
+   "median": 0.8052,
+   "regions": 564.0,
+   "VEI": 9.4644,
+   "VEI_significance": 0.0638,
+   "VEI_significance_inner_gap": 0.0638,
+   "conclusion": "Compliant"
+  },
+  {
+   "method": "site",
+   "test": "Neighbourhood price level (H3 h8)",
+   "model_group": "1-family",
+   "sample": "IAAO-trimmed",
+   "n": 2609,
+   "median": 0.7928,
+   "regions": 116.0,
+   "VEI": 13.0625,
+   "VEI_significance": 2.6591,
+   "VEI_significance_inner_gap": 2.6591,
+   "conclusion": "Inconclusive"
+  },
+  {
+   "method": "site",
+   "test": "VEI (sale proxy)",
+   "model_group": "Apartments",
+   "sample": "untrimmed",
+   "n": 166,
+   "median": 0.699,
+   "regions": null,
+   "VEI": 20.8428,
+   "VEI_significance": -22.853,
+   "VEI_significance_inner_gap": -22.853,
+   "conclusion": "Inconclusive"
+  },
+  {
+   "method": "site",
    "test": "VEI (sale proxy)",
    "model_group": "Commercial",
    "sample": "untrimmed",

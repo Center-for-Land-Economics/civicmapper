@@ -209,37 +209,39 @@ nb = pd.DataFrame(nb_rows)
 nb.to_csv(TAB / "vertical_equity_neighbourhood_strata.csv", index=False)
 R["nbhd_strata"] = {"meta": nb_meta, "rows": nb.round(4).to_dict("records")}
 
-# VEI and the neighbourhood price-level study exactly as openratiostudy.com
-# computes them (scripts/ors.py). Run on the 24-month time-adjusted sample,
-# untrimmed (the tool does not trim) and IAAO-trimmed.
+# VEI and the neighbourhood price-level study (scripts/ors.py), both as IAAO's
+# September 2025 exposure draft specifies ("iaao_ed1") and exactly as
+# openratiostudy.com computes them ("site"). Run on the 24-month time-adjusted
+# sample, untrimmed (the site does not trim) and IAAO-trimmed.
 s13 = s[s.grp.isin(["1-family", "2-family", "3-family"])].copy()
 samples = {"untrimmed": s13, "IAAO-trimmed": s13[iqr_trim((s13["T"] / s13.price_adj).to_numpy())]}
 vsum, vstr = [], []
 
 
-def add(test, model, trim, out):
-    vsum.append({"test": test, "model_group": model, "sample": trim, "n": out.get("n"),
-                 "median": out.get("median"), "regions": out.get("regions"), "VEI": out["VEI"],
-                 "VEI_significance": out.get("VEI_significance"),
+def add(test, model, trim, out, method):
+    vsum.append({"method": method, "test": test, "model_group": model, "sample": trim,
+                 "n": out.get("n"), "median": out.get("median"), "regions": out.get("regions"),
+                 "VEI": out["VEI"], "VEI_significance": out.get("VEI_significance"),
                  "VEI_significance_inner_gap": out.get("VEI_significance_inner_gap"),
                  "conclusion": out["conclusion"]})
     for k, st in enumerate(out["strata"], 1):
-        vstr.append({"test": test, "model_group": model, "sample": trim, "stratum": k,
-                     **{c: st[c] for c in st}})
+        vstr.append({"method": method, "test": test, "model_group": model, "sample": trim,
+                     "stratum": k, **{c: st[c] for c in st}})
 
 
-for trim, x in samples.items():
-    for model, xx in [("1-3 family", x)] + [(g, x[x.grp == g]) for g in ["1-family", "2-family", "3-family"]]:
-        add("VEI (sale proxy)", model, trim, ors.vei(xx.price_adj, xx["T"]))
-    for reg in ["h7", "h8", "h9"]:
-        add(f"Neighbourhood price level (H3 {reg})", "1-3 family", trim,
-            ors.region_vei(x.price_adj, x["T"], x[reg]))
-    add("Neighbourhood price level (H3 h8)", "1-family", trim,
-        ors.region_vei(x[x.grp == "1-family"].price_adj, x[x.grp == "1-family"]["T"],
-                       x[x.grp == "1-family"].h8))
-for g in ["Apartments", "Commercial"]:
-    xx = s[s.grp == g]
-    add("VEI (sale proxy)", g, "untrimmed", ors.vei(xx.price_adj, xx["T"]))
+for method in ["iaao_ed1", "site"]:
+    for trim, x in samples.items():
+        for model, xx in [("1-3 family", x)] + [(g, x[x.grp == g]) for g in ["1-family", "2-family", "3-family"]]:
+            add("VEI (sale proxy)", model, trim, ors.vei(xx.price_adj, xx["T"], method), method)
+        for reg in ["h7", "h8", "h9"]:
+            add(f"Neighbourhood price level (H3 {reg})", "1-3 family", trim,
+                ors.region_vei(x.price_adj, x["T"], x[reg], method), method)
+        f1 = x[x.grp == "1-family"]
+        add("Neighbourhood price level (H3 h8)", "1-family", trim,
+            ors.region_vei(f1.price_adj, f1["T"], f1.h8, method), method)
+    for g in ["Apartments", "Commercial"]:
+        xx = s[s.grp == g]
+        add("VEI (sale proxy)", g, "untrimmed", ors.vei(xx.price_adj, xx["T"], method), method)
 vsum = pd.DataFrame(vsum); vstr = pd.DataFrame(vstr)
 vsum.to_csv(TAB / "vei_summary.csv", index=False)
 vstr.to_csv(TAB / "vei_strata.csv", index=False)
