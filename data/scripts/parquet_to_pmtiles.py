@@ -901,6 +901,7 @@ def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float,
         "parcel_minzoom": parcel_minzoom,
         "median_parcel_m2": median_m2,
         "hex_m2": hex_m2,
+        "center": (cy, cx),
         "median_pruned": median_pruned,
         "bands": bands,
     }
@@ -1081,7 +1082,46 @@ def write_h3_layer(gdf: gpd.GeoDataFrame, h3_plan: dict, hex_path: Path,
         f.write("]}")
     if plus_dir:
         h3_plan["auto_bands"] = {r: (mn, mx) for r, mn, mx, _ in bands}
+        _write_hex_plus_gaps(gdf, h3_plan, plus_dir)
     return True
+
+
+def _write_hex_plus_gaps(gdf: gpd.GeoDataFrame, h3_plan: dict, plus_dir: Path) -> None:
+    """The Detail archive offers every resolution between Auto's coarsest and finest, so the
+    manual size control has no jumps. The city ladder skips r9 (r8 ~200 acres -> r10 ~4 acres,
+    a 50x step; greaterhouston is the only bake on it), so each skipped resolution is
+    aggregated here and written ONLY to plus_r<res>.geojson: Auto's parcels_low layer is not
+    touched. h3_plan["plus_gaps"] maps each to the Auto band start of the next finer
+    resolution, which build_hex_plus uses as its nominal start before the lead and the tile
+    budget trim."""
+    import h3
+    from shapely.geometry import mapping
+    auto = h3_plan["auto_bands"]
+    have = sorted(auto)
+    gaps = [r for r in range(have[0], have[-1]) if r not in auto] if have else []
+    h3_plan["plus_gaps"] = {}
+    for res in gaps:
+        hex_gdf = build_h3_aggregate(gdf, resolution=res)
+        if hex_gdf.empty:
+            continue
+        rows = [_hex_props(row) for _, row in hex_gdf.iterrows()]
+        keys = list(dict.fromkeys(k for pr in rows for k in pr))
+        fixes = tippecanoe_pool_fixes({k: pd.Series([pr.get(k) for pr in rows]) for k in keys})
+        with open(plus_dir / f"plus_r{res}.geojson", "w") as pf:
+            pf.write('{"type": "FeatureCollection", "features": [')
+            for i, (pr, geom) in enumerate(zip(rows, hex_gdf.geometry)):
+                for c, m in fixes.items():
+                    v = pr.get(c)
+                    if isinstance(v, float) and v in m:
+                        pr[c] = m[v]
+                pf.write(("" if i == 0 else ", ") + json.dumps(
+                    {"type": "Feature", "properties": pr, "geometry": mapping(geom)}))
+            pf.write("]}")
+        h3_plan["plus_gaps"][res] = auto[min(r for r in have if r > res)][0]
+        cy, cx = h3_plan["center"]
+        h3_plan["hex_m2"].setdefault(
+            res, float(h3.cell_area(h3.latlng_to_cell(cy, cx, res), unit="m^2")))
+        print(f"  hexplus gap r{res}: {len(hex_gdf):,} hexes (Detail only)")
 
 
 def build_hex_plus(h3_plan: dict, plus_dir: Path, out_pmtiles: Path, out_json: Path,
@@ -1101,7 +1141,10 @@ def build_hex_plus(h3_plan: dict, plus_dir: Path, out_pmtiles: Path, out_json: P
     auto = h3_plan["auto_bands"]
     layers: dict[str, list[int]] = {}
     join = []
-    for res, (mn, _mx) in sorted(auto.items()):
+    starts = {r: mn for r, (mn, _mx) in auto.items()}
+    starts.update(h3_plan.get("plus_gaps", {}))  # Detail-only resolutions (no Auto band)
+    for res, mn in sorted(starts.items()):
+        _mx = auto[res][1] if res in auto else None
         src = plus_dir / f"plus_r{res}.geojson"
         mb = plus_dir / f"plus_r{res}.mbtiles"
         lo = max(0, mn - max_lead)
@@ -1123,7 +1166,9 @@ def build_hex_plus(h3_plan: dict, plus_dir: Path, out_pmtiles: Path, out_json: P
         con.close()
         layers[str(res)] = [first, top]
         kb = {z: round(heavy[z] / 1024) for z in sorted(heavy) if z >= first}
-        print(f"  hexplus r{res}: z{first}-{top} (Auto z{mn}-{_mx}); heaviest tile KB by zoom {kb}")
+        print(f"  hexplus r{res}: z{first}-{top} ("
+              + (f"Auto z{mn}-{_mx}" if _mx is not None else f"Detail only, nominal z{mn}")
+              + f"); heaviest tile KB by zoom {kb}")
         join.append(str(mb))
     cmb = plus_dir / "plus.mbtiles"
     subprocess.run([tile_join_bin, "-q", "-f", "-pk", "-o", str(cmb), *join], check=True)
@@ -1133,7 +1178,7 @@ def build_hex_plus(h3_plan: dict, plus_dir: Path, out_pmtiles: Path, out_json: P
         "file": out_pmtiles.name,
         "layers": layers,
         "autoBands": {str(r): list(b) for r, b in sorted(auto.items())},
-        "hexAcres": {str(r): h3_plan["hex_m2"][r] / 4046.8564224 for r in sorted(auto)},
+        "hexAcres": {str(r): h3_plan["hex_m2"][r] / 4046.8564224 for r in sorted(starts)},
         "parcelMinZoom": h3_plan["parcel_minzoom"],
     }
     out_json.write_text(json.dumps(side, indent=1))
