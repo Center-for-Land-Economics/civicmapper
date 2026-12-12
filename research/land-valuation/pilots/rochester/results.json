@@ -1,0 +1,1274 @@
+{
+ "last_sale": "2026-11-10",
+ "funnel": [
+  [
+   "Parcels with a recorded last sale",
+   59648
+  ],
+  [
+   "...sold in the 24 months to 2026-11-10",
+   8152
+  ],
+  [
+   "...warranty deed",
+   5100
+  ],
+  [
+   "...single-parcel sale",
+   4581
+  ],
+  [
+   "...improved, price >= $30,000",
+   4156
+  ],
+  [
+   "...building not newer than the sale",
+   4152
+  ]
+ ],
+ "vacant_sales_n": 20,
+ "monthly_price_trend_pct": 0.31195,
+ "ratio_study": [
+  {
+   "label": "12 months, unadjusted, IAAO-trimmed",
+   "group": "All",
+   "n": 1937,
+   "median": 0.776,
+   "median_lo": 0.76,
+   "median_hi": 0.7882,
+   "wmean": 0.7458,
+   "mean": 0.7963,
+   "cod": 25.069,
+   "prd": 1.0677,
+   "prb": -0.0322,
+   "prb_lo": -0.0494,
+   "prb_hi": -0.0151
+  },
+  {
+   "label": "12 months, unadjusted, IAAO-trimmed",
+   "group": "1-family",
+   "n": 1270,
+   "median": 0.7722,
+   "median_lo": 0.7538,
+   "median_hi": 0.7866,
+   "wmean": 0.7718,
+   "mean": 0.7991,
+   "cod": 24.4365,
+   "prd": 1.0353,
+   "prb": -0.0303,
+   "prb_lo": -0.0521,
+   "prb_hi": -0.0084
+  },
+  {
+   "label": "12 months, unadjusted, IAAO-trimmed",
+   "group": "2-family",
+   "n": 433,
+   "median": 0.8072,
+   "median_lo": 0.7764,
+   "median_hi": 0.8329,
+   "wmean": 0.7888,
+   "mean": 0.8144,
+   "cod": 23.3686,
+   "prd": 1.0325,
+   "prb": -0.0061,
+   "prb_lo": -0.0443,
+   "prb_hi": 0.0321
+  },
+  {
+   "label": "12 months, unadjusted, IAAO-trimmed",
+   "group": "3-family",
+   "n": 53,
+   "median": 0.8511,
+   "median_lo": 0.7907,
+   "median_hi": 0.9227,
+   "wmean": 0.8702,
+   "mean": 0.8692,
+   "cod": 16.5557,
+   "prd": 0.9988,
+   "prb": 0.0184,
+   "prb_lo": -0.0428,
+   "prb_hi": 0.0796
+  },
+  {
+   "label": "12 months, unadjusted, IAAO-trimmed",
+   "group": "Apartments",
+   "n": 82,
+   "median": 0.6855,
+   "median_lo": 0.5862,
+   "median_hi": 0.7489,
+   "wmean": 0.6772,
+   "mean": 0.6911,
+   "cod": 24.7887,
+   "prd": 1.0205,
+   "prb": 0.0558,
+   "prb_lo": -0.0319,
+   "prb_hi": 0.1435
+  },
+  {
+   "label": "12 months, unadjusted, IAAO-trimmed",
+   "group": "Commercial",
+   "n": 71,
+   "median": 0.5708,
+   "median_lo": 0.4741,
+   "median_hi": 0.675,
+   "wmean": 0.4665,
+   "mean": 0.6134,
+   "cod": 40.2345,
+   "prd": 1.3149,
+   "prb": -0.0306,
+   "prb_lo": -0.1256,
+   "prb_hi": 0.0644
+  },
+  {
+   "label": "12 months, unadjusted, IAAO-trimmed",
+   "group": "Other",
+   "n": 8,
+   "median": 0.6376,
+   "median_lo": 0.312,
+   "median_hi": 1.4,
+   "wmean": 0.4604,
+   "mean": 0.736,
+   "cod": 48.2753,
+   "prd": 1.5986,
+   "prb": -0.1786,
+   "prb_lo": -0.4706,
+   "prb_hi": 0.1133
+  },
+  {
+   "label": "12 months, unadjusted, IAAO-trimmed",
+   "group": "Other residential",
+   "n": 12,
+   "median": 0.9,
+   "median_lo": 0.6944,
+   "median_hi": 1.3338,
+   "wmean": 0.8121,
+   "mean": 0.9762,
+   "cod": 32.1914,
+   "prd": 1.2021,
+   "prb": -0.3609,
+   "prb_lo": -0.7143,
+   "prb_hi": -0.0074
+  },
+  {
+   "label": "12 months, unadjusted, untrimmed",
+   "group": "All",
+   "n": 2071,
+   "median": 0.7955,
+   "median_lo": 0.782,
+   "median_hi": 0.8112,
+   "wmean": 0.7668,
+   "mean": 0.8794,
+   "cod": 33.5076,
+   "prd": 1.1469,
+   "prb": -0.1282,
+   "prb_lo": -0.1567,
+   "prb_hi": -0.0996
+  },
+  {
+   "label": "12 months, unadjusted, untrimmed",
+   "group": "1-family",
+   "n": 1368,
+   "median": 0.7934,
+   "median_lo": 0.7785,
+   "median_hi": 0.8145,
+   "wmean": 0.7999,
+   "mean": 0.889,
+   "cod": 33.5557,
+   "prd": 1.1114,
+   "prb": -0.1369,
+   "prb_lo": -0.1749,
+   "prb_hi": -0.0989
+  },
+  {
+   "label": "12 months, unadjusted, untrimmed",
+   "group": "2-family",
+   "n": 463,
+   "median": 0.8269,
+   "median_lo": 0.7976,
+   "median_hi": 0.8569,
+   "wmean": 0.8143,
+   "mean": 0.8938,
+   "cod": 30.926,
+   "prd": 1.0976,
+   "prb": -0.1277,
+   "prb_lo": -0.1862,
+   "prb_hi": -0.0692
+  },
+  {
+   "label": "12 months, unadjusted, untrimmed",
+   "group": "3-family",
+   "n": 59,
+   "median": 0.8796,
+   "median_lo": 0.8038,
+   "median_hi": 0.9416,
+   "wmean": 0.8793,
+   "mean": 0.9275,
+   "cod": 25.1037,
+   "prd": 1.0548,
+   "prb": -0.0532,
+   "prb_lo": -0.1666,
+   "prb_hi": 0.0602
+  },
+  {
+   "label": "12 months, unadjusted, untrimmed",
+   "group": "Apartments",
+   "n": 85,
+   "median": 0.6988,
+   "median_lo": 0.6,
+   "median_hi": 0.7533,
+   "wmean": 0.6908,
+   "mean": 0.7389,
+   "cod": 30.3003,
+   "prd": 1.0696,
+   "prb": -0.0099,
+   "prb_lo": -0.158,
+   "prb_hi": 0.1383
+  },
+  {
+   "label": "12 months, unadjusted, untrimmed",
+   "group": "Commercial",
+   "n": 74,
+   "median": 0.5737,
+   "median_lo": 0.4927,
+   "median_hi": 0.6794,
+   "wmean": 0.4773,
+   "mean": 0.7033,
+   "cod": 54.3824,
+   "prd": 1.4737,
+   "prb": -0.0812,
+   "prb_lo": -0.2776,
+   "prb_hi": 0.1152
+  },
+  {
+   "label": "12 months, unadjusted, untrimmed",
+   "group": "Other",
+   "n": 9,
+   "median": 0.7353,
+   "median_lo": 0.394,
+   "median_hi": 1.4,
+   "wmean": 0.4802,
+   "mean": 0.8727,
+   "cod": 55.8201,
+   "prd": 1.8174,
+   "prb": -0.2149,
+   "prb_lo": -0.5595,
+   "prb_hi": 0.1297
+  },
+  {
+   "label": "12 months, unadjusted, untrimmed",
+   "group": "Other residential",
+   "n": 13,
+   "median": 0.9214,
+   "median_lo": 0.6944,
+   "median_hi": 1.3688,
+   "wmean": 0.8574,
+   "mean": 1.0717,
+   "cod": 39.852,
+   "prd": 1.25,
+   "prb": -0.4354,
+   "prb_lo": -0.9204,
+   "prb_hi": 0.0496
+  },
+  {
+   "label": "24 months, time-adjusted to 2025-07-01, IAAO-trimmed",
+   "group": "All",
+   "n": 3891,
+   "median": 0.7963,
+   "median_lo": 0.7872,
+   "median_hi": 0.8055,
+   "wmean": 0.7728,
+   "mean": 0.8174,
+   "cod": 23.9277,
+   "prd": 1.0576,
+   "prb": -0.0256,
+   "prb_lo": -0.0373,
+   "prb_hi": -0.0139
+  },
+  {
+   "label": "24 months, time-adjusted to 2025-07-01, IAAO-trimmed",
+   "group": "1-family",
+   "n": 2594,
+   "median": 0.7909,
+   "median_lo": 0.7811,
+   "median_hi": 0.8018,
+   "wmean": 0.7952,
+   "mean": 0.8149,
+   "cod": 22.5774,
+   "prd": 1.0248,
+   "prb": -0.0074,
+   "prb_lo": -0.0219,
+   "prb_hi": 0.0071
+  },
+  {
+   "label": "24 months, time-adjusted to 2025-07-01, IAAO-trimmed",
+   "group": "2-family",
+   "n": 880,
+   "median": 0.8421,
+   "median_lo": 0.8219,
+   "median_hi": 0.8649,
+   "wmean": 0.8324,
+   "mean": 0.8637,
+   "cod": 24.6175,
+   "prd": 1.0376,
+   "prb": -0.0194,
+   "prb_lo": -0.0472,
+   "prb_hi": 0.0083
+  },
+  {
+   "label": "24 months, time-adjusted to 2025-07-01, IAAO-trimmed",
+   "group": "3-family",
+   "n": 96,
+   "median": 0.8555,
+   "median_lo": 0.8061,
+   "median_hi": 0.9235,
+   "wmean": 0.8639,
+   "mean": 0.8711,
+   "cod": 19.5341,
+   "prd": 1.0083,
+   "prb": 0.0117,
+   "prb_lo": -0.042,
+   "prb_hi": 0.0653
+  },
+  {
+   "label": "24 months, time-adjusted to 2025-07-01, IAAO-trimmed",
+   "group": "Apartments",
+   "n": 160,
+   "median": 0.6746,
+   "median_lo": 0.6232,
+   "median_hi": 0.7402,
+   "wmean": 0.6822,
+   "mean": 0.6944,
+   "cod": 25.5264,
+   "prd": 1.0179,
+   "prb": 0.0507,
+   "prb_lo": -0.0057,
+   "prb_hi": 0.107
+  },
+  {
+   "label": "24 months, time-adjusted to 2025-07-01, IAAO-trimmed",
+   "group": "Commercial",
+   "n": 128,
+   "median": 0.6002,
+   "median_lo": 0.5278,
+   "median_hi": 0.6465,
+   "wmean": 0.4953,
+   "mean": 0.6257,
+   "cod": 35.4481,
+   "prd": 1.2632,
+   "prb": -0.0389,
+   "prb_lo": -0.1003,
+   "prb_hi": 0.0225
+  },
+  {
+   "label": "24 months, time-adjusted to 2025-07-01, IAAO-trimmed",
+   "group": "Other",
+   "n": 13,
+   "median": 0.6109,
+   "median_lo": 0.4009,
+   "median_hi": 1.0836,
+   "wmean": 0.4674,
+   "mean": 0.723,
+   "cod": 48.0102,
+   "prd": 1.5469,
+   "prb": -0.1169,
+   "prb_lo": -0.3485,
+   "prb_hi": 0.1147
+  },
+  {
+   "label": "24 months, time-adjusted to 2025-07-01, IAAO-trimmed",
+   "group": "Other residential",
+   "n": 14,
+   "median": 0.9731,
+   "median_lo": 0.7174,
+   "median_hi": 1.3833,
+   "wmean": 0.8748,
+   "mean": 1.0157,
+   "cod": 28.3258,
+   "prd": 1.1611,
+   "prb": -0.218,
+   "prb_lo": -0.4674,
+   "prb_hi": 0.0315
+  }
+ ],
+ "vacant_land": [
+  {
+   "label": "vacant land, 24 months, untrimmed",
+   "group": "All",
+   "n": 20,
+   "median": 0.57,
+   "median_lo": 0.2132,
+   "median_hi": 0.7855,
+   "wmean": 0.1759,
+   "mean": 0.6321,
+   "cod": 68.1468,
+   "prd": 3.5939,
+   "prb": -0.3667,
+   "prb_lo": -0.6371,
+   "prb_hi": -0.0962
+  },
+  {
+   "label": "vacant land, 24 months, untrimmed",
+   "group": "Vacant other",
+   "n": 2,
+   "median": null,
+   "median_lo": null,
+   "median_hi": null,
+   "wmean": null,
+   "mean": null,
+   "cod": null,
+   "prd": null,
+   "prb": null,
+   "prb_lo": null,
+   "prb_hi": null
+  },
+  {
+   "label": "vacant land, 24 months, untrimmed",
+   "group": "Vacant residential",
+   "n": 18,
+   "median": 0.57,
+   "median_lo": 0.2132,
+   "median_hi": 0.9615,
+   "wmean": 0.172,
+   "mean": 0.661,
+   "cod": 71.2678,
+   "prd": 3.8424,
+   "prb": -0.3603,
+   "prb_lo": -0.6471,
+   "prb_hi": -0.0735
+  },
+  {
+   "label": "vacant land, 24 months, IAAO-trimmed",
+   "group": "All",
+   "n": 19,
+   "median": 0.5556,
+   "median_lo": 0.1806,
+   "median_hi": 0.7855,
+   "wmean": 0.1704,
+   "mean": 0.5391,
+   "cod": 56.1249,
+   "prd": 3.1633,
+   "prb": -0.2709,
+   "prb_lo": -0.4691,
+   "prb_hi": -0.0726
+  },
+  {
+   "label": "vacant land, 24 months, IAAO-trimmed",
+   "group": "Vacant other",
+   "n": 2,
+   "median": null,
+   "median_lo": null,
+   "median_hi": null,
+   "wmean": null,
+   "mean": null,
+   "cod": null,
+   "prd": null,
+   "prb": null,
+   "prb_lo": null,
+   "prb_hi": null
+  },
+  {
+   "label": "vacant land, 24 months, IAAO-trimmed",
+   "group": "Vacant residential",
+   "n": 17,
+   "median": 0.5556,
+   "median_lo": 0.2132,
+   "median_hi": 0.7855,
+   "wmean": 0.1662,
+   "mean": 0.5588,
+   "cod": 57.8925,
+   "prd": 3.3619,
+   "prb": -0.2636,
+   "prb_lo": -0.4731,
+   "prb_hi": -0.0541
+  }
+ ],
+ "vacant_price_median": 25000.0,
+ "vertical": [
+  {
+   "basis": "sale price",
+   "decile": 1,
+   "n": 358,
+   "lo_value": 29956.9853,
+   "hi_value": 76464.6703,
+   "median_ratio": 1.1041,
+   "ci_lo": 1.0508,
+   "ci_hi": 1.1471,
+   "cod": 18.9569
+  },
+  {
+   "basis": "sale price",
+   "decile": 2,
+   "n": 357,
+   "lo_value": 76582.3129,
+   "hi_value": 100637.4575,
+   "median_ratio": 0.9167,
+   "ci_lo": 0.8689,
+   "ci_hi": 0.9504,
+   "cod": 23.8324
+  },
+  {
+   "basis": "sale price",
+   "decile": 3,
+   "n": 357,
+   "lo_value": 100651.9849,
+   "hi_value": 125139.634,
+   "median_ratio": 0.8069,
+   "ci_lo": 0.7623,
+   "ci_hi": 0.8579,
+   "cod": 25.5596
+  },
+  {
+   "basis": "sale price",
+   "decile": 4,
+   "n": 358,
+   "lo_value": 125146.1926,
+   "hi_value": 147957.3646,
+   "median_ratio": 0.7845,
+   "ci_lo": 0.7428,
+   "ci_hi": 0.8195,
+   "cod": 23.5214
+  },
+  {
+   "basis": "sale price",
+   "decile": 5,
+   "n": 357,
+   "lo_value": 147984.3748,
+   "hi_value": 167953.5953,
+   "median_ratio": 0.7621,
+   "ci_lo": 0.7296,
+   "ci_hi": 0.7984,
+   "cod": 20.9776
+  },
+  {
+   "basis": "sale price",
+   "decile": 6,
+   "n": 357,
+   "lo_value": 167956.4446,
+   "hi_value": 189444.773,
+   "median_ratio": 0.7263,
+   "ci_lo": 0.7056,
+   "ci_hi": 0.7612,
+   "cod": 22.2879
+  },
+  {
+   "basis": "sale price",
+   "decile": 7,
+   "n": 358,
+   "lo_value": 189474.9561,
+   "hi_value": 214880.6289,
+   "median_ratio": 0.7403,
+   "ci_lo": 0.7232,
+   "ci_hi": 0.7681,
+   "cod": 19.9557
+  },
+  {
+   "basis": "sale price",
+   "decile": 8,
+   "n": 357,
+   "lo_value": 215009.0443,
+   "hi_value": 253248.0688,
+   "median_ratio": 0.7662,
+   "ci_lo": 0.7499,
+   "ci_hi": 0.7863,
+   "cod": 19.1627
+  },
+  {
+   "basis": "sale price",
+   "decile": 9,
+   "n": 357,
+   "lo_value": 253292.9776,
+   "hi_value": 324285.1802,
+   "median_ratio": 0.7801,
+   "ci_lo": 0.7554,
+   "ci_hi": 0.8051,
+   "cod": 17.3601
+  },
+  {
+   "basis": "sale price",
+   "decile": 10,
+   "n": 358,
+   "lo_value": 324523.7803,
+   "hi_value": 1132925.3614,
+   "median_ratio": 0.8355,
+   "ci_lo": 0.8048,
+   "ci_hi": 0.8578,
+   "cod": 16.5923
+  },
+  {
+   "basis": "assessed value",
+   "decile": 1,
+   "n": 369,
+   "lo_value": 19725.0,
+   "hi_value": 65000.0,
+   "median_ratio": 0.6761,
+   "ci_lo": 0.6445,
+   "ci_hi": 0.7105,
+   "cod": 34.1502
+  },
+  {
+   "basis": "assessed value",
+   "decile": 2,
+   "n": 348,
+   "lo_value": 65100.0,
+   "hi_value": 77900.0,
+   "median_ratio": 0.7228,
+   "ci_lo": 0.6763,
+   "ci_hi": 0.7781,
+   "cod": 34.4113
+  },
+  {
+   "basis": "assessed value",
+   "decile": 3,
+   "n": 355,
+   "lo_value": 78000.0,
+   "hi_value": 93600.0,
+   "median_ratio": 0.7416,
+   "ci_lo": 0.7124,
+   "ci_hi": 0.7855,
+   "cod": 29.6033
+  },
+  {
+   "basis": "assessed value",
+   "decile": 4,
+   "n": 360,
+   "lo_value": 93700.0,
+   "hi_value": 111000.0,
+   "median_ratio": 0.738,
+   "ci_lo": 0.6955,
+   "ci_hi": 0.7754,
+   "cod": 27.1473
+  },
+  {
+   "basis": "assessed value",
+   "decile": 5,
+   "n": 355,
+   "lo_value": 111100.0,
+   "hi_value": 127100.0,
+   "median_ratio": 0.7752,
+   "ci_lo": 0.7399,
+   "ci_hi": 0.8099,
+   "cod": 23.8507
+  },
+  {
+   "basis": "assessed value",
+   "decile": 6,
+   "n": 357,
+   "lo_value": 127200.0,
+   "hi_value": 144600.0,
+   "median_ratio": 0.8147,
+   "ci_lo": 0.7969,
+   "ci_hi": 0.8344,
+   "cod": 19.7042
+  },
+  {
+   "basis": "assessed value",
+   "decile": 7,
+   "n": 359,
+   "lo_value": 144800.0,
+   "hi_value": 169000.0,
+   "median_ratio": 0.8056,
+   "ci_lo": 0.7782,
+   "ci_hi": 0.8359,
+   "cod": 18.3281
+  },
+  {
+   "basis": "assessed value",
+   "decile": 8,
+   "n": 356,
+   "lo_value": 169100.0,
+   "hi_value": 204300.0,
+   "median_ratio": 0.8183,
+   "ci_lo": 0.8057,
+   "ci_hi": 0.8405,
+   "cod": 15.5467
+  },
+  {
+   "basis": "assessed value",
+   "decile": 9,
+   "n": 357,
+   "lo_value": 204600.0,
+   "hi_value": 265900.0,
+   "median_ratio": 0.8588,
+   "ci_lo": 0.8404,
+   "ci_hi": 0.8791,
+   "cod": 14.4187
+  },
+  {
+   "basis": "assessed value",
+   "decile": 10,
+   "n": 358,
+   "lo_value": 266400.0,
+   "hi_value": 1212700.0,
+   "median_ratio": 0.9158,
+   "ci_lo": 0.8903,
+   "ci_hi": 0.9386,
+   "cod": 15.0995
+  }
+ ],
+ "hex_level": {
+  "hexes": 82,
+  "p10": 0.70828,
+  "p50": 0.79775,
+  "p90": 0.89291,
+  "min": 0.66289,
+  "max": 0.94959,
+  "spearman_price_vs_ratio": 0.43958,
+  "spearman_p": 4e-05
+ },
+ "hus": [
+  {
+   "study": "Land $/sqft, H3 r9 x zoning x lot tier",
+   "clusters": 1145,
+   "parcels_covered": 45385,
+   "coverage": 0.708,
+   "min": 0.0,
+   "p25": 2.678,
+   "median": 4.88,
+   "p75": 9.684,
+   "max": 16444.686
+  },
+  {
+   "study": "Land $/sqft, H3 r8 x zoning x lot tier",
+   "clusters": 635,
+   "parcels_covered": 55966,
+   "coverage": 0.873,
+   "min": 0.976,
+   "p25": 6.148,
+   "median": 10.915,
+   "p75": 23.01,
+   "max": 9630.153
+  },
+  {
+   "study": "Land $/front ft, H3 r9 x zoning x lot tier",
+   "clusters": 1135,
+   "parcels_covered": 45029,
+   "coverage": 0.714,
+   "min": 0.0,
+   "p25": 6.42,
+   "median": 11.222,
+   "p75": 17.528,
+   "max": 307.439
+  },
+  {
+   "study": "Improvement $/sqft, physical only (MAftM)",
+   "clusters": 306,
+   "parcels_covered": 48136,
+   "coverage": 0.935,
+   "min": 2.267,
+   "p25": 22.165,
+   "median": 30.634,
+   "p75": 39.337,
+   "max": 71.348
+  },
+  {
+   "study": "Improvement $/sqft, physical x H3 r8",
+   "clusters": 688,
+   "parcels_covered": 22556,
+   "coverage": 0.438,
+   "min": 1.133,
+   "p25": 8.141,
+   "median": 10.603,
+   "p75": 14.262,
+   "max": 88.09
+  },
+  {
+   "study": "Total $/sqft, H3 r8 x class x grade x cond x size x age",
+   "clusters": 806,
+   "parcels_covered": 27592,
+   "coverage": 0.536,
+   "min": 0.924,
+   "p25": 8.136,
+   "median": 10.613,
+   "p75": 13.737,
+   "max": 88.124
+  },
+  {
+   "study": "Total $/sqft, 1-family only",
+   "clusters": 678,
+   "parcels_covered": 24524,
+   "coverage": 0.596,
+   "min": 0.924,
+   "p25": 7.895,
+   "median": 10.274,
+   "p75": 13.61,
+   "max": 88.124
+  }
+ ],
+ "imp_location": {
+  "share_of_within_cell_variance_explained_by_h8": 0.60997,
+  "hex_effect_p10": 0.70282,
+  "hex_effect_p90": 1.63676
+ },
+ "land_unit": {
+  "n": 51372,
+  "frontage_elasticity": 0.64241,
+  "depth_elasticity": 0.69053,
+  "r2_front_depth": 0.57209,
+  "area_elasticity": 0.60385,
+  "r2_area": 0.46233
+ },
+ "land_independence": {
+  "n": 51368,
+  "r2_within": 0.00771,
+  "coef": {
+   "lsq": -0.0007,
+   "yb": -0.0046,
+   "GRADE_Economy": 0.0004,
+   "GRADE_Excellent": -0.0252,
+   "GRADE_Good": 0.0384,
+   "GRADE_Minimum": -0.0128,
+   "COND_Excellent": 0.0875,
+   "COND_Fair": 0.0035,
+   "COND_Good": 0.0043,
+   "COND_Poor": 0.0155
+  },
+  "p": {
+   "lsq": 0.8649,
+   "yb": 0.0,
+   "GRADE_Economy": 0.9342,
+   "GRADE_Excellent": 0.4595,
+   "GRADE_Good": 0.0008,
+   "GRADE_Minimum": 0.1794,
+   "COND_Excellent": 0.0007,
+   "COND_Fair": 0.037,
+   "COND_Good": 0.0301,
+   "COND_Poor": 0.0121
+  }
+ },
+ "land_share_strata": [
+  {
+   "q": 1,
+   "n": 715,
+   "lo_share": 0.0,
+   "hi_share": 0.0452,
+   "price_to_av": 1.131,
+   "price_to_av_within_place": 0.9479
+  },
+  {
+   "q": 2,
+   "n": 715,
+   "lo_share": 0.0452,
+   "hi_share": 0.0586,
+   "price_to_av": 1.195,
+   "price_to_av_within_place": 0.9803
+  },
+  {
+   "q": 3,
+   "n": 714,
+   "lo_share": 0.0586,
+   "hi_share": 0.072,
+   "price_to_av": 1.2627,
+   "price_to_av_within_place": 1.0
+  },
+  {
+   "q": 4,
+   "n": 715,
+   "lo_share": 0.0721,
+   "hi_share": 0.0911,
+   "price_to_av": 1.3131,
+   "price_to_av_within_place": 1.0212
+  },
+  {
+   "q": 5,
+   "n": 715,
+   "lo_share": 0.0912,
+   "hi_share": 0.3093,
+   "price_to_av": 1.417,
+   "price_to_av_within_place": 1.0944
+  }
+ ],
+ "land_share_regression": {
+  "b_I": 0.89726,
+  "b_L": 2.50817,
+  "bL_over_bI": 2.79535,
+  "ci": [
+   1.29318,
+   1.92864
+  ]
+ },
+ "land_regression": [
+  {
+   "area": "citywide",
+   "n": 3574,
+   "b_L": 4.7178,
+   "b_L_se": 0.2874,
+   "b_I": 0.9882,
+   "b_I_se": 0.0182,
+   "ratio_bL_bI": 4.7743,
+   "median_land_share": 0.065,
+   "roll_land_share": 0.0596,
+   "implied_land_share": 0.2324
+  },
+  {
+   "area": "872b99230ffffff",
+   "n": 230,
+   "b_L": 5.6981,
+   "b_L_se": 0.9151,
+   "b_I": 0.9424,
+   "b_I_se": 0.0721,
+   "ratio_bL_bI": 6.0462,
+   "median_land_share": 0.0748,
+   "roll_land_share": 0.0739,
+   "implied_land_share": 0.3254
+  },
+  {
+   "area": "872b99234ffffff",
+   "n": 236,
+   "b_L": 5.7391,
+   "b_L_se": 0.8978,
+   "b_I": 0.9809,
+   "b_I_se": 0.0552,
+   "ratio_bL_bI": 5.8507,
+   "median_land_share": 0.0662,
+   "roll_land_share": 0.0552,
+   "implied_land_share": 0.2548
+  },
+  {
+   "area": "872b99235ffffff",
+   "n": 109,
+   "b_L": 7.3731,
+   "b_L_se": 1.731,
+   "b_I": 0.9497,
+   "b_I_se": 0.0876,
+   "ratio_bL_bI": 7.7633,
+   "median_land_share": 0.0482,
+   "roll_land_share": 0.0471,
+   "implied_land_share": 0.2773
+  },
+  {
+   "area": "872b99236ffffff",
+   "n": 186,
+   "b_L": 6.3171,
+   "b_L_se": 1.016,
+   "b_I": 0.8582,
+   "b_I_se": 0.08,
+   "ratio_bL_bI": 7.3609,
+   "median_land_share": 0.0766,
+   "roll_land_share": 0.0757,
+   "implied_land_share": 0.3762
+  },
+  {
+   "area": "872b99312ffffff",
+   "n": 61,
+   "b_L": 4.9702,
+   "b_L_se": 1.7868,
+   "b_I": 1.0314,
+   "b_I_se": 0.1141,
+   "ratio_bL_bI": 4.8191,
+   "median_land_share": 0.0612,
+   "roll_land_share": 0.0599,
+   "implied_land_share": 0.2349
+  },
+  {
+   "area": "872b99316ffffff",
+   "n": 87,
+   "b_L": 3.4434,
+   "b_L_se": 0.9597,
+   "b_I": 1.0121,
+   "b_I_se": 0.0732,
+   "ratio_bL_bI": 3.4023,
+   "median_land_share": 0.067,
+   "roll_land_share": 0.0714,
+   "implied_land_share": 0.2073
+  },
+  {
+   "area": "872b99318ffffff",
+   "n": 377,
+   "b_L": 5.1171,
+   "b_L_se": 0.8203,
+   "b_I": 1.0092,
+   "b_I_se": 0.0575,
+   "ratio_bL_bI": 5.0705,
+   "median_land_share": 0.0697,
+   "roll_land_share": 0.0654,
+   "implied_land_share": 0.262
+  },
+  {
+   "area": "872b99319ffffff",
+   "n": 237,
+   "b_L": 4.8485,
+   "b_L_se": 1.3702,
+   "b_I": 0.9465,
+   "b_I_se": 0.0642,
+   "ratio_bL_bI": 5.1225,
+   "median_land_share": 0.0469,
+   "roll_land_share": 0.0452,
+   "implied_land_share": 0.1952
+  },
+  {
+   "area": "872b9931affffff",
+   "n": 82,
+   "b_L": 6.1726,
+   "b_L_se": 1.6181,
+   "b_I": 0.8818,
+   "b_I_se": 0.112,
+   "ratio_bL_bI": 6.9998,
+   "median_land_share": 0.079,
+   "roll_land_share": 0.061,
+   "implied_land_share": 0.3126
+  },
+  {
+   "area": "872b9931bffffff",
+   "n": 302,
+   "b_L": 5.2911,
+   "b_L_se": 1.4792,
+   "b_I": 0.9666,
+   "b_I_se": 0.0595,
+   "ratio_bL_bI": 5.4738,
+   "median_land_share": 0.0416,
+   "roll_land_share": 0.0405,
+   "implied_land_share": 0.1878
+  },
+  {
+   "area": "872b9931cffffff",
+   "n": 99,
+   "b_L": 4.2264,
+   "b_L_se": 1.0803,
+   "b_I": 0.9491,
+   "b_I_se": 0.1036,
+   "ratio_bL_bI": 4.4528,
+   "median_land_share": 0.084,
+   "roll_land_share": 0.086,
+   "implied_land_share": 0.2953
+  },
+  {
+   "area": "872b9931dffffff",
+   "n": 209,
+   "b_L": 4.4264,
+   "b_L_se": 1.2789,
+   "b_I": 1.0432,
+   "b_I_se": 0.0621,
+   "ratio_bL_bI": 4.2429,
+   "median_land_share": 0.0464,
+   "roll_land_share": 0.0473,
+   "implied_land_share": 0.1739
+  },
+  {
+   "area": "872b9931effffff",
+   "n": 317,
+   "b_L": 3.7172,
+   "b_L_se": 0.8207,
+   "b_I": 1.0617,
+   "b_I_se": 0.0782,
+   "ratio_bL_bI": 3.5013,
+   "median_land_share": 0.0854,
+   "roll_land_share": 0.0876,
+   "implied_land_share": 0.2516
+  },
+  {
+   "area": "872b993a9ffffff",
+   "n": 314,
+   "b_L": 3.0312,
+   "b_L_se": 0.7668,
+   "b_I": 1.1592,
+   "b_I_se": 0.0709,
+   "ratio_bL_bI": 2.615,
+   "median_land_share": 0.0801,
+   "roll_land_share": 0.0855,
+   "implied_land_share": 0.1964
+  },
+  {
+   "area": "872b993acffffff",
+   "n": 135,
+   "b_L": 5.5379,
+   "b_L_se": 0.85,
+   "b_I": 0.9654,
+   "b_I_se": 0.0671,
+   "ratio_bL_bI": 5.7366,
+   "median_land_share": 0.0686,
+   "roll_land_share": 0.0722,
+   "implied_land_share": 0.3085
+  },
+  {
+   "area": "872b993adffffff",
+   "n": 360,
+   "b_L": 7.07,
+   "b_L_se": 0.8489,
+   "b_I": 0.8359,
+   "b_I_se": 0.0667,
+   "ratio_bL_bI": 8.4583,
+   "median_land_share": 0.0696,
+   "roll_land_share": 0.0697,
+   "implied_land_share": 0.3878
+  }
+ ],
+ "land_share": {
+  "1-family": {
+   "median": 0.0674,
+   "p10": 0.04039,
+   "p90": 0.11074,
+   "n": 41162
+  },
+  "2-family": {
+   "median": 0.06313,
+   "p10": 0.03733,
+   "p90": 0.10541,
+   "n": 9211
+  },
+  "3-family": {
+   "median": 0.04857,
+   "p10": 0.03154,
+   "p90": 0.09028,
+   "n": 1169
+  },
+  "Apartments": {
+   "median": 0.07354,
+   "p10": 0.03064,
+   "p90": 0.16156,
+   "n": 1874
+  },
+  "Commercial": {
+   "median": 0.20252,
+   "p10": 0.05781,
+   "p90": 0.8859,
+   "n": 4700
+  },
+  "Other": {
+   "median": 0.15783,
+   "p10": 0.03686,
+   "p90": 1.0,
+   "n": 1405
+  },
+  "Other residential": {
+   "median": 0.07026,
+   "p10": 0.0333,
+   "p90": 0.13248,
+   "n": 273
+  },
+  "Vacant other": {
+   "median": 1.0,
+   "p10": 1.0,
+   "p90": 1.0,
+   "n": 884
+  },
+  "Vacant residential": {
+   "median": 1.0,
+   "p10": 1.0,
+   "p90": 1.0,
+   "n": 3812
+  }
+ },
+ "land_total_share": 0.08282,
+ "land_psf_by_lot_tier": [
+  {
+   "n": 3298,
+   "lot_lo": 612.155,
+   "lot_hi": 2999.972,
+   "median_psf": 1.971
+  },
+  {
+   "n": 13693,
+   "lot_lo": 3000.018,
+   "lot_hi": 4499.996,
+   "median_psf": 1.773
+  },
+  {
+   "n": 19703,
+   "lot_lo": 4500.033,
+   "lot_hi": 5999.998,
+   "median_psf": 1.712
+  },
+  {
+   "n": 8981,
+   "lot_lo": 6000.004,
+   "lot_hi": 7999.853,
+   "median_psf": 1.633
+  },
+  {
+   "n": 4360,
+   "lot_lo": 8000.068,
+   "lot_hi": 11998.966,
+   "median_psf": 1.349
+  },
+  {
+   "n": 1204,
+   "lot_lo": 12000.062,
+   "lot_hi": 24963.614,
+   "median_psf": 1.135
+  },
+  {
+   "n": 303,
+   "lot_lo": 25145.855,
+   "lot_hi": 364631.918,
+   "median_psf": 0.026
+  }
+ ],
+ "chasing": {
+  "window": "2021-07 to 2023-11",
+  "window_sales": 6090,
+  "window_hits": 2148,
+  "window_share": 0.35271,
+  "pre_share": 0.03455,
+  "post_share": 0.01092,
+  "window_share_by_group": {
+   "1-family": {
+    "mean": 0.3978,
+    "size": 4168
+   },
+   "2-family": {
+    "mean": 0.3323,
+    "size": 984
+   },
+   "3-family": {
+    "mean": 0.3358,
+    "size": 134
+   },
+   "Apartments": {
+    "mean": 0.337,
+    "size": 184
+   },
+   "Commercial": {
+    "mean": 0.0789,
+    "size": 380
+   },
+   "Other": {
+    "mean": 0.2453,
+    "size": 53
+   },
+   "Other residential": {
+    "mean": 0.4167,
+    "size": 24
+   },
+   "Vacant other": {
+    "mean": 0.0,
+    "size": 27
+   },
+   "Vacant residential": {
+    "mean": 0.0221,
+    "size": 136
+   }
+  },
+  "window_share_warranty": 0.38375,
+  "parcels_on_roll_with_chased_value": 2148,
+  "share_of_1to3_family_parcels": 0.03939
+ },
+ "chasing_horizontal": [
+  {
+   "status": "not sold 2021-07..2023-11",
+   "n": 29353,
+   "median_dev": 0.0,
+   "mad": 0.0793,
+   "p10": -0.1703,
+   "p90": 0.1819
+  },
+  {
+   "status": "sold, value = (trended) price",
+   "n": 1036,
+   "median_dev": 0.0436,
+   "mad": 0.1207,
+   "p10": -0.18,
+   "p90": 0.302
+  },
+  {
+   "status": "sold, value not chased",
+   "n": 1727,
+   "median_dev": 0.0019,
+   "mad": 0.1018,
+   "p10": -0.197,
+   "p90": 0.2396
+  }
+ ],
+ "chasing_cod": {
+  "cod_2021_07_to_2023_11": 15.18277
+ }
+}
