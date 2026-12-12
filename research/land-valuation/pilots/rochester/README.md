@@ -138,7 +138,7 @@ VEI follows the IAAO *Standard on Ratio Studies* exposure draft of September 202
   end groups' confidence intervals do not overlap and the inner gap between them exceeds
   10%.
 
-The implementation is `scripts/ors.py`. `scripts/test_ors.py` checks it against the
+The implementation is `suite/ors.py` (shared by all pilots, in `research/land-valuation/suite/`). `suite/test_ors.py` checks it against the
 draft's own worked example and reproduces its Table 4 exactly: group sizes, medians and
 90% CIs. VEI comes out at 50.18% against the draft's 50.12%, because the draft rounds
 the medians first.
@@ -350,7 +350,7 @@ python -I scripts/fetch.py <raw_dir>
 python -I scripts/prep.py <raw_dir> <frame.parquet>
 python -I scripts/analyze.py <frame.parquet> research/land-valuation/pilots/rochester
 python -I scripts/figures.py research/land-valuation/pilots/rochester
-(cd scripts && python test_ors.py)   # VEI against IAAO's worked example
+(cd research/land-valuation/suite && python test_ors.py)   # VEI against IAAO's worked example
 ```
 
 The scripts need `pandas`, `pyarrow`, `requests`, `h3`, `statsmodels`, `scipy` and
