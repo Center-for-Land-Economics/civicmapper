@@ -86,15 +86,15 @@ def main() -> int:
     import geopandas as gpd
     import numpy as np
 
-    cp = resolve_city(args.city)
     key = args.city.strip().lower()
-    parcel_fname = cp.canonical_filename
-    parking_fname = cp.parking_filename
+    # The registry lookup is only needed to find files: with --parcels AND --parking given, any
+    # label works for --city (county bakes run it on county parquets: bake_cluster.py).
+    cp = None if (args.parcels and args.parking) else resolve_city(args.city)
 
     parcel_path = Path(args.parcels) if args.parcels else _ensure(
-        _local_parcel_path(key, parcel_fname), f"{BLOB}/{parcel_fname}", args.download)
+        _local_parcel_path(key, cp.canonical_filename), f"{BLOB}/{cp.canonical_filename}", args.download)
     parking_path = Path(args.parking) if args.parking else _ensure(
-        _local_parking_path(key, parking_fname), f"{BLOB}/parking/{parking_fname}", args.download)
+        _local_parking_path(key, cp.parking_filename), f"{BLOB}/parking/{cp.parking_filename}", args.download)
     out_path = Path(args.out) if args.out else parcel_path
 
     print(f"[{key}] parcels={parcel_path.name}  parking={parking_path.name}  "

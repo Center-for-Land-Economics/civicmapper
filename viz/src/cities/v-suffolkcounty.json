@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the bostonmetro county bake (docs/county-primitive.md). Data fields come from src/bakes/bostonmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod).",
+    "Sources: Boston from the City of Boston FY2026 roll; Chelsea, Revere and Winthrop from MassGIS Level 3 Property Tax Parcels. Condo lot land is estimated (condo_land_imputed = 1)."
+  ],
+  "displayName": "Suffolk County",
+  "state": "ma",
+  "kind": "county",
+  "bake": "bostonmetro",
+  "focus": {
+    "field": "county",
+    "value": "Suffolk County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -71.0723,
+    42.3396
+  ]
+}

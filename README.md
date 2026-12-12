@@ -5,7 +5,6 @@ value, value per acre, improvement-to-land ratio, surface parking, and more —
 for cities across the US and beyond.
 
 **Live site:** [civicmapper.org](https://civicmapper.org)
-(dev: [dev.civicmapper.org](https://dev.civicmapper.org))
 
 Maintained by the [Center for Land Economics](https://landeconomics.org).
 

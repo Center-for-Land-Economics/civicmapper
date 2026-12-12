@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the sanantoniometro county bake (Bexar County; docs/county-primitive.md). Data fields come from src/bakes/sanantoniometro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'sanantonio' city is untouched.",
+    "Values are the Bexar Appraisal District's public GIS snapshot (TAX_YEAR 2022), the same source as the legacy city; run_sanantonio.build(county=True) skips the city clip.",
+    "Parcels in San Antonio's Comal and Guadalupe County slivers are not in this bake yet."
+  ],
+  "displayName": "San Antonio",
+  "state": "tx",
+  "kind": "city",
+  "bake": "sanantoniometro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "San Antonio"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -98.4936,
+    29.4241
+  ]
+}

@@ -11,6 +11,12 @@ Sources:
 Outputs:
 - data/jurisidictions/data/fortcollins/fortcollins-co-parcels.parquet
 - data/jurisidictions/data/fortcollins/fortcollins-co-parcels_YYYY_MM_DD.parquet
+
+County mode (build(county=True), or --county): all of Larimer County, CO (FIPS 08069) from the
+same sources -- whole Parcels layer (no IS_INCORPORATED_NAME filter), assessor CSVs joined for
+every county schedule, separate larimer-county-co-* cache files, broader owner-keyword exemptions
+(other towns, school districts, Larimer County). county_registry calls
+run_fort_collins.build(county=True, write=False).
 """
 
 from __future__ import annotations
@@ -41,6 +47,8 @@ from data.parcel_calculations import add_improvement_ratio_fields, geodesic_area
 QUERY_URL = "https://maps1.larimer.org/arcgis/rest/services/MapServices/Parcels/MapServer/3/query"
 PLATTED_LOTS_URL = "https://maps1.larimer.org/arcgis/rest/services/MapServices/Parcels/MapServer/4/query"
 CITY_WHERE = "UPPER(IS_INCORPORATED_NAME) = 'FORT COLLINS'"
+COUNTY_WHERE = "1=1"  # county mode: whole Larimer Parcels layer
+COUNTY_FIPS = "08069"
 PAGE_SIZE = 1000
 OBJECT_ID_CHUNK_SIZE = 100
 OUTPUT_DIR = Path("data/jurisidictions/data/fortcollins")
@@ -150,6 +158,34 @@ GOVERNMENT_OWNER_PATTERNS = [
     "UNITED STATES OF AMERICA",
     "UNITED STATES ",
 ]
+# County mode only: public owners across the rest of Larimer County.
+COUNTY_GOVERNMENT_OWNER_PATTERNS = [
+    "CITY OF ",
+    "TOWN OF ",
+    "CITY OF LOVELAND",
+    "TOWN OF ESTES PARK",
+    "TOWN OF BERTHOUD",
+    "TOWN OF TIMNATH",
+    "TOWN OF WELLINGTON",
+    "TOWN OF WINDSOR",
+    "TOWN OF JOHNSTOWN",
+    "LARIMER COUNTY",
+    "BOARD OF COUNTY COMMISSIONERS",
+    "SCHOOL DISTRICT",
+    "SCHOOL DIST ",
+    "THOMPSON R2-J",
+    "THOMPSON R2J",
+    "PARK R-3",
+    "ESTES PARK SCHOOL",
+    "WELD RE-4",
+    "WELD COUNTY SCHOOL",
+    "HOUSING AUTHORITY",
+    "LOVELAND HOUSING",
+]
+# "LARIMER COUNTY CANAL ..." etc. are private ditch/irrigation companies, not the county.
+COUNTY_OWNER_EXCLUSIONS = re.compile(
+    r"LARIMER COUNTY (CANAL|DITCH|IRRIGAT|RESERVOIR|WATER)", re.IGNORECASE
+)
 RESIDENTIAL_HINTS = [
     "SINGLE FAMILY",
     "CONDO",
@@ -190,6 +226,8 @@ ASSOCIATION_PARENT_PATTERN = re.compile(
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build Fort Collins canonical parcel parquet.")
     parser.add_argument("--use-cache", action="store_true", help="Reuse the latest cached raw geometry parquet if present.")
+    parser.add_argument("--county", action="store_true", help="Build all of Larimer County (FIPS 08069) instead of Fort Collins.")
+    parser.add_argument("--no-write", action="store_true", help="Build but do not write the canonical parquet outputs.")
     return parser.parse_args()
 
 
@@ -202,11 +240,11 @@ def request_json(params: dict, *, timeout: int = 240, url: str = QUERY_URL) -> d
     return payload
 
 
-def fetch_count() -> int:
+def fetch_count(where: str = CITY_WHERE) -> int:
     payload = request_json(
         {
             "f": "json",
-            "where": CITY_WHERE,
+            "where": where,
             "returnCountOnly": "true",
         },
         timeout=120,
@@ -214,18 +252,18 @@ def fetch_count() -> int:
     return int(payload["count"])
 
 
-def fetch_object_ids() -> list[int]:
+def fetch_object_ids(where: str = CITY_WHERE, label: str = "Fort Collins") -> list[int]:
     payload = request_json(
         {
             "f": "json",
-            "where": CITY_WHERE,
+            "where": where,
             "returnIdsOnly": "true",
         },
         timeout=120,
     )
     object_ids = sorted(payload.get("objectIds", []))
     if not object_ids:
-        raise RuntimeError("No parcel object IDs returned for Fort Collins.")
+        raise RuntimeError(f"No parcel object IDs returned for {label}.")
     return object_ids
 
 
@@ -298,10 +336,10 @@ def latest_cached_raw(raw_glob: str) -> Path | None:
     return Path(files[-1]) if files else None
 
 
-def download_raw(raw_path: Path) -> gpd.GeoDataFrame:
-    object_ids = fetch_object_ids()
+def download_raw(raw_path: Path, where: str = CITY_WHERE, label: str = "Fort Collins") -> gpd.GeoDataFrame:
+    object_ids = fetch_object_ids(where, label)
     total = len(object_ids)
-    print(f"Found {total:,} Fort Collins parcel records")
+    print(f"Found {total:,} {label} parcel records")
     frames: list[gpd.GeoDataFrame] = []
     for idx in range(0, total, OBJECT_ID_CHUNK_SIZE):
         chunk = object_ids[idx : idx + OBJECT_ID_CHUNK_SIZE]
@@ -320,11 +358,11 @@ def download_raw(raw_path: Path) -> gpd.GeoDataFrame:
     return raw_gdf
 
 
-def download_platted_lots(raw_gdf: gpd.GeoDataFrame, lots_path: Path) -> gpd.GeoDataFrame:
+def download_platted_lots(raw_gdf: gpd.GeoDataFrame, lots_path: Path, label: str = "Fort Collins") -> gpd.GeoDataFrame:
     xmin, ymin, xmax, ymax = raw_gdf.total_bounds
     object_ids = fetch_object_ids_for_geometry(PLATTED_LOTS_URL, (xmin, ymin, xmax, ymax))
     if not object_ids:
-        raise RuntimeError("No platted lot object IDs returned for Fort Collins extent.")
+        raise RuntimeError(f"No platted lot object IDs returned for {label} extent.")
 
     total = len(object_ids)
     print(f"Found {total:,} platted lot records")
@@ -1783,10 +1821,19 @@ def collapse_condos_to_platted_lots(
     return combined.drop(columns=["condo_family"], errors="ignore")
 
 
+COUNTY_LOT_MIN_OVERLAP_SHARE = 0.5
+COUNTY_LOT_NEAREST_MAX_METERS = 5.0
+
+
 def collapse_tax_parcels_to_platted_lots(
     gdf: gpd.GeoDataFrame,
     lots_gdf: gpd.GeoDataFrame,
+    county: bool = False,
 ) -> tuple[gpd.GeoDataFrame, dict[str, float]]:
+    """City mode (unchanged): every tax parcel is assigned to its best-overlap platted lot, else
+    the nearest lot at any distance. County mode: much of rural Larimer is unplatted
+    (metes-and-bounds), so a parcel is only assigned when the lot covers >= 50% of it (or, with
+    no overlap, the nearest lot is within 5 m); everything else keeps its own geometry."""
     if gdf.empty or lots_gdf.empty:
         return gdf, {
             "assigned_tax_parcels": float(len(gdf)),
@@ -1835,6 +1882,9 @@ def collapse_tax_parcels_to_platted_lots(
             ascending=[True, False, True],
         )
         best = joined.drop_duplicates(subset=["source_row_id"], keep="first").copy()
+        if county:
+            own_area = best["geometry"].area.replace(0, np.nan)
+            best = best[(best["intersection_area_m2"] / own_area).fillna(0) >= COUNTY_LOT_MIN_OVERLAP_SHARE]
         assignments_parts.append(best[["source_row_id", "OBJECTID"]])
 
     assigned_ids = (
@@ -1843,6 +1893,9 @@ def collapse_tax_parcels_to_platted_lots(
         else set()
     )
     unmatched = work[~work["source_row_id"].isin(assigned_ids)].copy()
+    if county and not joined.empty:
+        # Parcels that overlap a lot (just not enough) stay as-is instead of snapping to nearest.
+        unmatched = unmatched[~unmatched["source_row_id"].isin(set(joined["source_row_id"]))]
     if not unmatched.empty:
         unmatched_points = unmatched[["source_row_id", "geometry"]].copy()
         unmatched_points["geometry"] = unmatched_points["geometry"].representative_point()
@@ -1852,6 +1905,7 @@ def collapse_tax_parcels_to_platted_lots(
             lots_3857[["OBJECTID", "geometry"]],
             how="left",
             distance_col="nearest_distance_m",
+            **({"max_distance": COUNTY_LOT_NEAREST_MAX_METERS} if county else {}),
         )
         nearest = nearest.dropna(subset=["OBJECTID"]).copy()
         nearest["OBJECTID"] = nearest["OBJECTID"].astype(int)
@@ -1935,6 +1989,12 @@ def collapse_tax_parcels_to_platted_lots(
 
     collapsed = gpd.GeoDataFrame(collapsed_rows, geometry="geometry", crs=gdf.crs)
     populated_platted = len(collapsed)
+    if county:
+        kept = work[~work["source_row_id"].isin(set(assigned["source_row_id"]))].drop(columns=["source_row_id"])
+        print(f"County mode: {len(kept):,} tax parcels not on a platted lot keep their own geometry")
+        collapsed = gpd.GeoDataFrame(
+            pd.concat([collapsed, kept], ignore_index=True), geometry="geometry", crs=gdf.crs
+        )
     multi_tax = int((collapsed["merged_parcel_count"].fillna(1) > 1).sum()) if populated_platted else 0
     stats = {
         "assigned_tax_parcels": float(len(assigned)),
@@ -2767,7 +2827,7 @@ def original_category(row: pd.Series) -> str:
     return "Other"
 
 
-def is_exempt(row: pd.Series) -> int:
+def is_exempt(row: pd.Series, county: bool = False) -> int:
     account_type = (normalize_text(row.get("account_type")) or "").upper()
     if account_type in EXEMPT_ACCOUNT_TYPES:
         return 1
@@ -2787,6 +2847,12 @@ def is_exempt(row: pd.Series) -> int:
 
     owner = (normalize_text(row.get("owner_name")) or "").upper()
     if any(pattern in owner for pattern in GOVERNMENT_OWNER_PATTERNS):
+        return 1
+    if (
+        county
+        and any(pattern in owner for pattern in COUNTY_GOVERNMENT_OWNER_PATTERNS)
+        and not COUNTY_OWNER_EXCLUSIONS.search(owner)
+    ):
         return 1
 
     return 0
@@ -2824,7 +2890,7 @@ def refined_category(row: pd.Series) -> str | None:
     return None
 
 
-def build_export(raw_gdf: gpd.GeoDataFrame, lots_gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+def build_export(raw_gdf: gpd.GeoDataFrame, lots_gdf: gpd.GeoDataFrame, county: bool = False) -> gpd.GeoDataFrame:
     gdf = raw_gdf.copy()
     gdf["SCHEDNUM"] = gdf["SCHEDNUM"].astype(str).str.strip()
     gdf = gdf[gdf["SCHEDNUM"].notna() & (gdf["SCHEDNUM"] != "")].copy()
@@ -2967,7 +3033,7 @@ def build_export(raw_gdf: gpd.GeoDataFrame, lots_gdf: gpd.GeoDataFrame) -> gpd.G
     )
 
     gdf["property_land_use_category"] = gdf.apply(original_category, axis=1)
-    gdf["exemption_flag"] = gdf.apply(is_exempt, axis=1)
+    gdf["exemption_flag"] = gdf.apply(is_exempt, axis=1, county=county)
 
     gdf["current_full_land_value"] = pd.to_numeric(gdf["current_full_land_value"], errors="coerce")
     gdf["improvement_value"] = pd.to_numeric(gdf["improvement_value"], errors="coerce")
@@ -2987,7 +3053,7 @@ def build_export(raw_gdf: gpd.GeoDataFrame, lots_gdf: gpd.GeoDataFrame) -> gpd.G
     gdf = gdf[gdf["exemption_flag"] == 0].copy()
     print(f"Removed {before - len(gdf):,} exempt parcels -> {len(gdf):,} remaining")
 
-    gdf, platted_stats = collapse_tax_parcels_to_platted_lots(gdf, lots_gdf)
+    gdf, platted_stats = collapse_tax_parcels_to_platted_lots(gdf, lots_gdf, county=county)
     gdf = collapse_condos_to_ground_parents(gdf, raw_gdf, lots_gdf)
     gdf = collapse_ground_parent_campuses(gdf)
     gdf = collapse_named_parent_complexes(gdf)
@@ -3067,41 +3133,59 @@ def build_export(raw_gdf: gpd.GeoDataFrame, lots_gdf: gpd.GeoDataFrame) -> gpd.G
     return export
 
 
-def main() -> None:
-    args = parse_args()
+def build(county: bool = False, write: bool = True, use_cache: bool = False) -> gpd.GeoDataFrame:
+    """Fort Collins parcels (default) or, with county=True, all of Larimer County (FIPS 08069)
+    for county_registry. Returns the canonical frame (EPSG:4326, exempt dropped);
+    write=False skips the canonical/dated outputs (raw caches are still saved)."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     today_str = datetime.now().strftime("%Y_%m_%d")
-    raw_glob = str(OUTPUT_DIR / "fortcollins-co-raw_*.parquet")
-    raw_path = OUTPUT_DIR / f"fortcollins-co-raw_{today_str}.parquet"
-    lots_glob = str(OUTPUT_DIR / "fortcollins-co-platted-lots_*.parquet")
-    lots_path = OUTPUT_DIR / f"fortcollins-co-platted-lots_{today_str}.parquet"
+    prefix = "larimer-county-co" if county else "fortcollins-co"
+    label = "Larimer County" if county else "Fort Collins"
+    where = COUNTY_WHERE if county else CITY_WHERE
+    raw_glob = str(OUTPUT_DIR / f"{prefix}-raw_*.parquet")
+    raw_path = OUTPUT_DIR / f"{prefix}-raw_{today_str}.parquet"
+    lots_glob = str(OUTPUT_DIR / f"{prefix}-platted-lots_*.parquet")
+    lots_path = OUTPUT_DIR / f"{prefix}-platted-lots_{today_str}.parquet"
+    if county and not use_cache and raw_path.exists():
+        use_cache = True  # county pull is ~182k parcels + ~158k lots; reuse today's cache
 
-    if args.use_cache:
+    if use_cache:
         cached = latest_cached_raw(raw_glob)
         if cached is None:
-            raise FileNotFoundError(f"No cached raw Fort Collins parquet found under {OUTPUT_DIR}")
+            raise FileNotFoundError(f"No cached raw {label} parquet found under {OUTPUT_DIR}")
         print(f"Loading cached raw parquet: {cached}")
         raw_gdf = gpd.read_parquet(cached)
         cached_lots = latest_cached_raw(lots_glob)
         if cached_lots is None:
             print("No cached platted lots parquet found; downloading fresh platted lots...")
-            lots_gdf = download_platted_lots(raw_gdf, lots_path)
+            lots_gdf = download_platted_lots(raw_gdf, lots_path, label)
         else:
             print(f"Loading cached platted lots parquet: {cached_lots}")
             lots_gdf = gpd.read_parquet(cached_lots)
     else:
-        raw_gdf = download_raw(raw_path)
-        lots_gdf = download_platted_lots(raw_gdf, lots_path)
+        raw_gdf = download_raw(raw_path, where, label)
+        lots_gdf = download_platted_lots(raw_gdf, lots_path, label)
 
-    export = build_export(raw_gdf, lots_gdf)
+    export = build_export(raw_gdf, lots_gdf, county=county)
+    if export.crs is None or export.crs.to_epsg() != 4326:
+        export = export.to_crs("EPSG:4326")
 
-    canonical_path = OUTPUT_DIR / "fortcollins-co-parcels.parquet"
-    dated_path = OUTPUT_DIR / f"fortcollins-co-parcels_{today_str}.parquet"
-    export.to_parquet(canonical_path, index=False)
-    export.to_parquet(dated_path, index=False)
-    print(f"\nSaved canonical parquet: {canonical_path}")
-    print(f"Saved dated parquet:     {dated_path}")
+    if write:
+        canonical_path = OUTPUT_DIR / f"{prefix}-parcels.parquet"
+        dated_path = OUTPUT_DIR / f"{prefix}-parcels_{today_str}.parquet"
+        from publish_guard import strip_pii  # public file: never ship owner/mailing names
+        export = strip_pii(export)
+        export.to_parquet(canonical_path, index=False)
+        export.to_parquet(dated_path, index=False)
+        print(f"\nSaved canonical parquet: {canonical_path}")
+        print(f"Saved dated parquet:     {dated_path}")
     print(f"Total rows: {len(export):,}")
+    return export
+
+
+def main() -> None:
+    args = parse_args()
+    build(county=args.county, write=not args.no_write, use_cache=args.use_cache)
 
 
 if __name__ == "__main__":

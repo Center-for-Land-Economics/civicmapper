@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "View over the charlottesvillemetro county bake (docs/county-primitive.md), built from the legacy `charlottesville` city parquet (county_registry._legacy_frame): the city is its own county. stage 'dev' while the rollout runs; the legacy 'charlottesville' city is untouched."
+  ],
+  "displayName": "Charlottesville",
+  "state": "va",
+  "kind": "city",
+  "bake": "charlottesvillemetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Charlottesville"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -78.4767,
+    38.0293
+  ]
+}

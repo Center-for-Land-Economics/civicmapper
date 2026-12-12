@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the bostonmetro county bake (docs/county-primitive.md). Data fields come from src/bakes/bostonmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'boston' city there (cities.ts replacementFor).",
+    "Source: City of Boston Property Assessment FY2026 joined to Parcels26 (the legacy boston build, run_boston.py). Condo lot land is estimated from nearby non-condo land $/sqft (condo_land_imputed = 1). City extent is the Census county subdivision."
+  ],
+  "displayName": "Boston",
+  "state": "ma",
+  "kind": "city",
+  "bake": "bostonmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Boston"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -71.0754,
+    42.313
+  ]
+}

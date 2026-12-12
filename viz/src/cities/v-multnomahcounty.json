@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the portlandmetro county bake (Multnomah County; docs/county-primitive.md). Data fields come from src/bakes/portlandmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'portland' city is untouched.",
+    "Source: Multnomah County Assessment & Taxation taxlots (DART Taxlots_Orion_Public, 2026 roll). Exempt = government owner keywords or a true exemption code; county mode ignores the special-assessment and deferral codes SA, SARC, FAU, FOU, TFA, WLH (SA alone is on about 85% of Troutdale and Fairview lots), which the legacy city build counted as exempt."
+  ],
+  "displayName": "Multnomah County",
+  "state": "or",
+  "kind": "county",
+  "bake": "portlandmetro",
+  "focus": {
+    "field": "county",
+    "value": "Multnomah County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -122.4485,
+    45.5806
+  ]
+}

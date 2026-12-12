@@ -31,6 +31,7 @@ from urllib.parse import urlsplit
 
 import geopandas as gpd
 import numpy as np
+import time
 import pandas as pd
 import requests
 from shapely.ops import unary_union
@@ -57,6 +58,7 @@ CITY_OSM_QUERIES: dict[str, str] = {
     "cincinnati": "Cincinnati, Ohio, USA",
     "ibx": "New York City, New York, USA",
     "stpaul": "Saint Paul, Minnesota, USA",
+    "minneapolis": "Minneapolis, Minnesota, USA",
     "nyc": "New York City, New York, USA",
     "baltimore": "Baltimore, Maryland, USA",
     "albuquerque": "City of Albuquerque, New Mexico, USA",
@@ -65,6 +67,7 @@ CITY_OSM_QUERIES: dict[str, str] = {
     "columbus": "Columbus, Ohio, USA",
     "charlottesville": "Charlottesville, Virginia, USA",
     "pueblo": "Pueblo, Colorado, USA",
+    "lakewood": "Lakewood, Colorado, USA",
     "portland": "Portland, Oregon, USA",
     "houston": "Houston, Texas, USA",
     "austin": "Austin, Texas, USA",
@@ -76,8 +79,10 @@ CITY_OSM_QUERIES: dict[str, str] = {
     "bcs": "College Station, Texas, USA",
     "rockville": "Rockville, Maryland, USA",
     "detroit": "Detroit, Michigan, USA",
+    "flint": "Flint, Michigan, USA",
     "provo": "Provo, Utah, USA",
     "lincoln": "Lincoln, Nebraska, USA",
+    "providence": "Providence, Rhode Island, USA",
     # The independent city in LA County, not the Culver City neighborhood names in LA proper.
     "culvercity": "Culver City, California, USA",
     # Greater Boston (Boston + Cambridge + Somerville + Brookline). Like "bcs", the fetch and
@@ -86,11 +91,13 @@ CITY_OSM_QUERIES: dict[str, str] = {
     # City of St. Louis + St. Louis County (MO side only). Like "bcs"/"boston", the fetch and clip
     # use the parcel-footprint bbox/geometry, so this string is only the gate value.
     "stlouis": "St. Louis, Missouri, USA",
-    "providence": "Providence, Rhode Island, USA",
     "omaha": "Omaha, Nebraska, USA",
+    "neworleans": "New Orleans, Louisiana, USA",
     "chicago": "Chicago, Illinois, USA",
     "tulsa": "Tulsa, Oklahoma, USA",
     "newportnews": "Newport News, Virginia, USA",
+    # The independent city, not Richmond County VA / Richmond CA / Richmond KY.
+    "richmond": "Richmond, Virginia, USA",
     # The independent city (FIPS 51680), not Lynchburg TN / Moore County.
     "lynchburg": "Lynchburg, Virginia, USA",
     # The independent city (FIPS 51660), not the surrounding Rockingham County.
@@ -99,8 +106,24 @@ CITY_OSM_QUERIES: dict[str, str] = {
     "somerset": "Somerset County, New Jersey, USA",
     # The consolidated municipality (former borough + township), in Mercer County.
     "princeton": "Princeton, New Jersey, USA",
+    "arlington": "Arlington, Texas, USA",
+    "fortworth": "Fort Worth, Texas, USA",
+    "brownsville": "Brownsville, Texas, USA",
+    "elpaso": "El Paso, Texas, USA",
+    "corpuschristi": "Corpus Christi, Texas, USA",
+    "grandprairie": "Grand Prairie, Texas, USA",
+    "irving": "Irving, Texas, USA",
+    "garland": "Garland, Texas, USA",
+    "plano": "Plano, Texas, USA",
+    "frisco": "Frisco, Texas, USA",
+    "mckinney": "McKinney, Texas, USA",
+    "denton": "Denton, Texas, USA",
+    "amarillo": "Amarillo, Texas, USA",
+    "laredo": "Laredo, Texas, USA",
+    "lubbock": "Lubbock, Texas, USA",
     "olympia": "Olympia, Washington, USA",
     "seattle": "Seattle, Washington, USA",
+    "tacoma": "Tacoma, Washington, USA",
     "vancouver": "Vancouver, Washington, USA",
     "washington": "Washington, District of Columbia, USA",
     # The Gwinnett County suburb in metro Atlanta, NOT Duluth, Minnesota.
@@ -229,6 +252,16 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--overture-only",
+        action="store_true",
+        help=(
+            "Like --osm-only, but read the OSM parking polygons (and the tags and gas "
+            "stations the classifier needs) from Overture Maps on S3 instead of the "
+            "Overpass API. Use where Overpass is unreachable or flaky; Overture lags "
+            "OSM by about a month."
+        ),
+    )
+    parser.add_argument(
         "--skip-inference",
         action="store_true",
         help=(
@@ -286,6 +319,16 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--model",
+        default=None,
+        help=(
+            "Parking model spec (data/scripts/parking_models.py), e.g. "
+            "vit:data/labels/pilot-laredo/finetune-dinov2-large-targeted (the bake-off winner, "
+            "Apache-2.0 DINOv2). Default: the original UIUC SegFormer-large-parking (its NVIDIA "
+            "SegFormer weights are licensed for research/evaluation only; see docs/TODO.md)."
+        ),
+    )
+    parser.add_argument(
         "--rethreshold",
         action="store_true",
         help=(
@@ -314,12 +357,48 @@ def parse_args() -> argparse.Namespace:
             "(roads are the most common false positive)."
         ),
     )
+    parser.add_argument(
+        "--no-remove-buildings",
+        action="store_false",
+        dest="remove_buildings",
+        help=(
+            "Disable Overture building subtraction. By default non-parking building footprints "
+            "are cut out of detected parking (flat rooftops are a common false positive; on "
+            "Parking Reform Network downtowns this raised median IoU 45%% -> 51%%). Buildings "
+            "tagged as parking structures are kept for the surface-vs-structure step."
+        ),
+    )
     return parser.parse_args()
 
 
 # ---------------------------------------------------------------------------
 # Step 1: Resolve local parcel file path
 # ---------------------------------------------------------------------------
+
+PUBLIC_DEV_BLOB = "https://landeconomics.blob.core.windows.net/parquets-dev"
+
+
+def download_public_parcels(folder: Path, filename: str) -> Path | None:
+    """Download <filename> from the public parquets-dev container into <folder> (None if absent)."""
+    import requests
+    url = f"{PUBLIC_DEV_BLOB}/{filename}"
+    try:
+        with requests.get(url, stream=True, timeout=60) as r:
+            if r.status_code != 200:
+                return None
+            folder.mkdir(parents=True, exist_ok=True)
+            dest = folder / filename
+            tmp = dest.with_suffix(".part")
+            with open(tmp, "wb") as fh:
+                for chunk in r.iter_content(1 << 20):
+                    fh.write(chunk)
+            tmp.replace(dest)
+    except requests.RequestException as e:
+        print(f"  Could not download {url}: {e}")
+        return None
+    print(f"  Downloaded parcels from {url} ({dest.stat().st_size / 2**20:.1f} MB)")
+    return dest
+
 
 def resolve_parcel_path(city: str | None, override: str | None) -> Path:
     """Return path to the existing city parcel GeoParquet (read-only)."""
@@ -343,6 +422,10 @@ def resolve_parcel_path(city: str | None, override: str | None) -> Path:
             )
             if legacy.exists():
                 return legacy
+            # Not built on this machine: fetch the published copy from the public dev container.
+            fetched = download_public_parcels(canonical.parent, city_meta.legacy_filename)
+            if fetched:
+                return fetched
         raise FileNotFoundError(
             f"Could not find parcel parquet for city '{city}'. "
             f"Pass --file to specify the path explicitly."
@@ -387,7 +470,24 @@ def fetch_portland_boundary_geometry():
     return unary_union(boundary.geometry)
 
 
-def city_boundary_geometry(city_key: str, parcels: gpd.GeoDataFrame):
+def official_city_boundary(city_key: str):
+    """The city's legal boundary (Census TIGER place, <city>-<state>-boundary.parquet), from the local
+    jurisdiction folder or the public dev container; None if there is none."""
+    meta = CITY_PARQUETS.get(city_key)
+    if meta is None:
+        return None
+    name = f"{city_key}-{meta.state}-boundary.parquet"
+    folder = Path("data/jurisidictions/data") / city_key
+    path = folder / name
+    if not path.exists():
+        path = download_public_parcels(folder, name)
+    if path is None or not Path(path).exists():
+        return None
+    b = gpd.read_parquet(path).to_crs(4326)
+    return unary_union(b.geometry.buffer(0))
+
+
+def city_boundary_geometry(city_key: str, parcels: gpd.GeoDataFrame, prefer_official: bool = False):
     """
     Return a geometry that represents the city's valid parking extent.
 
@@ -397,6 +497,15 @@ def city_boundary_geometry(city_key: str, parcels: gpd.GeoDataFrame):
     """
     if city_key == "portland":
         return fetch_portland_boundary_geometry()
+    if prefer_official:
+        # The parcel footprint leaves out land with no parcel in our data (public and exempt land
+        # missing from many appraisal exports): transit park-and-rides, schools, churches. Model runs
+        # find parking there, so they clip to the legal boundary instead.
+        official = official_city_boundary(city_key)
+        if official is not None:
+            print("  City extent: official boundary (Census TIGER place)")
+            return official
+        print("  City extent: no official boundary file found; using the parcel footprint")
 
     if parcels.crs is None or parcels.crs.to_epsg() != 4326:
         parcels = parcels.to_crs(4326)
@@ -418,6 +527,13 @@ def clip_parking_to_city_boundary(
     if parking.crs is None or parking.crs.to_epsg() != 4326:
         parking = parking.to_crs(4326)
 
+    import shapely
+    from data.scripts.parking_postprocess import _polygonal, repair, repair_all
+    _bad = ~parking.geometry.is_valid
+    if _bad.any():
+        parking = parking.copy()
+        parking.loc[_bad, "geometry"] = repair_all(parking.geometry[_bad].values)
+        parking = parking[parking.geometry.notna() & ~parking.geometry.is_empty]
     representative_points = parking.representative_point()
     inside_mask = representative_points.within(boundary_geometry)
     dropped = int((~inside_mask).sum())
@@ -453,6 +569,7 @@ def fetch_naip_imagery(
 
     Returns path to the merged+reprojected GeoTIFF (RGB+NIR) clipped to bbox.
     """
+    import shutil
     import subprocess
     try:
         import planetary_computer
@@ -733,9 +850,56 @@ def fetch_naip_imagery(
 
         local_filelist = output_dir / "naip_local_filelist.txt"
         local_filelist.write_text("".join(f"{path}\n" for path in local_paths), encoding="utf-8")
+        if not (shutil.which("gdalbuildvrt") and shutil.which("gdalwarp")):
+            # No GDAL command-line tools (e.g. a plain Windows venv): the caller mosaics the
+            # cached tiles with rasterio instead (python_mosaic).
+            return local_filelist
         local_vrt = output_dir / "naip_local_mosaic.vrt"
         build_vrt_from_filelist(local_filelist, local_vrt)
         return local_vrt
+
+    def python_mosaic(tile_paths: list[Path], naip_path: Path) -> None:
+        """rasterio-only stand-in for gdalbuildvrt + gdalwarp: the same target grid (bbox in UTM at
+        resolution_m), bilinear resampling, 0 = no data. Tile by tile: each cached tile is warped onto
+        its window of the citywide grid and fills only pixels no earlier tile covered."""
+        from rasterio.windows import Window
+        from rasterio.windows import transform as win_transform
+        left, bottom, right, top = transform_bounds("EPSG:4326", f"EPSG:{epsg_utm}", *bbox, densify_pts=21)
+        width = int(np.ceil((right - left) / resolution_m))
+        height = int(np.ceil((top - bottom) / resolution_m))
+        grid = from_origin(left, top, resolution_m, resolution_m)
+        print(f"  GDAL command-line tools not found; mosaicking {len(tile_paths)} cached tile(s) with rasterio "
+              f"({width:,}x{height:,} px)", flush=True)
+        profile = {"driver": "GTiff", "count": 4, "dtype": "uint8", "width": width, "height": height,
+                   "crs": f"EPSG:{epsg_utm}", "transform": grid, "nodata": 0, "compress": "lzw",
+                   "tiled": True, "blockxsize": 512, "blockysize": 512, "BIGTIFF": "YES"}
+        tmp = naip_path.with_suffix(".part.tif")
+        filled = 0
+        with rasterio.open(tmp, "w+", **profile) as dst:
+            for i, tile in enumerate(tile_paths, 1):
+                with rasterio.open(tile) as src:
+                    b = src.bounds  # tiles are already in the target UTM zone
+                    c0 = max(0, int(np.floor((b.left - left) / resolution_m)))
+                    r0 = max(0, int(np.floor((top - b.top) / resolution_m)))
+                    c1 = min(width, int(np.ceil((b.right - left) / resolution_m)))
+                    r1 = min(height, int(np.ceil((top - b.bottom) / resolution_m)))
+                    if c1 <= c0 or r1 <= r0:
+                        print(f"    mosaic {i}/{len(tile_paths)}: {tile.name} outside the city grid, skipped")
+                        continue
+                    win = Window(c0, r0, c1 - c0, r1 - r0)
+                    with WarpedVRT(src, crs=f"EPSG:{epsg_utm}", transform=win_transform(win, grid),
+                                   width=win.width, height=win.height, resampling=Resampling.bilinear,
+                                   nodata=0) as vrt:
+                        data = vrt.read(indexes=[1, 2, 3, 4])
+                existing = dst.read(window=win)
+                have = existing.any(axis=0)
+                if have.any():
+                    data = np.where(have[None], existing, data)
+                dst.write(data, window=win)
+                filled += int(data.any(axis=0).sum()) - int(have.sum())
+                print(f"    mosaic {i}/{len(tile_paths)}: {tile.name}", flush=True)
+        tmp.replace(naip_path)
+        print(f"  Mosaic covers {filled * resolution_m ** 2 / 1e6:,.0f} km2 of imagery", flush=True)
 
     print(f"  Searching Planetary Computer STAC for NAIP ({date_range}) in bbox...", flush=True)
     # NOTE: no sign_inplace modifier — items keep their raw (unsigned) hrefs
@@ -804,10 +968,14 @@ def fetch_naip_imagery(
     naip_path = output_dir / "naip_imagery.tif"
     local_vrt = clip_tiles_locally(unique_items, output_dir)
     print(
-        "  Per-tile cache ready; warping local VRT to unified citywide mosaic...",
+        "  Per-tile cache ready; building the unified citywide mosaic...",
         flush=True,
     )
-    direct_warp(local_vrt, naip_path)
+    if local_vrt.suffix == ".vrt":
+        direct_warp(local_vrt, naip_path)
+    else:
+        python_mosaic([Path(x) for x in local_vrt.read_text(encoding="utf-8").splitlines() if x.strip()],
+                      naip_path)
 
     # Verify output
     with rasterio.open(naip_path) as src:
@@ -824,6 +992,36 @@ def fetch_naip_imagery(
 # ---------------------------------------------------------------------------
 # Step 4: Run SegFormer inference
 # ---------------------------------------------------------------------------
+
+def naip_empty_share(naip_path: Path) -> float:
+    """Share of zero (no-data) pixels in band 1, from a ~1000x1000 decimated read."""
+    import rasterio
+    with rasterio.open(naip_path) as src:
+        step = max(1, min(src.width, src.height) // 1024)
+        sample = src.read(1, out_shape=(max(1, src.height // step), max(1, src.width // step)))
+    return float((sample == 0).mean())
+
+
+def check_naip_coverage(naip_path: Path, output_dir: Path) -> None:
+    """Fail early, with the reason, when the citywide NAIP mosaic is mostly empty (failed tile
+    downloads leave zero-filled holes; inference skips those windows and finds nothing)."""
+    import rasterio
+    with rasterio.open(naip_path) as src:
+        step = max(1, min(src.width, src.height) // 1024)
+        sample = src.read(1, out_shape=(max(1, src.height // step), max(1, src.width // step)))
+        w, h, n = src.width, src.height, src.count
+    empty = float((sample == 0).mean())
+    tiles = list((output_dir / "naip_tiles").glob("*.tif"))
+    failed_file = output_dir / "naip_failed_tiles.txt"
+    failed = failed_file.read_text(encoding="utf-8").split() if failed_file.exists() else []
+    print(f"  Imagery check: {w:,}x{h:,} px, {n} bands, {empty:.0%} empty; "
+          f"{len(tiles)} tile(s) cached, {len(failed)} failed", flush=True)
+    if empty > 0.8:
+        raise RuntimeError(
+            f"NAIP mosaic {naip_path} is {empty:.0%} empty ({len(failed)} tile download(s) failed, "
+            f"see {failed_file}). Delete naip_imagery.tif and rerun to retry the downloads."
+        )
+
 
 def _disk_kernel(radius: int) -> np.ndarray:
     """Create a circular structuring element for morphological operations."""
@@ -964,9 +1162,16 @@ def run_segformer_inference(
     nir_strip: bool = True,
     chunk_size_px: int = 6144,
     batch_size: int = 8,
+    parking_model=None,
 ) -> Path:
     """
-    Run UIUC SegFormer-large-parking model on NAIP imagery.
+    Run the parking segmentation model on NAIP imagery.
+
+    parking_model: a data.scripts.parking_models.ParkingModel (--model spec, e.g. the DINOv2 model
+    chosen by bakeoff.py). Default (None): the original UIUC SegFormer-large-parking. Parking
+    probability = 1 - P(not parking), so two- and three-class models share the threshold; a
+    three-class model (paved / unpaved) also writes parking_unpaved.tif, P(unpaved | parking)
+    0-255, which vectorisation turns into a surface_material attribute.
 
     Streams the raster in spatial chunks so memory stays O(chunk_size_px²)
     regardless of city size, while producing BIT-IDENTICAL output to
@@ -1004,11 +1209,14 @@ def run_segformer_inference(
     TILE_SIZE = 512  # pixels (model was trained on 512x512)
     OVERLAP = 64     # pixel overlap between inference windows to reduce edge artifacts
 
-    if processor is None or model is None or device is None:
+    if parking_model is None and (processor is None or model is None or device is None):
         processor, model, device, _ = load_segformer_bundle(use_cpu=use_cpu)
+    three_class = parking_model is not None and getattr(parking_model, "n_classes", 2) == 3
+    model_tag = parking_model.name if parking_model is not None else "segformer-uiuc"
 
     mask_path = output_dir / "parking_mask.tif"
     probs_path = output_dir / "parking_probs.tif"
+    unpaved_path = output_dir / "parking_unpaved.tif"
 
     with rasterio.open(naip_path) as src:
         width, height, n_bands = src.width, src.height, src.count
@@ -1063,17 +1271,36 @@ def run_segformer_inference(
     # ----------------------------------------------------------------------
     journal_path = output_dir / "inference_chunks_done.txt"
     journal_header = (
-        f"{width}x{height} chunk={chunk_size_px} thr={threshold} nir={int(do_nir)}"
+        f"{width}x{height} chunk={chunk_size_px} thr={threshold} nir={int(do_nir)} model={model_tag}"
     )
     done_chunks: set[tuple[int, int]] = set()
     resume = False
-    if journal_path.exists() and mask_path.exists() and probs_path.exists():
+    if journal_path.exists() and mask_path.exists() and probs_path.exists() and \
+            (unpaved_path.exists() or not three_class):
         journal_lines = journal_path.read_text(encoding="utf-8").splitlines()
         if journal_lines and journal_lines[0] == journal_header:
             for line in journal_lines[1:]:
                 cy_s, _, cx_s = line.partition(",")
                 done_chunks.add((int(cy_s), int(cx_s)))
             resume = True
+    if resume and done_chunks:
+        # A chunk can be logged while its pixels never reached the file (a run killed before the
+        # compressed GeoTIFF was closed). Re-run any logged chunk whose probabilities are all zero
+        # although it has imagery: a real model pass never gives exactly 0 over a whole chunk.
+        lost = set()
+        with rasterio.open(naip_path) as nsrc, rasterio.open(probs_path) as psrc:
+            for cy0, cx0 in sorted(done_chunks):
+                win = Window(cx0, cy0, min(chunk_size_px, width - cx0), min(chunk_size_px, height - cy0))
+                shp = (max(1, int(win.height) // 24), max(1, int(win.width) // 24))
+                img = nsrc.read(1, window=win, out_shape=shp)
+                if (img > 0).mean() < 0.05:
+                    continue
+                if psrc.read(1, window=win, out_shape=shp).max() == 0:
+                    lost.add((cy0, cx0))
+        if lost:
+            print(f"  {len(lost)} logged chunk(s) have imagery but no saved probabilities (an interrupted "
+                  f"run); running them again", flush=True)
+            done_chunks -= lost
     if resume:
         print(
             f"  Resuming: {len(done_chunks)}/{total_chunks} chunks already complete "
@@ -1083,25 +1310,32 @@ def run_segformer_inference(
         # Remove stale outputs so GDAL never opens them with a mismatched layout
         mask_path.unlink(missing_ok=True)
         probs_path.unlink(missing_ok=True)
+        unpaved_path.unlink(missing_ok=True)
         journal_path.write_text(journal_header + "\n", encoding="utf-8")
 
     kernel = _disk_kernel(MORPH_OPEN_RADIUS_PX)
+    win_run = 0
+    win_skipped = 0
+    prob_max = 0.0
     px_thresholded = 0
     px_after_strip = 0
     px_after_open = 0
 
-    def _open_out(path: Path, profile: dict):
-        # Resume reopens the existing raster in update mode; a fresh run
-        # creates it from the profile.
-        if resume:
-            return rasterio.open(path, "r+")
-        return rasterio.open(path, "w", **profile)
+    if not resume:  # create the outputs; each chunk then reopens them in update mode
+        for path, profile in [(mask_path, mask_profile), (probs_path, probs_profile)] + \
+                ([(unpaved_path, probs_profile)] if three_class else []):
+            with rasterio.open(path, "w", **profile):
+                pass
+
+    def _write(path: Path, data: np.ndarray, window) -> None:
+        # Open-write-close per chunk: a compressed GeoTIFF only records where its blocks are when it
+        # is closed, so keeping it open for hours loses every chunk if the run is killed.
+        with rasterio.open(path, "r+") as dst:
+            dst.write(data, 1, window=window)
 
     run_t0 = time.perf_counter()
     chunks_done_run = 0
-    with rasterio.open(naip_path) as src, \
-         _open_out(mask_path, mask_profile) as mask_dst, \
-         _open_out(probs_path, probs_profile) as probs_dst:
+    with rasterio.open(naip_path) as src:
         for chunk_idx, (cy, cx) in enumerate(
             [(y, x) for y in y_chunks for x in x_chunks], start=1
         ):
@@ -1138,28 +1372,38 @@ def run_segformer_inference(
             # --------------------------------------------------------------
             full_mask = np.zeros((read_h, read_w), dtype=np.float32)
             weight_mask = np.zeros((read_h, read_w), dtype=np.float32)
+            unpaved_acc = np.zeros((read_h, read_w), dtype=np.float32) if three_class else None
 
             pending: list[tuple[int, int, int, int, np.ndarray]] = []
 
             def flush_batch() -> None:
                 if not pending:
                     return
-                inputs = processor(
-                    images=[p[4] for p in pending], return_tensors="pt", do_resize=False
-                ).to(device)
                 with torch.no_grad():
-                    outputs = model(**inputs)
-                upsampled = torch.nn.functional.interpolate(
-                    outputs.logits,  # (B, num_labels, H/4, W/4)
-                    size=(TILE_SIZE, TILE_SIZE),
-                    mode="bilinear",
-                    align_corners=False,
-                )
-                batch_probs = torch.softmax(upsampled, dim=1)[:, 1].cpu().numpy()
-                for (y0, x0, y1, x1, _), probs in zip(pending, batch_probs):
+                    if parking_model is not None:
+                        logits = parking_model.logits([p[4] for p in pending])
+                    else:
+                        inputs = processor(
+                            images=[p[4] for p in pending], return_tensors="pt", do_resize=False
+                        ).to(device)
+                        logits = model(**inputs).logits
+                    upsampled = torch.nn.functional.interpolate(
+                        logits.float(),  # (B, num_labels, h, w)
+                        size=(TILE_SIZE, TILE_SIZE),
+                        mode="bilinear",
+                        align_corners=False,
+                    )
+                    sm = torch.softmax(upsampled, dim=1)
+                    # two classes: P(parking) exactly as before; three: 1 - P(not parking)
+                    batch_probs = (sm[:, 1] if sm.shape[1] == 2 else 1.0 - sm[:, 0]).cpu().numpy()
+                    batch_unp = (sm[:, 2] / (sm[:, 1] + sm[:, 2]).clamp(min=1e-6)).cpu().numpy() \
+                        if three_class else [None] * len(pending)
+                for (y0, x0, y1, x1, _), probs, unp in zip(pending, batch_probs, batch_unp):
                     probs = probs[: y1 - y0, : x1 - x0]
                     full_mask[y0:y1, x0:x1] += probs
                     weight_mask[y0:y1, x0:x1] += 1.0
+                    if three_class:
+                        unpaved_acc[y0:y1, x0:x1] += unp[: y1 - y0, : x1 - x0]
                 pending.clear()
 
             for gy0 in wy:
@@ -1181,7 +1425,9 @@ def run_segformer_inference(
                     # gaps at bbox edges) — the model produces garbage on
                     # black imagery.
                     if (patch[0] == 0).mean() > 0.5:
+                        win_skipped += 1
                         continue
+                    win_run += 1
 
                     rgb = patch[:3].transpose(1, 2, 0).astype(np.uint8)
                     pending.append((y0, x0, y1, x1, rgb))
@@ -1190,6 +1436,7 @@ def run_segformer_inference(
             flush_batch()
 
             avg_probs = full_mask / np.where(weight_mask == 0, 1.0, weight_mask)
+            prob_max = max(prob_max, float(avg_probs.max()) if avg_probs.size else 0.0)
 
             # --------------------------------------------------------------
             # Threshold → NDVI strip → morphological opening (on the full
@@ -1199,9 +1446,10 @@ def run_segformer_inference(
             inner = (slice(cy - ry0, cy_end - ry0), slice(cx - rx0, cx_end - rx0))
             out_window = Window(cx, cy, cx_end - cx, cy_end - cy)
 
-            probs_dst.write(
-                np.rint(avg_probs[inner] * 255).astype(np.uint8), 1, window=out_window
-            )
+            _write(probs_path, np.rint(avg_probs[inner] * 255).astype(np.uint8), out_window)
+            if three_class:
+                avg_unp = unpaved_acc / np.where(weight_mask == 0, 1.0, weight_mask)
+                _write(unpaved_path, np.rint(avg_unp[inner] * 255).astype(np.uint8), out_window)
 
             binary_chunk = (avg_probs >= threshold).astype(np.uint8)
             px_thresholded += int(binary_chunk[inner].sum())
@@ -1220,7 +1468,7 @@ def run_segformer_inference(
             )
             px_after_open += int(binary_chunk[inner].sum())
 
-            mask_dst.write(binary_chunk[inner], 1, window=out_window)
+            _write(mask_path, binary_chunk[inner], out_window)
 
             with open(journal_path, "a", encoding="utf-8") as journal:
                 journal.write(f"{cy},{cx}\n")
@@ -1237,6 +1485,14 @@ def run_segformer_inference(
             )
 
     print(f"  Probability map saved: {probs_path}")
+    if chunks_done_run:
+        print(f"  Windows: {win_run:,} run, {win_skipped:,} skipped as empty imagery; "
+              f"highest parking probability {prob_max:.2f}")
+    else:
+        print("  All chunks were already done; reusing the saved probability map and mask")
+    if win_run == 0 and chunks_done_run:
+        raise RuntimeError("Every inference window was empty imagery: check naip_imagery.tif "
+                           "(delete it and rerun to rebuild the mosaic).")
     print(f"  Threshold {threshold}: {px_thresholded:,} parking pixels")
     if do_nir:
         print(
@@ -1250,6 +1506,8 @@ def run_segformer_inference(
         f"({100 * (px_after_strip - px_after_open) / max(px_after_strip, 1):.1f}% removed)"
     )
     print(f"  Mask written: {mask_path}")
+    if three_class:
+        print(f"  Surface map written: {unpaved_path} (P(unpaved | parking), 0-255)")
     return mask_path
 
 
@@ -1257,55 +1515,68 @@ def rethreshold_from_probs(
     output_dir: Path,
     threshold: float = 0.5,
     nir_strip: bool = True,
+    block_px: int = 8192,
 ) -> Path:
     """
-    Re-read a saved parking_probs.tif and produce a new parking_mask.tif at the
-    given threshold.  Runs in seconds — no model, no NAIP fetch needed.
-
-    Use this after a full inference run to rapidly iterate on the threshold
-    without re-running the expensive ML step.
+    Re-read a saved parking_probs.tif and produce a new parking_mask.tif at the given threshold,
+    with the same NDVI vegetation strip and morphological opening as inference. No model, no NAIP
+    fetch. Streams the raster in blocks (with a margin wider than the opening kernel), so a city-
+    sized map never has to fit in memory.
     """
     import rasterio
+    from rasterio.windows import Window
     from scipy.ndimage import binary_opening as _binary_opening
 
     probs_path = output_dir / "parking_probs.tif"
     mask_path = output_dir / "parking_mask.tif"
-
+    naip_path = output_dir / "naip_imagery.tif"
     if not probs_path.exists():
         raise FileNotFoundError(
             f"No probability map found at {probs_path}. "
             "Run a full inference first (without --rethreshold) to generate it."
         )
-
-    print(f"  Reading probability map: {probs_path}")
-    with rasterio.open(probs_path) as src:
-        avg_probs = src.read(1)
-        profile = src.profile.copy()
-    if avg_probs.dtype == np.uint8:
-        # Inference stores probabilities quantized to uint8 (0–255)
-        avg_probs = avg_probs.astype(np.float32) / 255.0
-
-    binary_mask = (avg_probs >= threshold).astype(np.uint8)
-    print(f"  Threshold {threshold}: {int(binary_mask.sum()):,} parking pixels")
-
-    if nir_strip:
-        binary_mask = strip_vegetation(binary_mask, output_dir)
-
+    print(f"  Re-thresholding {probs_path.name} at {threshold} (streamed in {block_px}px blocks)", flush=True)
     kernel = _disk_kernel(MORPH_OPEN_RADIUS_PX)
-    before_px = int(binary_mask.sum())
-    binary_mask = _binary_opening(binary_mask, structure=kernel).astype(np.uint8)
-    after_px = int(binary_mask.sum())
-    print(
-        f"  Morphological opening (r={MORPH_OPEN_RADIUS_PX}px): "
-        f"{before_px:,} → {after_px:,} parking pixels "
-        f"({100 * (before_px - after_px) / max(before_px, 1):.1f}% removed)"
-    )
-
-    profile.update(count=1, dtype=rasterio.uint8, nodata=None,
-                   compress="lzw", bigtiff="IF_SAFER")
-    with rasterio.open(mask_path, "w", **profile) as dst:
-        dst.write(binary_mask, 1)
-
+    margin = MORPH_OPEN_RADIUS_PX * 4
+    q = int(np.ceil(threshold * 255 - 1e-9))  # probabilities are stored as round(p * 255)
+    px_thr = px_veg = px_open = 0
+    with rasterio.open(probs_path) as src:
+        width, height = src.width, src.height
+        profile = {"driver": "GTiff", "count": 1, "width": width, "height": height, "crs": src.crs,
+                   "transform": src.transform, "dtype": "uint8", "nodata": None, "compress": "lzw",
+                   "tiled": True, "blockxsize": 512, "blockysize": 512, "bigtiff": "IF_SAFER"}
+        naip = rasterio.open(naip_path) if nir_strip and naip_path.exists() else None
+        if naip is not None and (naip.count < 4 or (naip.width, naip.height) != (width, height)):
+            print("  NDVI strip skipped: NAIP missing NIR or not on the probability grid")
+            naip.close()
+            naip = None
+        with rasterio.open(mask_path, "w", **profile) as dst:
+            for r0 in range(0, height, block_px):
+                for c0 in range(0, width, block_px):
+                    r1, c1 = min(r0 + block_px, height), min(c0 + block_px, width)
+                    rr0, rc0 = max(0, r0 - margin), max(0, c0 - margin)
+                    rr1, rc1 = min(height, r1 + margin), min(width, c1 + margin)
+                    win = Window(rc0, rr0, rc1 - rc0, rr1 - rr0)
+                    probs = src.read(1, window=win)
+                    m = (probs >= q).astype(np.uint8)
+                    inner = (slice(r0 - rr0, r1 - rr0), slice(c0 - rc0, c1 - rc0))
+                    px_thr += int(m[inner].sum())
+                    if naip is not None and m.any():
+                        red = naip.read(1, window=win).astype(np.float32)
+                        nir = naip.read(4, window=win).astype(np.float32)
+                        den = nir + red
+                        with np.errstate(invalid="ignore", divide="ignore"):
+                            ndvi = np.where(den > 0, (nir - red) / den, 0.0)
+                        m[ndvi > NDVI_VEG_THRESHOLD] = 0
+                    px_veg += int(m[inner].sum())
+                    if m.any():
+                        m = _binary_opening(m, structure=kernel).astype(np.uint8)
+                    px_open += int(m[inner].sum())
+                    dst.write(m[inner], 1, window=Window(c0, r0, c1 - c0, r1 - r0))
+        if naip is not None:
+            naip.close()
+    print(f"  Threshold {threshold}: {px_thr:,} parking pixels; after NDVI strip {px_veg:,}; "
+          f"after opening (r={MORPH_OPEN_RADIUS_PX}px) {px_open:,}")
     print(f"  Mask written: {mask_path}")
     return mask_path
 
@@ -1323,9 +1594,10 @@ def dissolve_parking_polygons(
     if parking_gdf.empty:
         return parking_gdf
 
-    parking_proj = parking_gdf.to_crs(3857)
+    area_crs = parking_gdf.estimate_utm_crs()  # not Web Mercator: it inflates areas by 1/cos²(lat)
+    parking_proj = parking_gdf.to_crs(area_crs)
     merged = unary_union(parking_proj.geometry.tolist())
-    merged_gdf = gpd.GeoDataFrame(geometry=[merged], crs=3857).explode(index_parts=False)
+    merged_gdf = gpd.GeoDataFrame(geometry=[merged], crs=area_crs).explode(index_parts=False)
     merged_gdf = merged_gdf[merged_gdf.geometry.notna() & ~merged_gdf.geometry.is_empty].copy()
     merged_gdf["parking_area_sqft"] = merged_gdf.geometry.area * 10.7639
     merged_gdf = merged_gdf[merged_gdf["parking_area_sqft"] >= min_area_sqft].copy()
@@ -1346,6 +1618,7 @@ def run_segformer_inference_on_tiles(
     output_dir: Path,
     use_cpu: bool = False,
     overwrite: bool = False,
+    parking_model=None,
 ) -> gpd.GeoDataFrame:
     """
     Run parking inference tile-by-tile using cached NAIP rasters, persist per-tile
@@ -1363,7 +1636,9 @@ def run_segformer_inference_on_tiles(
     tile_gdfs: list[gpd.GeoDataFrame] = []
     total_tiles = len(tile_paths)
     print(f"  Running tile-first inference across {total_tiles} cached NAIP tiles...")
-    processor, model, device, _ = load_segformer_bundle(use_cpu=use_cpu)
+    processor = model = device = None
+    if parking_model is None:
+        processor, model, device, _ = load_segformer_bundle(use_cpu=use_cpu)
 
     for idx, tile_path in enumerate(tile_paths, start=1):
         tile_name = tile_path.stem
@@ -1386,6 +1661,7 @@ def run_segformer_inference_on_tiles(
             processor=processor,
             model=model,
             device=device,
+            parking_model=parking_model,
         )
 
         if mask_path != tile_mask_path:
@@ -1417,10 +1693,39 @@ def run_segformer_inference_on_tiles(
 # Step 5: Vectorize mask → parking polygons with post-processing
 # ---------------------------------------------------------------------------
 
+def attach_surface_material(parking_gdf: gpd.GeoDataFrame, unpaved_path: Path,
+                            unpaved_min_share: float = 0.5) -> gpd.GeoDataFrame:
+    """Three-class models: mean P(unpaved | parking) inside each polygon -> unpaved_share, and
+    surface_material = 'unpaved' (gravel / caliche / dirt) when it is >= unpaved_min_share, else
+    'paved'. No-op when the surface map is absent (two-class model)."""
+    if parking_gdf.empty or not unpaved_path.exists():
+        return parking_gdf
+    import rasterio
+    from rasterio.mask import mask as rio_mask
+    with rasterio.open(unpaved_path) as src:
+        geoms = parking_gdf.to_crs(src.crs).geometry
+        shares = []
+        for g in geoms:
+            try:
+                arr, _ = rio_mask(src, [g], crop=True, filled=False)
+                v = arr[0].compressed()
+                shares.append(float(v.mean()) / 255 if v.size else np.nan)
+            except ValueError:  # polygon outside the raster
+                shares.append(np.nan)
+    out = parking_gdf.copy()
+    out["unpaved_share"] = np.round(shares, 3)
+    out["surface_material"] = np.where(out["unpaved_share"] >= unpaved_min_share, "unpaved", "paved")
+    out.loc[out["unpaved_share"].isna(), "surface_material"] = None
+    print(f"  Surface material: {out['surface_material'].value_counts().to_dict()} "
+          f"(unpaved = mean P(unpaved | parking) >= {unpaved_min_share})")
+    return out
+
+
 def vectorize_mask(
     mask_path: Path,
     min_area_sqft: float = MIN_PARKING_AREA_SQFT,
     block_px: int = 8192,
+    max_area_acres: float | None = MAX_PARKING_AREA_ACRES,
 ) -> gpd.GeoDataFrame:
     """
     Convert binary parking mask GeoTIFF to GeoDataFrame of parking polygons.
@@ -1441,13 +1746,14 @@ def vectorize_mask(
     """
     import rasterio
     import rasterio.features
-    from PIL import Image, ImageFilter
     from rasterio.windows import Window
     from rasterio.windows import transform as window_transform
+    from scipy.ndimage import uniform_filter as _uniform_filter
     from shapely.geometry import shape
     from shapely.ops import unary_union
 
-    print(f"  Vectorizing mask: {mask_path.name}...")
+    print(f"  Vectorizing mask: {mask_path.name}...", flush=True)
+    blocks_done = 0
 
     FILTER_SIZE = 13  # ModeFilter neighbourhood (reference-pipeline value)
     BLOCK = block_px
@@ -1475,9 +1781,14 @@ def vectorize_mask(
                 if not block.any():
                     continue
 
-                pil_mask = Image.fromarray(block * 255, mode="L")
-                pil_mask = pil_mask.filter(ImageFilter.ModeFilter(size=FILTER_SIZE))
-                filtered = (np.array(pil_mask) >= 128).astype(np.uint8)
+                # Majority vote over the in-image FILTER_SIZE² neighbourhood: identical to PIL's
+                # ModeFilter on a 0/1 mask (checked pixel for pixel, borders included) and ~300x faster.
+                bsum = _uniform_filter(block.astype(np.float64), FILTER_SIZE, mode="constant")
+                bcnt = _uniform_filter(np.ones(block.shape, np.float64), FILTER_SIZE, mode="constant")
+                filtered = (bsum > bcnt / 2 + 1e-9).astype(np.uint8)
+                blocks_done += 1
+                if blocks_done % 10 == 0:
+                    print(f"    {blocks_done} mask block(s) polygonised so far", flush=True)
                 center = filtered[row0 - rr0 : row1 - rr0, col0 - rc0 : col1 - rc0]
                 if not center.any():
                     continue
@@ -1546,14 +1857,20 @@ def vectorize_mask(
 
     # Remove implausibly large features (airports, distribution centres)
     gdf_proj["parking_area_acres"] = gdf_proj["parking_area_sqft"] / 43560.0
-    max_area_sqft = MAX_PARKING_AREA_ACRES * 43560.0
-    n_before = len(gdf_proj)
-    gdf_proj = gdf_proj[gdf_proj["parking_area_sqft"] <= max_area_sqft].copy()
-    n_removed = n_before - len(gdf_proj)
-    if n_removed:
-        print(
-            f"  Removed {n_removed} feature(s) exceeding {MAX_PARKING_AREA_ACRES} ac max area"
-        )
+    if max_area_acres is not None:
+        max_area_sqft = max_area_acres * 43560.0
+        n_before = len(gdf_proj)
+        gdf_proj = gdf_proj[gdf_proj["parking_area_sqft"] <= max_area_sqft].copy()
+        n_removed = n_before - len(gdf_proj)
+        if n_removed:
+            print(
+                f"  Removed {n_removed} feature(s) exceeding {max_area_acres} ac max area"
+            )
+    else:
+        n_big = int((gdf_proj["parking_area_acres"] > MAX_PARKING_AREA_ACRES).sum())
+        if n_big:
+            print(f"  {n_big} connected area(s) over {MAX_PARKING_AREA_ACRES} ac kept for now: they are split "
+                  f"at roads, buildings and parcel lines first, then the size limit applies per piece")
 
     # Simplify edges (0.5m tolerance in projected CRS)
     gdf_proj["geometry"] = gdf_proj.geometry.simplify(0.5, preserve_topology=True)
@@ -1697,6 +2014,29 @@ def fetch_osm_parking(city_key: str, bbox: list[float] | None = None) -> gpd.Geo
     return gdf
 
 
+def fetch_overture_parking(bbox: list[float]) -> gpd.GeoDataFrame:
+    """OSM parking polygons delivered through Overture Maps (no Overpass).
+
+    Same output columns as fetch_osm_parking. Overture's base/infrastructure class=parking
+    carries OSM amenity=parking areas with their original tags; street-side parking is dropped.
+    """
+    from data.scripts import overture_source
+    from data.scripts.classify_parking_surface import OVERTURE_RELEASE
+    release = overture_source.resolve_release(OVERTURE_RELEASE)
+    print(f"  Reading Overture {release} base/infrastructure class=parking ...")
+    gdf = overture_source.parking_polygons(tuple(bbox), release)
+    if gdf.empty:
+        return gpd.GeoDataFrame()
+    gdf_proj = _project_for_area(gdf)
+    gdf["parking_area_sqft"] = gdf_proj.geometry.area * 10.7639
+    gdf["parking_area_acres"] = gdf["parking_area_sqft"] / 43560.0
+    gdf["source"] = "osm"
+    gdf["confidence"] = 1.0
+    gdf = gdf[["geometry", "source", "confidence", "parking_area_sqft", "parking_area_acres"]]
+    print(f"  Overture (OSM) parking polygons: {len(gdf):,}")
+    return gdf
+
+
 def _unpin_overpass_dns() -> None:
     """Make socket.gethostbyname raise for overpass-api.de so osmnx falls back to
     the full getaddrinfo (v4+v6) result set instead of pinning one (often-dead)
@@ -1756,6 +2096,9 @@ def remove_road_overlap(
     lon_center = (bbox[0] + bbox[2]) / 2
     utm_epsg = 32600 + int((lon_center + 180) / 6) + 1
 
+    print("  Downloading OSM roads for the bounding box (one Overpass request; a few minutes "
+          "for a city)...", flush=True)
+    t0 = time.time()
     try:
         roads = ox.features_from_polygon(box(*bbox), tags={"highway": True})
     except Exception as e:  # noqa: BLE001 — OSM is best-effort here
@@ -1779,11 +2122,29 @@ def remove_road_overlap(
         except (TypeError, ValueError):
             return base
 
-    road_union = roads.geometry.buffer(roads.apply(_half_width, axis=1).values).union_all()
+    print(f"  {len(roads):,} road lines downloaded in {(time.time() - t0) / 60:.1f} min; cutting them out "
+          f"of {len(parking_gdf):,} parking polygons", flush=True)
+    import shapely
+    road_buf = roads.geometry.buffer(roads.apply(_half_width, axis=1).values).values
 
     proj = parking_gdf.to_crs(utm_epsg)
     before_ac = proj.geometry.area.sum() / 4046.8564224
-    proj["geometry"] = proj.geometry.difference(road_union)
+    # Cut each polygon with only the road buffers that touch it (same result as subtracting the
+    # citywide union, without testing every polygon against the whole network).
+    tree = shapely.STRtree(road_buf)
+    pi, ri = tree.query(proj.geometry.values, predicate="intersects")
+    order = np.argsort(pi, kind="stable")
+    pi, ri = pi[order], ri[order]
+    starts = np.flatnonzero(np.r_[True, pi[1:] != pi[:-1]]) if len(pi) else np.array([], int)
+    ends = np.r_[starts[1:], len(pi)] if len(pi) else np.array([], int)
+    geoms = proj.geometry.values.copy()
+    n_hit = len(starts)
+    for k, (a, b) in enumerate(zip(starts, ends), 1):
+        i = pi[a]
+        geoms[i] = geoms[i].difference(shapely.union_all(road_buf[ri[a:b]]))
+        if k % 5000 == 0:
+            print(f"    roads cut from {k:,}/{n_hit:,} touching polygons", flush=True)
+    proj["geometry"] = geoms
     proj = proj[~proj.geometry.is_empty & proj.geometry.notna()].copy()
     proj = proj.explode(index_parts=False)
     proj["parking_area_sqft"] = proj.geometry.area * 10.7639
@@ -1874,12 +2235,28 @@ def clip_parking_to_parcels(
         parking = parking.to_crs(4326)
 
     # Work in projected CRS for accurate area calculations
-    parking_proj = parking.to_crs(3857).reset_index(drop=True)
-    parcels_proj = parcels.to_crs(3857).reset_index(drop=True)
+    # Equal-area enough: local UTM. (Web Mercator inflated areas by 1/cos²(lat), +27% in Laredo,
+    # so the 40-acre cap dropped real ~32-acre lots and the 500 sq ft floor kept smaller specks.)
+    area_crs = parking.estimate_utm_crs()
+    parking_proj = parking.to_crs(area_crs).reset_index(drop=True)
+    parcels_proj = parcels.to_crs(area_crs).reset_index(drop=True)
+    # Overlay needs valid rings; earlier cuts (streets, buildings) and some parcel files have
+    # self-touching ones. make_valid keeps the area; keep only polygonal parts.
+    from data.scripts.parking_postprocess import _polygonal, repair, repair_all
+    import shapely
+    for _gdf in (parking_proj, parcels_proj):
+        _bad = ~_gdf.geometry.is_valid
+        if _bad.any():
+            _gdf.loc[_bad, "geometry"] = repair_all(_gdf.geometry[_bad].values)
+    parking_proj = parking_proj[parking_proj.geometry.notna() & ~parking_proj.geometry.is_empty]
+    parcels_proj = parcels_proj[parcels_proj.geometry.notna() & ~parcels_proj.geometry.is_empty]
 
     # Overlay: intersection of parking with parcels → parcel-bounded pieces
+    keep = [c for c in parking_proj.columns
+            if c not in ("parking_area_sqft", "parking_area_acres", "area_m2", "source", "confidence")]
+    parking_proj = parking_proj[keep]
     clipped = gpd.overlay(
-        parking_proj[["geometry"]],
+        parking_proj,
         parcels_proj[["geometry"]],
         how="intersection",
         keep_geom_type=True,
@@ -1887,7 +2264,7 @@ def clip_parking_to_parcels(
 
     # Also keep parking fragments that don't overlap any parcel (exempt areas)
     diff = gpd.overlay(
-        parking_proj[["geometry"]],
+        parking_proj,
         parcels_proj[["geometry"]],
         how="difference",
         keep_geom_type=True,
@@ -1914,7 +2291,7 @@ def clip_parking_to_parcels(
     result["confidence"] = 1.0
 
     # Recompute area after simplification
-    result_proj = result.to_crs(3857)
+    result_proj = result.to_crs(area_crs)
     result["parking_area_sqft"] = result_proj.geometry.area * 10.7639
     result["parking_area_acres"] = result["parking_area_sqft"] / 43560.0
 
@@ -1952,6 +2329,15 @@ def deduplicate_overlapping_parking(
     if len(parking) < 2:
         return parking
     g = _project_for_area(parking).reset_index(drop=True)
+    # Earlier cuts and reprojection can leave self-touching rings that make union fail
+    # ("side location conflict"): repair first, keep the polygonal part.
+    import shapely
+    from data.scripts.parking_postprocess import _polygonal, repair, repair_all
+    _bad = ~g.geometry.is_valid
+    if _bad.any():
+        g.loc[_bad, "geometry"] = repair_all(g.geometry[_bad].values)
+        g = g[g.geometry.notna() & ~g.geometry.is_empty].reset_index(drop=True)
+        print(f"  Repaired {int(_bad.sum()):,} invalid polygon(s) before de-duplication")
     # Sort largest first so we keep the most-coverage polygons intact
     g["_area_m2"] = g.geometry.area
     order = g["_area_m2"].sort_values(ascending=False).index.tolist()
@@ -1973,13 +2359,23 @@ def deduplicate_overlapping_parking(
             continue
         # Subtract the union of all earlier polygons from this one
         from shapely.ops import unary_union
-        prior_union = unary_union([new_geom[j] for j in earlier])
-        if not gi.intersects(prior_union):
-            continue
-        inter_area = gi.intersection(prior_union).area
-        if inter_area < min_overlap_sqft / 10.7639:
-            continue
-        carved = gi.difference(prior_union)
+        try:
+            prior_union = unary_union([new_geom[j] for j in earlier])
+            if not gi.intersects(prior_union):
+                continue
+            inter_area = gi.intersection(prior_union).area
+            if inter_area < min_overlap_sqft / 10.7639:
+                continue
+            carved = gi.difference(prior_union)
+        except Exception:  # GEOS topology error on a degenerate ring: repair both sides and retry
+            prior_union = repair(unary_union([g2 for g2 in repair_all([new_geom[j] for j in earlier]) if g2 is not None]))
+            gi = repair(gi)
+            if gi is None or not gi.intersects(prior_union):
+                continue
+            inter_area = gi.intersection(prior_union).area
+            if inter_area < min_overlap_sqft / 10.7639:
+                continue
+            carved = gi.difference(prior_union)
         # difference() can return GeometryCollections with non-polygonal bits;
         # keep only the polygonal pieces.
         if carved.geom_type == "GeometryCollection":
@@ -1990,9 +2386,11 @@ def deduplicate_overlapping_parking(
         overlaps_carved += 1
         overlap_area_m2 += inter_area
 
-    g["geometry"] = new_geom
+    # Differences can leave self-touching rings again: the written layer is always valid.
+    g["geometry"] = repair_all(new_geom)
     # Drop now-empty geoms
-    g = g[~g.geometry.is_empty & g.geometry.notna()].copy()
+    g = g[g.geometry.notna()]
+    g = g[~g.geometry.is_empty].copy()
     # Recompute areas + scale ratio so derived dollar/surface columns shrink
     # proportionally (matters when the input already has classifier columns —
     # the inline ETL path runs dedup BEFORE the classifier so those columns
@@ -2018,6 +2416,10 @@ def deduplicate_overlapping_parking(
           f"removed {overlap_sqft/43560.0:.2f} acres of duplicate land")
 
     g = g.drop(columns=["_area_m2", "_area_m2_new"]).to_crs(4326)
+    _bad = ~g.geometry.is_valid  # reprojection can bend a valid ring into a self-touching one
+    if _bad.any():
+        g.loc[_bad, "geometry"] = repair_all(g.geometry[_bad].values)
+        g = g[g.geometry.notna() & ~g.geometry.is_empty]
     return g
 
 
@@ -2402,10 +2804,19 @@ def main() -> None:
     print("Step 2: Deriving city bounding box from parcel footprint")
     print("=" * 60)
     bbox = bbox_from_parcels(parcels)
-    boundary_geometry = city_boundary_geometry(city_key, parcels)
+    boundary_geometry = city_boundary_geometry(city_key, parcels, prefer_official=bool(args.model))
 
     # -----------------------------------------------------------------------
-    if args.osm_only:
+    if args.overture_only:
+        # ── Overture-only mode: OSM parking via Overture, no NAIP / ML / Overpass ──
+        print("=" * 60)
+        print("Step 3-4: Overture-only mode – OSM parking polygons via Overture Maps")
+        print("=" * 60)
+        parking_gdf = fetch_overture_parking(bbox)
+        if parking_gdf.empty:
+            raise RuntimeError(f"No Overture parking polygons found for '{city_key}'.")
+
+    elif args.osm_only:
         # ── OSM-only mode: skip NAIP fetch and ML inference entirely ──────
         print("=" * 60)
         print("Step 3-4: OSM-only mode – skipping NAIP fetch and ML inference")
@@ -2437,6 +2848,10 @@ def main() -> None:
             )
         elif not args.skip_inference:
             naip_path = output_dir / "naip_imagery.tif"
+            if naip_path.exists() and not args.overwrite and naip_empty_share(naip_path) > 0.8:
+                print(f"Step 3: existing {naip_path.name} is mostly empty (bad earlier mosaic); rebuilding it "
+                      f"from the cached tiles")
+                naip_path.unlink()
             if naip_path.exists() and not args.overwrite:
                 print(f"Step 3: NAIP imagery already exists, skipping fetch: {naip_path}")
             else:
@@ -2456,8 +2871,14 @@ def main() -> None:
                     output_dir=output_dir,
                 )
 
+            check_naip_coverage(naip_path, output_dir)
             print("=" * 60)
-            print("Step 4: Running SegFormer-large-parking inference")
+            parking_model = None
+            if args.model:
+                from data.scripts.parking_models import load_spec
+                parking_model = load_spec(args.model, cpu=args.cpu)
+                parking_model.train(False)
+            print(f"Step 4: Running parking inference ({parking_model.name if parking_model else 'UIUC SegFormer-large-parking'})")
             print("=" * 60)
             mask_path = run_segformer_inference(
                 naip_path=naip_path,
@@ -2465,6 +2886,7 @@ def main() -> None:
                 use_cpu=args.cpu,
                 threshold=args.threshold,
                 nir_strip=args.nir_strip,
+                parking_model=parking_model,
             )
         else:
             if not mask_path.exists():
@@ -2478,16 +2900,76 @@ def main() -> None:
             print("=" * 60)
             print("Step 5: Vectorizing mask to parking polygons")
             print("=" * 60)
-            parking_gdf = vectorize_mask(mask_path, min_area_sqft=MIN_PARKING_AREA_SQFT)
+            # A --model run splits big connected areas before the size limit (see Step 5a3); the
+            # original SegFormer path keeps its published behaviour.
+            parking_gdf = vectorize_mask(mask_path, min_area_sqft=MIN_PARKING_AREA_SQFT,
+                                         max_area_acres=None if args.model else MAX_PARKING_AREA_ACRES)
+            parking_gdf = attach_surface_material(parking_gdf, mask_path.parent / "parking_unpaved.tif")
 
             if len(parking_gdf) == 0:
                 print("Warning: No parking polygons detected. Check imagery quality and mask output.")
+                if not args.use_osm_supplement:
+                    raise SystemExit("Stopping: nothing to join to parcels. The Step 3-4 output above "
+                                     "(imagery check, windows run, highest probability) shows why.")
 
-            if args.remove_roads and len(parking_gdf):
+            if args.remove_roads and len(parking_gdf) and args.model:
+                # Same street rule as the labels the model was trained and scored on: public roads
+                # (Overture) within their half-width AND outside parcels. The OSM cut below also
+                # removes parking aisles, driveways and footpaths (7-12 m strips through lots).
+                print("=" * 60)
+                print("Step 5a: Removing public streets (off-parcel road half-widths, as in the labels)")
+                print("=" * 60)
+                try:
+                    from data.scripts import overture_source
+                    from data.scripts.classify_parking_surface import OVERTURE_RELEASE
+                    from data.scripts.parking_postprocess import public_roads, subtract_public_streets
+                    print("  Downloading Overture road segments...", flush=True)
+                    roads_pub = public_roads(tuple(parking_gdf.to_crs(4326).total_bounds),
+                                             overture_source.resolve_release(OVERTURE_RELEASE))
+                    parking_gdf = subtract_public_streets(parking_gdf, roads_pub, parcels)
+                except Exception as e:  # noqa: BLE001 - best effort, like the OSM cut
+                    print(f"  Street removal skipped ({e})")
+            elif args.remove_roads and len(parking_gdf):
                 print("=" * 60)
                 print("Step 5a: Removing OSM road overlap from parking polygons")
                 print("=" * 60)
                 parking_gdf = remove_road_overlap(parking_gdf, bbox)
+
+            context_buildings = None
+            if args.remove_buildings and len(parking_gdf):
+                print("=" * 60)
+                print("Step 5a2: Removing Overture building footprints from parking polygons")
+                print("=" * 60)
+                try:
+                    from data.scripts import overture_source
+                    from data.scripts.classify_parking_surface import OVERTURE_RELEASE
+                    from data.scripts.parking_postprocess import subtract_buildings
+                    blds = context_buildings = overture_source.buildings(tuple(parking_gdf.to_crs(4326).total_bounds),
+                                                     overture_source.resolve_release(OVERTURE_RELEASE))
+                    before = len(parking_gdf)
+                    print(f"  {len(blds):,} buildings downloaded; cutting them out of {before:,} polygons",
+                          flush=True)
+                    parking_gdf = subtract_buildings(parking_gdf, blds)
+                    print(f"  {len(blds):,} buildings; parking polygons {before:,} -> {len(parking_gdf):,}")
+                except Exception as e:  # noqa: BLE001 - best effort, like road removal
+                    print(f"  Building removal skipped ({e})")
+
+            if args.model and len(parking_gdf):
+                print("=" * 60)
+                print("Step 5a3: Splitting parking at parcel lines; dropping pieces over "
+                      f"{MAX_PARKING_AREA_ACRES} ac")
+                print("=" * 60)
+                parking_gdf = clip_parking_to_parcels(parking_gdf, parcels)
+                print("=" * 60)
+                print("Step 5a4: Context rules (precision-first: far from buildings, driveways, rural land, "
+                      "bare soil, small patches)")
+                print("=" * 60)
+                from data.scripts.parking_postprocess import context_filter
+                before_ac = parking_gdf.to_crs(parking_gdf.estimate_utm_crs()).area.sum() / 4046.86
+                parking_gdf = context_filter(parking_gdf, context_buildings, parcels,
+                                             naip_path=output_dir / "naip_imagery.tif")
+                after_ac = parking_gdf.to_crs(parking_gdf.estimate_utm_crs()).area.sum() / 4046.86
+                print(f"  {before_ac:,.0f} -> {after_ac:,.0f} acres")
 
         # -----------------------------------------------------------------------
         if args.use_osm_supplement:
@@ -2523,7 +3005,9 @@ def main() -> None:
         try:
             from data.scripts.classify_parking_surface import classify_parking
             cls_bbox = tuple(parking_gdf.to_crs(4326).total_bounds)
-            parking_gdf = classify_parking(parking_gdf, cls_bbox, parcels=parcels)
+            parking_gdf = classify_parking(
+                parking_gdf, cls_bbox, parcels=parcels,
+                osm_source="overture" if args.overture_only else "overpass")
             vc = parking_gdf["parking_type"].value_counts().to_dict()
             print(f"  Classified: {vc}")
         except Exception as e:
@@ -2558,7 +3042,11 @@ def main() -> None:
         state=state,
         resolution_m=args.resolution,
         naip_date_range=f"{args.naip_start}/{args.naip_end}",
+        **({"model_id": args.model} if args.model else {}),
     )
+    if args.overture_only:
+        # Same OSM data, different delivery: record which Overture release carried it.
+        metadata["parkingTotals"]["osm_delivery"] = _overture_release_tag()
     with open(metadata_path, "w") as f:
         json.dump(metadata, f, indent=2)
     print(f"  Metadata JSON: {metadata_path}")

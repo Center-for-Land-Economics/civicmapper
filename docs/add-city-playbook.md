@@ -12,6 +12,14 @@ This repo has three separate concerns:
 
 Use this document as the checklist.
 
+> **County first (read before step 1).** New places are built as **counties** in
+> `data/jurisidictions/county_registry.py`, and cities and districts become views over a county
+> bake (`docs/county-primitive.md`). Existing single-city ("legacy") builds keep working. Migrate
+> one only when you revisit it for a data change (new roll, data fix, an overlapping request),
+> never as a bulk sweep. The trigger table and the migration steps are in
+> `.claude/skills/add-city/SKILL.md` §0. The single-city steps below still apply to legacy
+> maintenance and to the per-county row modules.
+
 ## Outcome
 
 For a fully integrated city, you should end with:
@@ -41,6 +49,38 @@ Pick these first and keep them stable:
 Register the canonical naming in [parquet_registry.py](../data/parquet_registry.py) if the city is new.
 
 ## 2. Find The Source Data
+
+### Picking a candidate in the first place
+
+If you are choosing *which* city to add rather than working from a request, the
+cheapest wins share six properties. [prospect_cities.py](../data/scripts/prospect_cities.py)
+probes candidates live and scores them against exactly these:
+
+| Property | Why it matters |
+|---|---|
+| city == county | §4 (the city clip) disappears — the easiest place to silently ship bad data |
+| values ON the geometry layer | no join, so no N× value-inflation risk (see the skill's field notes) |
+| land-use class with readable labels | §7 refined categories without inventing heuristics |
+| explicit exemption field | §6 without owner-name guessing |
+| under ~100k parcels | §10 PMTiles/H3/tippecanoe bake skipped entirely |
+| endpoint reachable | appraisal-district GIS is frequently firewalled from CI/dev machines |
+
+```bash
+python data/scripts/prospect_cities.py --only va      # score a group
+python data/scripts/prospect_cities.py --json out.json
+```
+
+Two structural classes score well because of the first row: **Virginia independent
+cities** (legally outside any county) and **consolidated city-counties** (Nashville,
+Anchorage, Broomfield, New Orleans…). Charlottesville, Newport News, Richmond and
+Lynchburg all came from the first group.
+
+Expect roughly one excellent candidate per ten probed, and treat the score as a
+shortlist, not a verdict — **always verify the top pick by hand.** Known blind spots:
+the search only sees ArcGIS Online items, so cities self-hosting their GIS are missed;
+and a plausible-looking layer can still be a subset of the roll.
+
+### What to find for a chosen city
 
 For each city, find:
 
@@ -128,8 +168,8 @@ Typical fix:
 - assert the final output has one row per key
 
 See `.claude/skills/add-city/SKILL.md` §2 and §2a. Reference implementation: the `ndup` block in
-`run_seattle.py`. (`run_baltimore.py` and `run_austin.py` predate this rule and sum
-broadcast values. Don't copy them.)
+`run_seattle.py`, or `run_baltimore.py` §3 (asserts the values really are broadcast before
+taking `first`). (`run_austin.py` used to sum broadcast values; fixed 2026-10-02.)
 
 Fort Collins lesson for future cities:
 
@@ -374,6 +414,10 @@ Requirements for the parking UI to show:
 - `VITE_PARKING_ENABLED` is enabled in the build
 - the parking parquet and metadata exist in blob storage under `parking/`
 
+For county-bake views, `python scripts/audit_parking_views.py [--bake <key>]` checks all of the
+above per view, plus lots in the view's focus region and lots tagged with the wrong region (exit 1
+on any FAIL). Run it after every `bake_cluster.py --parking` upload.
+
 ## 12. Register The City In The Frontend
 
 Create `viz/src/cities/<city>.json` — the registry is data-driven and discovers
@@ -431,6 +475,50 @@ Local URLs:
 - app: `http://localhost:5173/app.html?city=<city>`
 - parking: `http://localhost:5173/parking.html?city=<city>`
 
+### Preview a city that is not on the dev blob yet
+
+`./start-local.sh` proxies `/data` at the dev blob. A city that has not been uploaded 404s, and the app reports that the dataset is not available at the live dev path yet. The parquet and PMTiles are gitignored, so a checkout of the branch does not contain them.
+
+Build them locally, then serve the tiles from `viz/public/`.
+
+Python dependencies and Tippecanoe installation, from the repo root:
+
+```bash
+python -m pip install -r data/requirements.txt
+python data/scripts/install_tippecanoe.py
+```
+
+The installer builds tippecanoe 2.55.0 when the apt package is older. Ubuntu 24.04's 2.49.0 can write another feature's land value onto some hexes; the bake's pool-collision guard nudges those values apart, so 2.49 still bakes correctly.
+
+`parquet_to_pmtiles.py` imports `azure.storage.blob` and `h3` even for a local bake with no upload. No Azure connection string is required for that.
+
+Produce the parcel file, then bake PMTiles when the city uses them (see section 10; on Windows pass `--wsl` so tippecanoe and pmtiles run there):
+
+```bash
+python data/jurisidictions/run_<city>.py
+python data/scripts/parquet_to_pmtiles.py --city <city> --drop-remnants
+```
+
+Copy the two bake outputs into `viz/public/` (Vite serves that folder at the site root):
+
+- `data/jurisidictions/data/<city>/<city>-<state>-parcels.pmtiles`
+- `data/jurisidictions/data/<city>/<city>-<state>-parcels-metadata.json`
+
+`*.pmtiles` is gitignored. The metadata JSON is not, so do not commit the copy under `viz/public/`.
+
+Point Vite at those files. Create `viz/env/.env.local` (gitignored; Vite reads env from `viz/env/`, not the package root):
+
+```bash
+VITE_PMTILES_BASE_URL=http://localhost:5173
+VITE_PMTILES_LOCAL_PREFIX=<city>-<state>-parcels
+```
+
+`VITE_PMTILES_BASE_URL` must be the same origin you open in the browser. `VITE_PMTILES_LOCAL_PREFIX` limits the override to that city's `.pmtiles` and `-metadata.json`, so other cities still load from the blob. Restart `npm run dev` after writing the env file, then open `http://localhost:5173/app.html?city=<city>`.
+
+A city that does not use PMTiles can skip the bake and the env file. Copy `<city>-<state>-parcels.parquet` into `viz/public/` instead. In dev, the app prefers that local parquet when it is present.
+
+### Pre-deployment checklist
+
 Before deploying, verify:
 
 - city appears in selector / city card list
@@ -468,8 +556,8 @@ Workflow:
 
 Important build env:
 
-- `VITE_API_BASE=https://api.dev.civicmapper.org`
-- `VITE_TILE_API_URL=https://tiles.dev.civicmapper.org`
+- `VITE_API_BASE` / `VITE_TILE_API_URL`: the dev deploy workflow injects the
+  dev API/tile endpoints (see `.github/workflows/deploy-frontend-dev.yml`)
 - `VITE_PARKING_ENABLED=true`
 
 ### Backend
@@ -491,10 +579,10 @@ Dev blob targets:
 - PMTiles files: `parquets-dev/<file>`
 - parking files: `parquets-dev/parking/<file>`
 
-After upload, validate live dev URLs:
+After upload, validate on the dev deployment:
 
-- `https://dev.civicmapper.org/app.html?city=<city>`
-- `https://dev.civicmapper.org/parking.html?city=<city>` if parking exists
+- `/app.html?city=<city>`
+- `/parking.html?city=<city>` if parking exists
 
 ## 16. Prod Deployment
 

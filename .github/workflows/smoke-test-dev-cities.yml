@@ -1,6 +1,6 @@
 name: Dev cities smoke test
 
-# Validates that every city on dev.civicmapper.org loads its data correctly.
+# Validates that every city on the dev deployment loads its data correctly.
 # Manual-only trigger: run from the Actions tab → "Dev cities smoke test" →
 # "Run workflow", or via `gh workflow run smoke-test-dev-cities.yml`.
 # Spins up headless Chromium, navigates to each city, and waits for the

@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the gwinnettmetro county bake (Gwinnett County; docs/county-primitive.md). Data fields come from src/bakes/gwinnettmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'duluth' city is untouched.",
+    "Source: Gwinnett County Property_and_Tax layer 7 (Parcel Owners; polygons with 2026 values). Known gap: that layer has no rows for condo units without their own polygon. Inside Duluth, 33 such developments are grafted from the published 2026-09-11 Duluth city parquet (a parcel worth under 5% of the published row takes the published attributes). Condo units elsewhere in Gwinnett are still unvalued; to be fixed later with an assessor extract."
+  ],
+  "displayName": "Gwinnett County",
+  "state": "ga",
+  "kind": "county",
+  "bake": "gwinnettmetro",
+  "focus": {
+    "field": "county",
+    "value": "Gwinnett County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -84.0383,
+    33.9575
+  ]
+}

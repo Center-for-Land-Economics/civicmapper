@@ -1,0 +1,23 @@
+{
+  "notes": [
+    "View over the greaterhouston county bake (Harris County; docs/county-primitive.md). Data fields come from src/bakes/greaterhouston.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'harris' city is untouched."
+  ],
+  "displayName": "Harris County",
+  "state": "tx",
+  "replaces": [
+    "harris"
+  ],
+  "kind": "county",
+  "bake": "greaterhouston",
+  "focus": {
+    "field": "county",
+    "value": "Harris County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -95.4346,
+    29.834
+  ]
+}

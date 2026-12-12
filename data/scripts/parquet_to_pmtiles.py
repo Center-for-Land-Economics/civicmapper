@@ -104,6 +104,17 @@ def parse_args() -> argparse.Namespace:
             "layer matches the filtered detail layer."
         ),
     )
+    parser.add_argument(
+        "--hex-plus",
+        action="store_true",
+        help=(
+            "PROTOTYPE: also write <base>-hexplus.pmtiles + <base>-hexplus.json, the opt-in archive "
+            "behind the viewer's manual hex-size control. One source-layer per resolution "
+            "(hex_r<res>), each starting up to HEX_PLUS_MAX_LEAD (default 2) zooms before Auto "
+            "shows it, trimmed so its heaviest tile stays under HEX_PLUS_TILE_BUDGET_KB (default "
+            "5120, gzipped), and kept up to the parcel handoff. Linux/macOS only."
+        ),
+    )
     return parser.parse_args()
 
 
@@ -146,6 +157,7 @@ RENDER_PERCENTILE_FIELDS = [
     "land_value_per_sqft",
     "improvement_value_per_sqft",
     "full_market_value_per_sqft",
+    "land_value_per_sqm",          # metric cities (Oslo's county bake); absent elsewhere
 ]
 
 
@@ -169,6 +181,195 @@ def compute_render_percentiles(gdf: gpd.GeoDataFrame):
                 }
                 out.append((field, pct, breaks))
     return out
+
+
+# ---- Colour curves (quantileCurve / shareCurve) --------------------------------------------
+# The frontend maps legend fractions (0..1) to break values through these 101-point curves
+# (value at cumulative fraction 0, 0.01, ..., 1). quantileCurve is the plain parcel-count CDF;
+# shareCurve is the DOLLAR-weighted CDF, so even fractions give bands that each hold an equal
+# share of the field's own dollars ("equal share", the default Auto mode for $/ft² fields).
+CURVE_POINTS = 101
+# Curve fields beyond RENDER_PERCENTILE_FIELDS: the 0-100% share fields (no percentiles — Auto
+# shows them linear on a fixed 0-100 domain — but a forced quantiles / equal share needs a curve).
+SHARE_PCT_FIELDS = ["LAND_PCT_TOTAL", "IMPR_PCT_TOTAL"]
+_LAND_COLS = ("current_full_land_value", "REALLANDVA", "land_value")
+_IMPR_COLS = ("improvement_value", "REALIMPROV")
+_MARKET_COLS = ("full_market_value", "TLLDIMPROV")
+# Which dollars weight each rate: land $/ft² by land value, improvement $/ft² by improvement value,
+# market $/ft² by market value. Anything else (ratios, the % shares) is weighted by land value.
+SHARE_WEIGHT_COLUMNS = {
+    "land_value_per_sqft": _LAND_COLS,
+    "REALLANDVA_per_sqft": _LAND_COLS,
+    "improvement_value_per_sqft": _IMPR_COLS,
+    "REALIMPROV_per_sqft": _IMPR_COLS,
+    "full_market_value_per_sqft": _MARKET_COLS,
+    "TLLDIMPROV_per_sqft": _MARKET_COLS,
+    "land_value_per_sqm": _LAND_COLS,
+}
+# Mirror of viz/src/main.ts PER_SQFT_SRC: these rates aren't baked into the tiles — the frontend
+# computes value / (land_area_acres*43560), falling back to the stored column when there is no
+# lot area. The curves must be computed on the SAME rate the map colours.
+PER_SQFT_SRC = {
+    "land_value_per_sqft": "current_full_land_value",
+    "improvement_value_per_sqft": "improvement_value",
+    "full_market_value_per_sqft": "full_market_value",
+    "land_value_per_sqm": "current_full_land_value",   # per m²: value / (acres * 4046.86)
+}
+
+
+def _first_col(gdf: pd.DataFrame, cols: tuple[str, ...]) -> pd.Series | None:
+    for c in cols:
+        if c in gdf.columns:
+            return pd.to_numeric(gdf[c], errors="coerce")
+    return None
+
+
+def _share_weights(gdf: pd.DataFrame, field: str) -> tuple[pd.Series | None, str | None]:
+    """(dollar weights, name of the column used) for a field's share curve."""
+    cols = SHARE_WEIGHT_COLUMNS.get(field, _LAND_COLS)
+    for c in cols:
+        if c in gdf.columns:
+            return pd.to_numeric(gdf[c], errors="coerce"), c
+    if cols is _MARKET_COLS:  # no market column: land + improvement
+        land, impr = _first_col(gdf, _LAND_COLS), _first_col(gdf, _IMPR_COLS)
+        if land is not None and impr is not None:
+            return land.fillna(0) + impr.fillna(0), "land+improvement"
+    return None, None
+
+
+def _render_values(gdf: pd.DataFrame, field: str) -> pd.Series | None:
+    """The per-parcel value the frontend colours for `field` (NaN where it has none)."""
+    if field in SHARE_PCT_FIELDS:
+        land, impr = _first_col(gdf, _LAND_COLS), _first_col(gdf, _IMPR_COLS)
+        if land is None or impr is None:
+            return None
+        total = land + impr
+        part = land if field == "LAND_PCT_TOTAL" else impr
+        return (part / total.where(total > 0)) * 100
+    stored = pd.to_numeric(gdf[field], errors="coerce") if field in gdf.columns else None
+    src = PER_SQFT_SRC.get(field)
+    if src and src in gdf.columns and "land_area_acres" in gdf.columns:
+        per_acre = 4046.8564224 if field.endswith("_per_sqm") else 43560
+        sqft = pd.to_numeric(gdf["land_area_acres"], errors="coerce") * per_acre
+        rate = pd.to_numeric(gdf[src], errors="coerce") / sqft.where(sqft > 0)
+        return rate.fillna(stored) if stored is not None else rate
+    return stored
+
+
+def _round_curve(a: np.ndarray) -> list[float]:
+    return [float(f"{x:.6g}") for x in a]
+
+
+def compute_render_curves(gdf: pd.DataFrame) -> dict[str, dict]:
+    """For each render field: {"quantile": [101 values], "share": [101 values] | None, "weight": col}.
+
+    quantile = np.quantile of the rate at 0, 1, ..., 100 %. share = the weighted quantile with
+    weight = the parcel's dollars (SHARE_WEIGHT_COLUMNS): the rate below which that fraction of
+    the field's total dollars sits. Both are capped at the count p99.9 — the same robust top the
+    colour domain uses — so a lone sliver-inflated outlier can't stretch the top band (parcels
+    above the cap still count toward the dollars; they all land in the top band).
+    Shared by the full bake AND the metadata-only refresh so the two never drift.
+    """
+    out: dict[str, dict] = {}
+    fr = np.linspace(0.0, 1.0, CURVE_POINTS)
+    for field in RENDER_PERCENTILE_FIELDS + SHARE_PCT_FIELDS:
+        vals = _render_values(gdf, field)
+        if vals is None:
+            continue
+        v = vals.to_numpy(dtype=float)
+        ok = np.isfinite(v)
+        if not ok.any():
+            continue
+        cap = float(np.percentile(v[ok], 99.9))
+        entry: dict = {"quantile": _round_curve(np.minimum(np.quantile(v[ok], fr), cap)),
+                       "share": None, "weight": None}
+        w_series, w_col = _share_weights(gdf, field)
+        if w_series is not None:
+            w = w_series.to_numpy(dtype=float)
+            m = ok & np.isfinite(w) & (w > 0)
+            if m.any():
+                order = np.argsort(v[m], kind="stable")
+                vs, cw = v[m][order], np.cumsum(w[m][order])
+                idx = np.searchsorted(cw, fr * cw[-1], side="left").clip(0, len(vs) - 1)
+                scurve = vs[idx]
+                scurve[0] = vs[0]
+                entry["share"] = _round_curve(np.minimum(scurve, cap))
+                entry["weight"] = w_col
+        out[field] = entry
+    return out
+
+
+# ---- Region curves (per city / county / district) ------------------------------------------
+# The bake-wide curves above colour a city view by its whole bake's distribution (Salt Lake City
+# by all of Salt Lake County: 38% of the city's land value fell in the county's top shade). Region
+# curves are the same 101-point quantile / share curves computed per region of every region
+# group, so a view showing ONE region colours by that region alone. They ship in a sidecar file
+# (<stem>-region-curves.json, ~0.5 MB for a county bake) the frontend loads after the metadata;
+# metadata["regionCurvesUrl"] names it. Bakes without it keep the bake-wide curves.
+REGION_CURVE_MIN_PARCELS = 50   # fewer parcels: the curve is noise, the view keeps the bake curve
+REGION_CURVE_SKIP = {"", "(None)", "None", "nan"}
+
+
+def _round4(a: list[float]) -> list[float]:
+    return [float(f"{x:.4g}") for x in a]
+
+
+def compute_region_curves(gdf: pd.DataFrame, group_fields) -> dict:
+    """{group field: {region name: {render field: {"q": quantile curve, "s": share curve}}}}.
+
+    Run on the region NAMES (before encode_categoricals turns them into ids) and on the same rows
+    as the bake-wide curves (remnants already dropped). The frontend takes the colour domain from
+    the quantile curve too: q[1] = p1, q[100] = p99.9 (the cap), matching the bake-wide domain."""
+    out: dict = {}
+    for gf in group_fields:
+        if gf not in gdf.columns:
+            continue
+        per: dict = {}
+        for name, sub in gdf.groupby(gdf[gf].astype("string"), sort=False):
+            if name is None or str(name) in REGION_CURVE_SKIP or len(sub) < REGION_CURVE_MIN_PARCELS:
+                continue
+            entry = {}
+            for field, c in compute_render_curves(sub).items():
+                e = {"q": _round4(c["quantile"])}
+                if c["share"] is not None:
+                    e["s"] = _round4(c["share"])
+                entry[field] = e
+            if entry:
+                per[str(name)] = entry
+        if per:
+            out[gf] = per
+    return out
+
+
+def write_region_curves(gdf: pd.DataFrame, metadata: dict, metadata_path: Path) -> Path | None:
+    """Write <stem>-region-curves.json beside the metadata and point metadata["regionCurvesUrl"]
+    at it. Call BEFORE encode_categoricals (needs the region names)."""
+    fields = [f for f in categorical_fields(gdf.columns) if f in gdf.columns]
+    curves = compute_region_curves(gdf, fields)
+    if not curves:
+        metadata.pop("regionCurvesUrl", None)
+        return None
+    name = metadata_path.name.replace("-metadata.json", "-region-curves.json")
+    path = metadata_path.with_name(name)
+    path.write_text(json.dumps(curves, separators=(",", ":")))
+    metadata["regionCurvesUrl"] = name
+    n = sum(len(v) for v in curves.values())
+    print(f"✅ Region curves: {n} regions in {len(curves)} group(s) -> {path.name} "
+          f"({path.stat().st_size / 1e6:.2f} MB)")
+    return path
+
+
+def apply_render_curves(metadata: dict, gdf: pd.DataFrame) -> dict[str, dict]:
+    """Write quantileCurve / shareCurve (+ shareWeights) into a metadata dict; returns the curves."""
+    curves = compute_render_curves(gdf)
+    for key in ("quantileCurve", "shareCurve", "shareWeights"):
+        metadata.setdefault(key, {})
+    for field, c in curves.items():
+        metadata["quantileCurve"][field] = c["quantile"]
+        if c["share"] is not None:
+            metadata["shareCurve"][field] = c["share"]
+            metadata["shareWeights"][field] = c["weight"]
+    return curves
 
 
 def compute_metadata(gdf: gpd.GeoDataFrame, dev_category_field: str, orig_category_field: str) -> dict:
@@ -247,6 +448,8 @@ def compute_metadata(gdf: gpd.GeoDataFrame, dev_category_field: str, orig_catego
     for field, pct, breaks in compute_render_percentiles(gdf):
         metadata["quantileBreaks"][field] = breaks
         metadata["percentiles"][field] = pct
+    # 101-point count + dollar-weighted CDFs: the frontend's quantiles / equal-share axes.
+    apply_render_curves(metadata, gdf)
 
     # Geographic extent in EPSG:4326 ([minLon, minLat, maxLon, maxLat]). The web
     # client uses this to fit the map to the city instead of hard-coding per-city
@@ -288,9 +491,7 @@ def encode_categoricals(gdf: gpd.GeoDataFrame, metadata: dict) -> None:
     (so parcels AND the per-hex dominant value are encoded with the same mapping).
     """
     groups: dict = {}
-    for field in H3_CATEGORICAL_FIELDS:
-        if field not in gdf.columns:
-            continue
+    for field in categorical_fields(gdf.columns):
         vc = gdf[field].dropna().value_counts()  # descending count
         if vc.empty:
             continue
@@ -363,21 +564,165 @@ def add_region_value_totals(gdf: gpd.GeoDataFrame, metadata: dict) -> None:
     print(f"  region value totals added for: {sorted(groups.keys())}")
 
 
+# Per-column decimals for tile floats (default 2). land_area_acres is the frontend's per-sqft
+# denominator; at 2 decimals (±218 sqft) it badly distorts small lots' $/sqft.
+FLOAT_DECIMALS = {"land_area_acres": 6}
+
+
+# ---- tippecanoe < 2.55 string-pool collision guard --------------------------------------
+# tippecanoe dedups every attribute key and value of a run in one string pool, a search tree
+# ordered by a 64-bit FNV-1a hash of (string, type). Before 2.55.0 ("Fix hash collisions in
+# the string pool") the comparator returned (int)(ahash - bhash), so two DIFFERENT strings
+# whose hashes share their low 32 bits compare equal and the second is stored as the first:
+# a feature silently takes another feature's value, from any attribute. With ~1M distinct
+# values that is ~100 collisions per run (El Paso 2026-11: a hex's $25,943.55 land became
+# another hex's $414,333.41 improvement value, a 56 $/sqft tower). The apt build is 2.49.
+# The guard reproduces tippecanoe's value strings (numbers: shortest round-trip decimal via
+# milo dtoa, type mvt_double=2; strings and keys: type mvt_string=0), finds colliding pairs
+# before the run, and nudges one float of each pair by a few units of its last kept decimal
+# (cents, or 1e-6 acre; URLs get a trailing '#') until no low-32-bit hash is shared. Harmless on fixed tippecanoe versions.
+_FNV_PRIME = np.uint64(1099511628211)
+_FNV_BASIS = np.uint64(14695981039346656037)
+_MVT_STRING, _MVT_DOUBLE = 0, 2
+
+
+def _tippecanoe_number_string(v) -> str:
+    """milo::dtoa_milo as tippecanoe 2.49 writes a parsed GeoJSON number into its pool."""
+    if isinstance(v, (int, np.integer)):
+        return str(int(v))
+    v = float(v)
+    if v == int(v) and abs(v) < 1e21:
+        return str(int(v))
+    r = repr(v)
+    return np.format_float_positional(v, unique=True, trim="-") if "e" in r else r
+
+
+def _fnv1a_low32(strings: list[str], types: np.ndarray) -> np.ndarray:
+    b = [s.encode("utf-8") for s in strings]
+    lens = np.fromiter((len(x) for x in b), dtype=np.int64, count=len(b))
+    width = int(lens.max()) if len(b) else 0
+    h = np.full(len(b), _FNV_BASIS, dtype=np.uint64)
+    if width:
+        arr = np.frombuffer(b"".join(x.ljust(width, b"\0") for x in b),
+                            dtype=np.uint8).reshape(len(b), width)
+    with np.errstate(over="ignore"):
+        for j in range(width):
+            k = j < lens
+            h[k] = (h[k] ^ arr[k, j].astype(np.uint64)) * _FNV_PRIME
+        h = (h ^ types.astype(np.uint64)) * _FNV_PRIME
+    return h & np.uint64(0xFFFFFFFF)
+
+
+def tippecanoe_pool_fixes(columns: dict[str, "pd.Series"]) -> dict[str, dict]:
+    """Return {column: {old_value: new_value}} nudges that leave no two distinct pool strings
+    of one tippecanoe run sharing a low-32-bit hash. `columns` holds every property column of
+    the run (already rounded as written). Float values move by one unit of their kept
+    decimals; URL strings (links) get a trailing '#', which browsers ignore. Keys, ints and
+    other strings are never changed (their colliding partner is nudged instead)."""
+    # (string, type) -> [(col, value, nudge)]; nudge = decimals (float), "url", or None.
+    entries: dict[tuple[str, int], list] = {}
+    for col, s in columns.items():
+        entries.setdefault((str(col), _MVT_STRING), [])
+        if pd.api.types.is_bool_dtype(s):
+            continue
+        is_float = pd.api.types.is_float_dtype(s)
+        dec = FLOAT_DECIMALS.get(col, 2)
+        for v in pd.unique(s.dropna()):
+            if isinstance(v, (bool, np.bool_)):
+                continue
+            if isinstance(v, str):
+                entries.setdefault((v, _MVT_STRING), []).append(
+                    (col, v, "url" if v.startswith(("http://", "https://")) else None))
+            elif isinstance(v, (int, float, np.integer, np.floating)):
+                if isinstance(v, (float, np.floating)) and not np.isfinite(v):
+                    continue
+                entries.setdefault((_tippecanoe_number_string(v), _MVT_DOUBLE), []).append(
+                    (col, v, dec if is_float else None))
+    keys = list(entries)
+    if not keys:
+        return {}
+
+    def low32(k):
+        return int(_fnv1a_low32([k[0]], np.array([k[1]]))[0])
+
+    lo = _fnv1a_low32([k[0] for k in keys], np.array([k[1] for k in keys]))
+    taken: dict[int, tuple[str, int]] = {}
+    clashes: list[tuple[str, int]] = []
+    for k, l in zip(keys, lo.tolist()):
+        if l in taken:
+            clashes.append(k)
+        else:
+            taken[l] = k
+
+    def nudgeable(users):
+        return bool(users) and (all(isinstance(n, int) and not isinstance(n, bool) for *_, n in users)
+                                or all(n == "url" for *_, n in users))
+
+    def candidates(users):
+        if users[0][2] == "url":
+            for n in range(1, 50):
+                yield users[0][1] + "#" * n, (users[0][1] + "#" * n, _MVT_STRING)
+        else:
+            # Nearest first, both directions. FNV's low 32 bits depend only on the low 32 bits
+            # of the running state, so once two prefixes collide every shared suffix does too:
+            # escaping can need the second-last digit to change (at most ~5 units away).
+            step = 10.0 ** -min(n for *_, n in users)
+            base = float(users[0][1])
+            for n in range(1, 50):
+                for sign in (1, -1):
+                    cand = round(base + sign * n * step, 8)
+                    yield cand, (_tippecanoe_number_string(cand), _MVT_DOUBLE)
+
+    fixes: dict[str, dict] = {}
+    unresolved_ex: list[tuple[str, str]] = []
+    for k in clashes:
+        holder = taken[low32(k)]
+        if nudgeable(entries[k]):
+            target = k
+        elif nudgeable(entries.get(holder, [])):
+            target = holder
+        else:
+            unresolved_ex.append((k[0][:60], holder[0][:60]))
+            continue
+        users = entries[target]
+        for cand, ck in candidates(users):
+            cl = low32(ck)
+            # Free slot, or a value already in the pool that owns its slot (merging onto an
+            # existing value adds no new string).
+            if taken.get(cl, ck) == ck:
+                taken[cl] = ck
+                for col, v, _ in users:
+                    fixes.setdefault(col, {})[v] = cand
+                if target is holder:   # k takes over the slot the old holder vacated
+                    taken[low32(k)] = k
+                break
+        else:
+            unresolved_ex.append((k[0][:60], "no free nudge"))
+    n_fixed = sum(len(m) for m in fixes.values())
+    if clashes:
+        print(f"  tippecanoe pool guard: {len(keys):,} distinct strings, {len(clashes)} hash "
+              f"collisions -> {n_fixed} value(s) nudged"
+              + (f", {len(unresolved_ex)} UNRESOLVED: {unresolved_ex[:5]}" if unresolved_ex else ""))
+    return fixes
+
+
 def write_geojson(gdf: gpd.GeoDataFrame, output_path: Path) -> None:
     """Write GeoDataFrame to GeoJSON.
 
-    Round float attributes to 2 decimals first. Full-precision (17-significant-digit)
-    floats across ~100k+ features overflow tippecanoe's per-tile attribute value pool
-    and get mis-encoded — e.g. land_value_per_sqft picking up an unrelated parcel's
-    dollar value, producing false multi-thousand-$/sqft spikes on the map. Rounding
-    collapses the distinct-value explosion; display precision is unaffected. NaN is
-    preserved (written as null); only ±inf is normalized to null.
+    Round float attributes to 2 decimals first (FLOAT_DECIMALS overrides per column) to keep
+    the distinct-value count down, then apply the tippecanoe pool-collision guard above. The
+    'mis-encoded value' spikes once blamed on pool overflow (land_value_per_sqft picking up an
+    unrelated parcel's dollar value) are those hash collisions. NaN is preserved (written as
+    null); only ±inf is normalized to null.
     """
     gdf = gdf.copy()
     geom_col = gdf.geometry.name
     for c in gdf.columns:
         if c != geom_col and pd.api.types.is_float_dtype(gdf[c]):
-            gdf[c] = gdf[c].replace([np.inf, -np.inf], np.nan).round(2)
+            gdf[c] = gdf[c].replace([np.inf, -np.inf], np.nan).round(FLOAT_DECIMALS.get(c, 2))
+    fixes = tippecanoe_pool_fixes({c: gdf[c] for c in gdf.columns if c != geom_col})
+    for c, m in fixes.items():
+        gdf[c] = gdf[c].replace(m)
     gdf.to_file(output_path, driver="GeoJSON")
 
 
@@ -436,6 +781,14 @@ H3_RESOLUTIONS = [7, 8, 10, 11, 12]
 # instead of stretching a coarser band — hexes that subdivide single lots aren't aggregation,
 # just false hex texture, and they cost MORE features than the parcels they proxy.
 H3_ZOOM_BANDS = {7: (0, 6), 8: (7, 8), 10: (9, 9), 11: (10, 11), 12: (12, 12)}
+# County bakes (parquet has `county_fips`; docs/county-primitive.md) use a SCREEN-SIZED ladder
+# instead: one resolution per zoom, each hex ~1-3 px. The city ladder above deliberately goes
+# finer than a pixel (r11 ~25 m edge at z10, where a pixel is ~130 m) so a city reads almost
+# parcel-level; across whole counties that put ~1/5-px hexes in every z9-z12 tile (Collin +
+# Denton, 2026-12: z10 tiles 3.6 MB median, 6.4 MB max, 30 MB for the z10 view). Edge length at
+# ~33°N vs metres per pixel: r6 3.2 km (z<=6), r7 1.2 km (z7-8, ~1 km / 510 m px), r8 460 m
+# (z9, 255 m px), r9 175 m (z10, 128 m), r10 66 m (z11, 64 m), r11 25 m (z12, 32 m).
+COUNTY_H3_ZOOM_BANDS = {6: (0, 6), 7: (7, 8), 8: (9, 9), 9: (10, 10), 10: (11, 11), 11: (12, 12)}
 
 # Rate fields (per-sqft, ratios) -> area-weighted mean across a hex's parcels.
 # NOTE: the per-sqft rates (land/improvement/full_market _per_sqft) are NO LONGER baked — they're
@@ -468,6 +821,23 @@ H3_CATEGORICAL_FIELDS = ["jurisdiction", "council_district", "super_neighborhood
                          "neighborhood_district", "neighborhood", "borough",
                          # St. Louis (City + County): 88 county municipalities + the City.
                          "municipality"]
+# County bakes (data/jurisidictions/region_tagging.py): the standard Census TIGER regions every
+# county parquet carries. Applied ONLY to county bakes (marked by a `county_fips` column) so a
+# legacy city parquet that happens to have e.g. a `county` column re-bakes exactly as before.
+# Keep this list short: each field adds a dominant-value id to every hex.
+# school_district_secondary is opt-in per bake (Illinois); it is skipped where the column is absent.
+# `district` is Oslo's bydel (the first non-US county bake: regions_intl.py).
+COUNTY_BAKE_FIELDS = ["county", "congressional_district", "state_senate", "state_house",
+                      "school_district", "school_district_secondary", "district"]
+
+
+def categorical_fields(columns) -> list[str]:
+    """The region fields to int-encode and carry onto hexes for this parquet."""
+    cols = set(columns)
+    fields = list(H3_CATEGORICAL_FIELDS)
+    if "county_fips" in cols:
+        fields += COUNTY_BAKE_FIELDS
+    return [f for f in fields if f in cols]
 
 
 def plan_h3_ladder(gdf: gpd.GeoDataFrame) -> dict:
@@ -493,17 +863,24 @@ def plan_h3_ladder(gdf: gpd.GeoDataFrame) -> dict:
 
     rep = src.geometry.representative_point()
     cy, cx = float(np.nanmedian(rep.y.to_numpy())), float(np.nanmedian(rep.x.to_numpy()))
-    return plan_h3_ladder_core(len(gdf), median_m2, cy, cx)
+    # H3_LADDER=city|county overrides the choice (bake_cluster.py sets it from Bake.hex_ladder).
+    ladder = os.environ.get("H3_LADDER") or ("county" if "county_fips" in gdf.columns else "city")
+    bands = COUNTY_H3_ZOOM_BANDS if ladder == "county" else H3_ZOOM_BANDS
+    print(f"  H3 ladder: {ladder}")
+    return plan_h3_ladder_core(len(gdf), median_m2, cy, cx, bands=bands)
 
 
-def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float) -> dict:
+def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float,
+                        bands: dict[int, tuple[int, int]] = H3_ZOOM_BANDS) -> dict:
     """Decision core of plan_h3_ladder, on scalar inputs so audit tooling
-    (audit_hex_parcel_handoff.py) can apply the same rule without a full gdf."""
+    (audit_hex_parcel_handoff.py) can apply the same rule without a full gdf. `bands` is the
+    resolution -> (minzoom, maxzoom) table: H3_ZOOM_BANDS for cities, COUNTY_H3_ZOOM_BANDS for
+    county bakes."""
     import h3
 
     fine_cap = int(os.environ.get("H3_FINE_CAP_PARCELS", "1000000"))  # >1M: r10 max (NYC, full counties)
     r12_cap = int(os.environ.get("H3_R12_CAP_PARCELS", "600000"))     # >600k: drop r12, r11 max
-    by_count = [r for r in H3_RESOLUTIONS
+    by_count = [r for r in sorted(bands)
                 if not (n_rows > fine_cap and r > 10)
                 and not (n_rows > r12_cap and r > 11)]
     cy, cx = lat, lng
@@ -514,8 +891,8 @@ def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float) -
     res_list = [r for r in by_count if hex_m2[r] >= median_m2] or by_count[:1]
     median_pruned = [r for r in by_count if r not in res_list]
 
-    default_minzoom = max(mx for _, mx in H3_ZOOM_BANDS.values()) + 1  # 13
-    parcel_minzoom = (min(H3_ZOOM_BANDS[r][0] for r in median_pruned)
+    default_minzoom = max(mx for _, mx in bands.values()) + 1  # 13
+    parcel_minzoom = (min(bands[r][0] for r in median_pruned)
                       if median_pruned else default_minzoom)
 
     return {
@@ -524,7 +901,9 @@ def plan_h3_ladder_core(n_rows: int, median_m2: float, lat: float, lng: float) -
         "parcel_minzoom": parcel_minzoom,
         "median_parcel_m2": median_m2,
         "hex_m2": hex_m2,
+        "center": (cy, cx),
         "median_pruned": median_pruned,
+        "bands": bands,
     }
 
 
@@ -608,6 +987,204 @@ def _h3_pieces_binning(p, resolution, attr_cols, h3):
     return pd.concat(frames, ignore_index=True)
 
 
+
+def _hex_props(row: pd.Series) -> dict:
+    """One hex's properties, rounded as write_geojson rounds (2 dp unless FLOAT_DECIMALS says
+    otherwise); the hex layer is written by hand so it needs the same treatment or hexes show
+    false mega-spikes."""
+    return {k: (None if (isinstance(v, float) and pd.isna(v))
+                else round(v, FLOAT_DECIMALS.get(k, 2)) if isinstance(v, float)
+                else v)
+            for k, v in row.items() if k != "geometry"}
+
+
+def write_h3_layer(gdf: gpd.GeoDataFrame, h3_plan: dict, hex_path: Path,
+                   plus_dir: Path | None = None) -> bool:
+    """Write every H3 band into ONE 'parcels_low' GeoJSON, each feature gated to its zoom band
+    by a per-feature `tippecanoe` member. Returns False when every band is empty.
+
+    Streams: features are written one at a time instead of building one list of ~N dicts with
+    their geometry (that list, ~1.7M hexes for Collin + Denton, ran a 15 GB box out of memory).
+    The pool-collision guard needs every value of every band first, so it runs on compact
+    per-column arrays in a first pass; the second pass re-derives each feature (deterministic),
+    applies the guard's nudges and writes it. Output is byte-identical to the old list build.
+    """
+    import gc
+    from shapely.geometry import mapping
+    # Ladder + handoff decided by plan_h3_ladder() (count caps for county-scale perf,
+    # median-parcel prune for fidelity — see its docstring). The last surviving res
+    # stretches its band to the top of the hex zoom range, so coverage stays full up to the
+    # parcel handoff.
+    res_list = h3_plan["res_list"]
+    overall_max_z = h3_plan["hex_maxzoom"]
+    bands: list[tuple[int, int, int, gpd.GeoDataFrame]] = []
+    for res in res_list:
+        mn, mx = h3_plan.get("bands", H3_ZOOM_BANDS)[res]
+        if res == res_list[-1]:
+            mx = overall_max_z
+        hex_gdf = build_h3_aggregate(gdf, resolution=res)
+        if hex_gdf.empty:
+            print(f"⚠️ H3 r{res} empty; skipping")
+            continue
+        bands.append((res, mn, mx, hex_gdf))
+        print(f"  parcels_low r{res}: {len(hex_gdf):,} hexes (z{mn}-{mx})")
+    if not bands:
+        return False
+
+    # Pass 1: every rounded property value, column-wise (row order = write order; a column a
+    # band lacks is None there, as the old DataFrame-of-dicts made it NaN). A collision-free set
+    # stays collision-free in every per-band subset (the Linux per-band runs) and in the single
+    # all-band run (WSL/Windows).
+    cols: dict[str, list] = {}
+    n = 0
+    for _, _, _, hex_gdf in bands:
+        for _, row in hex_gdf.iterrows():
+            props = _hex_props(row)
+            for k in props:  # first-seen order, as the old DataFrame had: the guard's choice
+                if k not in cols:  # of which colliding value to nudge depends on column order
+                    cols[k] = [None] * n
+            for k, col in cols.items():
+                col.append(props.get(k))
+            n += 1
+    fixes = tippecanoe_pool_fixes({c: pd.Series(v) for c, v in cols.items()})
+    del cols
+    gc.collect()
+
+    # Pass 2: stream the FeatureCollection, same separators as json.dump of the whole thing.
+    # With plus_dir (--hex-plus), each band is ALSO written to its own plus_r<res>.geojson
+    # (same nudged properties, no zoom gate) for build_hex_plus.
+    with open(hex_path, "w") as f:
+        f.write('{"type": "FeatureCollection", "features": [')
+        first = True
+        for res, mn, mx, hex_gdf in bands:
+            pf = open(plus_dir / f"plus_r{res}.geojson", "w") if plus_dir else None
+            if pf:
+                pf.write('{"type": "FeatureCollection", "features": [')
+            pfirst = True
+            for _, row in hex_gdf.iterrows():
+                pr = _hex_props(row)
+                for c, m in fixes.items():
+                    v = pr.get(c)
+                    if isinstance(v, float) and v in m:
+                        pr[c] = m[v]
+                geom = mapping(row.geometry)
+                feat = {"type": "Feature", "tippecanoe": {"minzoom": mn, "maxzoom": mx},
+                        "properties": pr, "geometry": geom}
+                f.write(("" if first else ", ") + json.dumps(feat))
+                first = False
+                if pf:
+                    pf.write(("" if pfirst else ", ") + json.dumps(
+                        {"type": "Feature", "properties": pr, "geometry": geom}))
+                    pfirst = False
+            if pf:
+                pf.write("]}")
+                pf.close()
+        f.write("]}")
+    if plus_dir:
+        h3_plan["auto_bands"] = {r: (mn, mx) for r, mn, mx, _ in bands}
+        _write_hex_plus_gaps(gdf, h3_plan, plus_dir)
+    return True
+
+
+def _write_hex_plus_gaps(gdf: gpd.GeoDataFrame, h3_plan: dict, plus_dir: Path) -> None:
+    """The Detail archive offers every resolution between Auto's coarsest and finest, so the
+    manual size control has no jumps. The city ladder skips r9 (r8 ~200 acres -> r10 ~4 acres,
+    a 50x step; greaterhouston is the only bake on it), so each skipped resolution is
+    aggregated here and written ONLY to plus_r<res>.geojson: Auto's parcels_low layer is not
+    touched. h3_plan["plus_gaps"] maps each to the Auto band start of the next finer
+    resolution, which build_hex_plus uses as its nominal start before the lead and the tile
+    budget trim."""
+    import h3
+    from shapely.geometry import mapping
+    auto = h3_plan["auto_bands"]
+    have = sorted(auto)
+    gaps = [r for r in range(have[0], have[-1]) if r not in auto] if have else []
+    h3_plan["plus_gaps"] = {}
+    for res in gaps:
+        hex_gdf = build_h3_aggregate(gdf, resolution=res)
+        if hex_gdf.empty:
+            continue
+        rows = [_hex_props(row) for _, row in hex_gdf.iterrows()]
+        keys = list(dict.fromkeys(k for pr in rows for k in pr))
+        fixes = tippecanoe_pool_fixes({k: pd.Series([pr.get(k) for pr in rows]) for k in keys})
+        with open(plus_dir / f"plus_r{res}.geojson", "w") as pf:
+            pf.write('{"type": "FeatureCollection", "features": [')
+            for i, (pr, geom) in enumerate(zip(rows, hex_gdf.geometry)):
+                for c, m in fixes.items():
+                    v = pr.get(c)
+                    if isinstance(v, float) and v in m:
+                        pr[c] = m[v]
+                pf.write(("" if i == 0 else ", ") + json.dumps(
+                    {"type": "Feature", "properties": pr, "geometry": mapping(geom)}))
+            pf.write("]}")
+        h3_plan["plus_gaps"][res] = auto[min(r for r in have if r > res)][0]
+        cy, cx = h3_plan["center"]
+        h3_plan["hex_m2"].setdefault(
+            res, float(h3.cell_area(h3.latlng_to_cell(cy, cx, res), unit="m^2")))
+        print(f"  hexplus gap r{res}: {len(hex_gdf):,} hexes (Detail only)")
+
+
+def build_hex_plus(h3_plan: dict, plus_dir: Path, out_pmtiles: Path, out_json: Path,
+                   tippecanoe_bin: str = "tippecanoe", pmtiles_bin: str = "pmtiles",
+                   tile_join_bin: str = "tile-join") -> dict:
+    """PROTOTYPE opt-in archive for the viewer's manual hex-size control (see --hex-plus).
+
+    One tippecanoe run per resolution into its own source-layer `hex_r<res>`, from up to
+    HEX_PLUS_MAX_LEAD zooms before Auto's band start through the parcel handoff. Then the low
+    end is trimmed: the earliest zooms whose heaviest (gzipped) tile is over
+    HEX_PLUS_TILE_BUDGET_KB are deleted, so picking a fine size early never loads a huge tile.
+    Writes a JSON sidecar with each layer's [minzoom, maxzoom], Auto's bands and hex areas."""
+    import sqlite3
+    max_lead = int(os.environ.get("HEX_PLUS_MAX_LEAD", "2"))
+    budget = int(os.environ.get("HEX_PLUS_TILE_BUDGET_KB", "5120")) * 1024
+    top = h3_plan["hex_maxzoom"]
+    auto = h3_plan["auto_bands"]
+    layers: dict[str, list[int]] = {}
+    join = []
+    starts = {r: mn for r, (mn, _mx) in auto.items()}
+    starts.update(h3_plan.get("plus_gaps", {}))  # Detail-only resolutions (no Auto band)
+    for res, mn in sorted(starts.items()):
+        _mx = auto[res][1] if res in auto else None
+        src = plus_dir / f"plus_r{res}.geojson"
+        mb = plus_dir / f"plus_r{res}.mbtiles"
+        lo = max(0, mn - max_lead)
+        subprocess.run([tippecanoe_bin, "-q", "-f", "-o", str(mb), "-t", str(plus_dir), f"-Z{lo}",
+                        f"-z{top}", "--no-tile-size-limit", "--no-feature-limit",
+                        "-l", f"hex_r{res}", str(src)], check=True)
+        con = sqlite3.connect(mb)
+        heavy = dict(con.execute(
+            "select zoom_level, max(length(tile_data)) from tiles group by zoom_level"))
+        first = lo
+        while first < mn and heavy.get(first, 0) > budget:
+            first += 1
+        if first > lo:
+            # tippecanoe's `tiles` is a view over map + images; trim the map rows (orphaned
+            # images are never read by tile-join).
+            con.execute("delete from map where zoom_level < ?", (first,))
+            con.execute("update metadata set value=? where name='minzoom'", (str(first),))
+            con.commit()
+        con.close()
+        layers[str(res)] = [first, top]
+        kb = {z: round(heavy[z] / 1024) for z in sorted(heavy) if z >= first}
+        print(f"  hexplus r{res}: z{first}-{top} ("
+              + (f"Auto z{mn}-{_mx}" if _mx is not None else f"Detail only, nominal z{mn}")
+              + f"); heaviest tile KB by zoom {kb}")
+        join.append(str(mb))
+    cmb = plus_dir / "plus.mbtiles"
+    subprocess.run([tile_join_bin, "-q", "-f", "-pk", "-o", str(cmb), *join], check=True)
+    subprocess.run([pmtiles_bin, "convert", str(cmb), str(out_pmtiles)], check=True,
+                   capture_output=True)
+    side = {
+        "file": out_pmtiles.name,
+        "layers": layers,
+        "autoBands": {str(r): list(b) for r, b in sorted(auto.items())},
+        "hexAcres": {str(r): h3_plan["hex_m2"][r] / 4046.8564224 for r in sorted(starts)},
+        "parcelMinZoom": h3_plan["parcel_minzoom"],
+    }
+    out_json.write_text(json.dumps(side, indent=1))
+    print(f"✅ Hex-plus archive: {out_pmtiles} ({out_pmtiles.stat().st_size / 1e6:.1f} MB) + {out_json.name}")
+    return side
+
 def build_h3_aggregate(gdf: gpd.GeoDataFrame, resolution: int) -> gpd.GeoDataFrame:
     """Aggregate parcels into H3 hexagons at the given resolution.
 
@@ -629,7 +1206,7 @@ def build_h3_aggregate(gdf: gpd.GeoDataFrame, resolution: int) -> gpd.GeoDataFra
 
     rate_fields = [c for c in H3_RATE_FIELDS if c in g.columns]
     total_fields = [c for c in H3_TOTAL_FIELDS if c in g.columns]
-    cat_fields = [c for c in H3_CATEGORICAL_FIELDS if c in g.columns]
+    cat_fields = categorical_fields(g.columns)
     uu_field = H3_CATEGORY_FIELD if H3_CATEGORY_FIELD in g.columns else None
     uu_lv_field = "current_full_land_value" if "current_full_land_value" in g.columns else None
     attr_cols = list(dict.fromkeys(
@@ -677,15 +1254,10 @@ def build_h3_aggregate(gdf: gpd.GeoDataFrame, resolution: int) -> gpd.GeoDataFra
             out["underutilized_land_value"] = grp["_uu_lv"].sum().astype(float)
     out = out.reset_index()
 
-    # Drop negligible-coverage hexes. An edge-clip piece can leave a hex with a covered
-    # `land_area_acres` so tiny that write_geojson's 2-decimal rounding zeroes it — and the
-    # frontend's per-sqft (value / (land_area_acres * 43560)) then divides by ~0, rendering the
-    # hex as an infinite-height tower that's invisible at parcel zoom (real parcels have real
-    # areas). Unrounded these hexes are harmless (both value and area scale with the covered
-    # fraction, so $/sqft equals the covering parcel's own rate) — the artifact is purely the
-    # rounding zeroing the denominator. <0.005 ac (~218 sqft) of covered land is never a whole
-    # parcel (sub-500-sqft remnants are already dropped upstream), so these are spurious slivers
-    # of a parcel's edge — drop them so the rounded denominator can never be 0.
+    # Drop negligible-coverage hexes: an edge-clip piece can leave a hex covering < 0.005 ac
+    # (~218 sqft) of land, which is never a whole parcel (sub-500-sqft remnants are dropped
+    # upstream), just a sliver of a parcel's edge. The cutoff dates from when tiles stored
+    # acreage at 2 decimals, where such a hex's per-sqft denominator rounded to 0.
     if "land_area_acres" in out.columns:
         _la = pd.to_numeric(out["land_area_acres"], errors="coerce").round(2)
         out = out[_la > 0].reset_index(drop=True)
@@ -886,6 +1458,25 @@ def build_pmtiles_h3_wsl_native(
     print(f"PMTiles created: {pmtiles_path}")
 
 
+def split_hex_geojson_by_band(hex_geojson: Path, out_dir: Path) -> list[tuple[Path, int, int]]:
+    """Split the H3 GeoJSON into one file per zoom band, dropping the per-feature
+    `tippecanoe` member (the band becomes the run's -Z/-z instead). Returns
+    [(path, minzoom, maxzoom)] in band order."""
+    with open(hex_geojson) as f:
+        feats = json.load(f)["features"]
+    bands: dict[tuple[int, int], list[dict]] = {}
+    for feat in feats:
+        tz = feat.pop("tippecanoe", {})
+        bands.setdefault((tz.get("minzoom", 0), tz.get("maxzoom", 14)), []).append(feat)
+    out = []
+    for i, ((mn, mx), fs) in enumerate(sorted(bands.items())):
+        p = out_dir / f"parcels_low_band{i}.geojson"
+        with open(p, "w") as f:
+            json.dump({"type": "FeatureCollection", "features": fs}, f)
+        out.append((p, mn, mx))
+    return out
+
+
 def build_pmtiles_h3_native(
     parcels_geojson: Path,
     hex_geojson: Path,
@@ -912,14 +1503,23 @@ def build_pmtiles_h3_native(
             )
     with tempfile.TemporaryDirectory() as td:
         t = Path(td)
-        hexm, parc, cmb = t / "hex.mbtiles", t / "parc.mbtiles", t / "c.mbtiles"
-        runs = [
-            [tippecanoe_bin, "-o", str(hexm), "-t", td, "-Z0", f"-z{hex_maxzoom}",
-             "--no-tile-size-limit", "--no-feature-limit", "-L", f"parcels_low:{hex_geojson}"],
-            [tippecanoe_bin, "-o", str(parc), "-t", td, f"-Z{parcel_minzoom}", "-z14",
-             "--no-tile-size-limit", "--no-feature-limit", "-l", "parcels", str(parcels_geojson)],
-        ]
-        join_inputs = [str(hexm), str(parc)]
+        parc, cmb = t / "parc.mbtiles", t / "c.mbtiles"
+        # One tippecanoe run PER H3 zoom band (-Z/-z from the band) instead of one run gated by
+        # per-feature `tippecanoe: {minzoom, maxzoom}` members: some tippecanoe builds (Ubuntu's
+        # 2.49 package) collapse a layer to ONE feature per tile when that member is present
+        # (Arlington, 2026-11: 1 hex per tile instead of 13k). tile-join then merges the bands
+        # back into the single `parcels_low` layer, so the output is the same on any version.
+        runs, join_inputs = [], []
+        for i, (band_path, mn, mx) in enumerate(split_hex_geojson_by_band(hex_geojson, t)):
+            hexm = t / f"hex{i}.mbtiles"
+            runs.append([tippecanoe_bin, "-o", str(hexm), "-t", td, f"-Z{mn}", f"-z{mx}",
+                         "--no-tile-size-limit", "--no-feature-limit", "-l", "parcels_low",
+                         str(band_path)])
+            join_inputs.append(str(hexm))
+        runs.append([tippecanoe_bin, "-o", str(parc), "-t", td, f"-Z{parcel_minzoom}", "-z14",
+                     "--no-tile-size-limit", "--no-feature-limit", "-l", "parcels",
+                     str(parcels_geojson)])
+        join_inputs.append(str(parc))
         if under_geojson is not None:
             underm = t / "under.mbtiles"
             runs.append(
@@ -1046,6 +1646,14 @@ def main() -> None:
     print("=" * 60)
     gdf = gpd.read_parquet(parquet_path)
     print(f"Loaded {len(gdf):,} features")
+    # Tiles are public: drop owner/mailing-name columns even if an upstream build kept them.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jurisidictions"))
+    from publish_guard import strip_pii
+    gdf = strip_pii(gdf)
+    if "county_fips" not in gdf.columns:
+        # Print-only reminder; the bake is unchanged. Bulk tooling re-bakes are not a trigger.
+        print("NOTE: legacy single-city bake. If you are changing this city's DATA (new roll, data fix, "
+              "overlapping request), migrate it to a county bake instead: .claude/skills/add-city/SKILL.md §0.")
 
     # Drop sub-500-sqft sliver remnants before building BOTH layers + metadata, so the
     # low-zoom hex aggregate matches the frontend-filtered detail layer. A remnant's
@@ -1128,6 +1736,8 @@ def main() -> None:
           f"{len(metadata['categories']['refined'])} refined categories")
     if h3_plan:
         metadata["parcelMinZoom"] = h3_plan["parcel_minzoom"]
+    # Per-region colour curves (sidecar file), while the region fields still hold names.
+    region_curves_path = write_region_curves(gdf, metadata, parquet_path.parent / metadata_filename)
     # Integer-encode the categorical region fields (shrinks tiles; see encode_categoricals).
     # In place on gdf so parcels AND the per-hex dominant value share one id<->name mapping.
     encode_categoricals(gdf, metadata)
@@ -1178,7 +1788,8 @@ def main() -> None:
         # Per-sqft rates are computed client-side from value + land_area_acres, so they're NOT
         # written to the parcel/under tiles (kept in `gdf` above only for compute_metadata's
         # stats/breaks + the hex Σ apportioning). Dropping these continuous floats is the win.
-        DROP_FROM_TILES = ["land_value_per_sqft", "improvement_value_per_sqft", "full_market_value_per_sqft"]
+        DROP_FROM_TILES = ["land_value_per_sqft", "improvement_value_per_sqft", "full_market_value_per_sqft",
+                           "land_value_per_sqm"]  # metric cities (main.ts derives it per m²)
         slim = lambda g: g.drop(columns=[c for c in DROP_FROM_TILES if c in g.columns])
 
         # Convert parquet to GeoJSON
@@ -1200,40 +1811,11 @@ def main() -> None:
             # gated to its zoom band via a per-feature `tippecanoe` member, so only
             # the right resolution renders at each zoom. The viz keeps a single
             # low-zoom layer and hands off to real parcels at parcelMinZoom.
-            from shapely.geometry import mapping
             hex_path = tmp / "parcels_low.geojson"
-            feats: list[dict] = []
-            # Ladder + handoff decided by plan_h3_ladder() (count caps for county-scale perf,
-            # median-parcel prune for fidelity — see its docstring). The last surviving res
-            # stretches its band to the top of the hex zoom range (the `res == res_list[-1]`
-            # block below), so coverage stays full up to the parcel handoff.
-            res_list = h3_plan["res_list"]
-            overall_max_z = h3_plan["hex_maxzoom"]
-            for res in res_list:
-                mn, mx = H3_ZOOM_BANDS[res]
-                if res == res_list[-1]:
-                    mx = overall_max_z
-                hex_gdf = build_h3_aggregate(gdf, resolution=res)
-                if hex_gdf.empty:
-                    print(f"⚠️ H3 r{res} empty; skipping")
-                    continue
-                for _, row in hex_gdf.iterrows():
-                    # Round floats to 2 dp — same tippecanoe value-pool overflow as the
-                    # parcel layer (see write_geojson); the hex layer is written by hand
-                    # here so it needs the same treatment or hexes show false mega-spikes.
-                    props = {k: (None if (isinstance(v, float) and pd.isna(v))
-                                 else round(v, 2) if isinstance(v, float) else v)
-                             for k, v in row.items() if k != "geometry"}
-                    feats.append({
-                        "type": "Feature",
-                        "tippecanoe": {"minzoom": mn, "maxzoom": mx},
-                        "properties": props,
-                        "geometry": mapping(row.geometry),
-                    })
-                print(f"  parcels_low r{res}: {len(hex_gdf):,} hexes (z{mn}-{mx})")
-            if feats:
-                with open(hex_path, "w") as f:
-                    json.dump({"type": "FeatureCollection", "features": feats}, f)
+            plus_dir = (tmp / "hexplus") if args.hex_plus else None
+            if plus_dir:
+                plus_dir.mkdir()
+            if write_h3_layer(gdf, h3_plan, hex_path, plus_dir=plus_dir):
                 layer_specs.append(("parcels_low", hex_path))
                 aggregate_count = 1
         else:
@@ -1250,6 +1832,12 @@ def main() -> None:
             print(f"✅ Created {aggregate_count} aggregate layer(s)")
         else:
             print("⚠️ Aggregate layers empty; continuing with parcels only")
+
+        # Everything below runs tippecanoe on the files just written; the parcel frames would
+        # otherwise sit in this process's memory the whole time (a county bake's ~1M parcels).
+        del gdf, under_gdf
+        import gc
+        gc.collect()
 
         if args.h3 and aggregate_count:
             # H3: hexes (z0..hex_maxzoom, incl. underutilized_pct) + full parcels
@@ -1278,6 +1866,12 @@ def main() -> None:
         else:
             create_mbtiles(geojson_path, mbtiles_path, args.tippecanoe, layer_specs=layer_specs, use_wsl=False)
             convert_mbtiles_to_pmtiles(mbtiles_path, pmtiles_path, args.pmtiles, use_wsl=False)
+
+        if args.h3 and args.hex_plus and aggregate_count:
+            stem = pmtiles_filename[:-len(".pmtiles")].removesuffix("-parcels")
+            build_hex_plus(h3_plan, plus_dir, parquet_path.parent / f"{stem}-hexplus.pmtiles",
+                           parquet_path.parent / f"{stem}-hexplus.json",
+                           args.tippecanoe, args.pmtiles)
 
     print(f"✅ PMTiles created: {pmtiles_path}")
     tighten_pmtiles_header_bounds(pmtiles_path, metadata.get("bounds"), args.pmtiles)
@@ -1308,6 +1902,8 @@ def main() -> None:
 
         upload_file(container_client, pmtiles_path, pmtiles_filename, args.overwrite)
         upload_file(container_client, metadata_path, metadata_filename, args.overwrite)
+        if region_curves_path:
+            upload_file(container_client, region_curves_path, region_curves_path.name, args.overwrite)
 
         print("=" * 60)
         print("✅ Conversion complete!")

@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the albuquerquemetro county bake (Bernalillo County; docs/county-primitive.md). Data fields come from src/bakes/albuquerquemetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'albuquerque' city is untouched.",
+    "Values are the Bernalillo County Assessor parcel layer (assessormap.bernco.gov; run_albuquerque.build(county=True))."
+  ],
+  "displayName": "Bernalillo County",
+  "state": "nm",
+  "kind": "county",
+  "bake": "albuquerquemetro",
+  "focus": {
+    "field": "county",
+    "value": "Bernalillo County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -106.6733,
+    35.0443
+  ]
+}
