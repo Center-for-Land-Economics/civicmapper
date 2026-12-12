@@ -6,7 +6,7 @@
  "state": "md",
  "filename": "baltimoremetro-md-parcels.parquet",
  "pmtilesFilename": "baltimoremetro-md-parcels.pmtiles",
- "pmtilesVersion": "2026-12-11-regioncurves",
+ "pmtilesVersion": "2026-12-12-gdb",
  "parkingFilename": "baltimoremetro-md-parking-lots.parquet",
  "parkingVersion": "2026-12-09-legacy",
  "counties": [
