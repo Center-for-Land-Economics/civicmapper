@@ -80,6 +80,34 @@ note(fig, "24 months of sales time-adjusted to mid-2025, IAAO-trimmed (n=3,574).
 fig.savefig(FIG / "vertical_equity.png"); plt.close(fig)
 
 
+# 2b. neighbourhood stratum study (MAftM) --------------------------------------
+nb = pd.read_csv(TAB / "vertical_equity_neighbourhood_strata.csv")
+x = nb[nb.study == "1-3 family, h8, 10 strata"]
+meta = R["nbhd_strata"]["meta"]["1-3 family, h8, 10 strata"]
+fig, axs = plt.subplots(1, 2, figsize=(9, 3.8))
+ax = axs[0]
+ax.axhline(med, color=AXIS, lw=1)
+ax.vlines(x.stratum, x.ci_lo, x.ci_hi, color=BLUE, lw=2)
+ax.plot(x.stratum, x.median_ratio, "o", color=BLUE, ms=6, mec=SURF, mew=1.5)
+ax.set_ylabel("median ratio (95% CI)"); ax.set_title(f"Level (gray line: all sales, {med:.2f})")
+ax = axs[1]
+ax.plot(x.stratum, x.cod, "o-", color=BLUE, lw=2, ms=6, mec=SURF, mew=1.5)
+ax.axhline(15, color=AXIS, lw=1)
+ax.text(0.7, 14.4, "IAAO residential COD 15", fontsize=8, color=INK2, ha="left", va="top")
+ax.set_ylim(0, 35); ax.set_ylabel("COD"); ax.set_title("Uniformity")
+for ax in axs:
+    ax.set_xticks(range(1, 11))
+    ax.set_xlabel("neighbourhood price decile (1 = cheapest)")
+fig.suptitle("Neighbourhood stratum study: richer neighbourhoods are assessed closer to market",
+             x=0.01, ha="left", fontweight="bold", y=1.03)
+lo, hi = x.nbhd_median_price_lo.min(), x.nbhd_median_price_hi.max()
+note(fig, f"1-3 family sales, 24 months, time-adjusted to mid-2025, IAAO-trimmed. Neighbourhoods are H3 res 8 hexes "
+          f"with >= 15 sales ({meta['hexes']} hexes, {meta['sales_used']:,} sales), ranked by median sale price "
+          f"(\\${lo/1e3:.0f}k to \\${hi/1e3:.0f}k) into deciles of hexes. Timing check: hex price level vs median days "
+          f"since sale, Spearman {meta['timing_spearman_price_vs_days_since_sale']:.2f}.")
+fig.savefig(FIG / "vertical_equity_neighbourhood.png"); plt.close(fig)
+
+
 # hex map helper ------------------------------------------------------------
 def hexmap(ax, cells, vals, cmap, norm):
     lat0 = 43.16

@@ -126,7 +126,47 @@ What it does:
 Before this goes outside the Center, ask the city or ORPTS how sale prices entered the 2024
 values. Rochester's assessment pages are not reachable from this environment.
 
-### 3. Vertical equity: ambiguous
+### 3. Vertical equity: progressive between neighbourhoods, unclear within them
+
+**Stratum study by neighbourhood median price (MAftM).** This is the main test.
+
+![neighbourhood stratum study](figures/vertical_equity_neighbourhood.png)
+
+- **Method.** Neighbourhoods are H3 res-8 hexes with at least 15 sales: 82 hexes and
+  3,358 of 3,574 sales. They are ranked by median time-adjusted sale price ($78k–$476k)
+  and cut into ten strata of about 8 hexes each. Each sale's ratio is pooled into its
+  neighbourhood's stratum.
+- **Why it matters.** A sale's stratum is set by its neighbours' prices, not its own. Its
+  own price error therefore does not sort it, which removes most of the false
+  regressivity that comes from sorting sales by their own price.
+
+What it shows (`tables/vertical_equity_neighbourhood_strata.csv`):
+
+- **Level rises with neighbourhood price.**
+  - Strata 1–4 sit at 0.74–0.79; stratum 3 is lowest at 0.737 (CI 0.71–0.77).
+  - Strata 5–9 sit at 0.78–0.82.
+  - The richest stratum is at 0.902 (CI 0.87–0.93).
+
+  This is the opposite of the classic regressive pattern: owners in cheaper neighbourhoods
+  are assessed at a smaller share of market value than owners in the richest ones. It fits
+  §1 and §4. Values are frozen at 2023 prices, and cheaper neighbourhoods have appreciated
+  more since.
+- **Uniformity falls with neighbourhood price.** COD runs 27–31 in the four cheapest
+  strata and 15–17 in the three richest. On the handbook's fairness axis that is a problem
+  in its own right: valuations in poorer neighbourhoods are about twice as erratic.
+- **Robust to the choices made:**
+  - 1-family homes alone: 0.74–0.80 in the cheap strata, 0.889 in the richest.
+  - Quintiles: 0.78, 0.76, 0.81, 0.80, 0.86.
+  - Larger H3 res-7 areas: 0.78, 0.78, 0.78, 0.84, 0.84.
+- **Timing check (MAftM false-positive scenario 3).** Neighbourhood price level is
+  unrelated to how long ago its homes sold (Spearman -0.01, p = 0.90). Prices are also
+  time-adjusted, so the pattern is not a timing artefact.
+
+The cheapest stratum (0.79) is a little above strata 2–3. Its confidence interval is wide
+(0.75–0.85), and it is where MAftM's false positives (mis-coded vacant and multi-parcel
+sales) would concentrate, so it is not read as a tippy tail.
+
+**Individual-sale strata, PRD and PRB.**
 
 ![vertical equity](figures/vertical_equity.png)
 
@@ -136,24 +176,22 @@ The two sortings disagree in the way their known biases predict:
   1.10 and the middle at 0.73.
 - **Sorted by AV,** ratios rise steadily from 0.68 to 0.92.
 
-The trimmed PRB, which uses a value proxy meant to cancel both biases, is close to zero
-for 1-family homes. The untrimmed PRB is -0.137.
+The trimmed PRB is close to zero for 1-family homes; untrimmed, it is -0.137.
 
-So the evidence on vertical equity rests on what happens to the cheapest sales, and that
-in turn depends on sales validation. With no validity codes, this pilot cannot settle it.
+Read with the neighbourhood study, the high ratios on the cheapest individual sales are
+not a neighbourhood effect. Cheap neighbourhoods are, if anything, under-assessed. The
+high ratios come from individual cheap sales within neighbourhoods. That is either
+genuine over-assessment of the worst houses on each street, or unvalidated sales (distressed,
+non-market, mis-coded vacant). With no validity codes, this pilot cannot tell which.
 
-Rochester is the place to test whether the IAAO trim hides regressivity at the bottom of
-the market. That is a methods question for MAftM.
-
-### 4. Level varies by place, and is lower where prices are lower
+### 4. Level varies by place
 
 ![level by place](figures/level_by_place.png)
 
-- **Spread.** Across 82 H3 r8 hexes with at least 15 sales, median ratios run 0.71–0.89
-  (10th–90th percentile).
-- **Direction.** Hex level rises with hex median price (Spearman ρ = 0.44, p < 0.001). The
-  cheaper neighbourhoods have appreciated faster since 2023 and are now under-assessed
-  relative to the rest.
+- **Spread.** Across the same 82 hexes, median ratios run 0.71–0.89 (10th–90th
+  percentile).
+- **Direction.** Hex level rises with hex median price (Spearman ρ = 0.44, p < 0.001).
+  The map shows where the neighbourhood strata in §3 lie.
 - **Why.** A roll left unrevised for three years drifts apart by place in this way; the
   remedy is annual reassessment.
 
@@ -230,8 +268,11 @@ Other land observations:
 1. **Test for chasing before trusting any ratio study.** Look for an exact price × factor
    match on the jurisdiction's own sales. It costs one script and found the biggest story
    here. Add it to the roll-only sweep wherever sales are on the parcel layer.
-2. **Report untrimmed as well as trimmed vertical-equity statistics.** In Rochester the
-   IAAO trim turns a clearly regressive PRB into a neutral one.
+2. **Lead vertical equity with the neighbourhood stratum study.** It is cheap, avoids the
+   sorting bias of individual-price strata, and on its own separated two stories that PRB
+   blurs: progressive between neighbourhoods, and high ratios on cheap sales within them.
+   Also report untrimmed as well as trimmed PRB; in Rochester the IAAO trim turns a clearly
+   regressive PRB into a neutral one.
 3. **Run the improvement HUS with and without location.** The gap between the two is a
    direct, sales-free measure of location leaking into buildings. It runs on any roll that
    has building attributes, even in non-disclosure states.

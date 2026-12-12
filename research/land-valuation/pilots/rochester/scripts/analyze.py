@@ -175,6 +175,37 @@ rho, pv = stats.spearmanr(hp.mp, hp.mr)
 R["hex_level"]["spearman_price_vs_ratio"] = rho
 R["hex_level"]["spearman_p"] = pv
 
+# neighbourhood stratum study (MAftM): strata are neighbourhoods ranked by their
+# median (time-adjusted) sale price, not individual sales. A sale's stratum is set
+# by its neighbours' prices, so its own price error does not sort it, which removes
+# most of the regressivity bias of sorting by the sale's own price. H3 hexes stand
+# in for neighbourhoods; hexes need >= 15 sales for a stable median.
+res["days"] = (LAST - res.sale_date).dt.days
+nb_rows, nb_meta = [], {}
+for res_h, ntiers in [("h8", 10), ("h8", 5), ("h7", 5)]:
+    for model, x0 in [("1-3 family", res), ("1-family", res[res.grp == "1-family"])]:
+        if model == "1-family" and (res_h, ntiers) != ("h8", 10):
+            continue
+        hp2 = x0.groupby(res_h).agg(n=("r", "size"), mp=("price_adj", "median"),
+                                    days=("days", "median"))
+        hp2 = hp2[hp2.n >= 15].copy()
+        hp2["tier"] = pd.qcut(hp2.mp, ntiers, labels=False) + 1
+        x = x0.merge(hp2[["tier", "mp"]], left_on=res_h, right_index=True)
+        key = f"{model}, {res_h}, {ntiers} strata"
+        rt = stats.spearmanr(hp2.mp, hp2.days)
+        nb_meta[key] = {"hexes": len(hp2), "sales_used": len(x), "sales_eligible": len(x0),
+                        "timing_spearman_price_vs_days_since_sale": rt[0], "timing_p": rt[1]}
+        for t, g in x.groupby("tier"):
+            r = g.r.to_numpy(); lo, hi = median_ci(r)
+            nb_rows.append({"study": key, "stratum": t, "hexes": int((hp2.tier == t).sum()),
+                            "sales": len(g), "nbhd_median_price_lo": hp2.mp[hp2.tier == t].min(),
+                            "nbhd_median_price_hi": hp2.mp[hp2.tier == t].max(),
+                            "median_ratio": np.median(r), "ci_lo": lo, "ci_hi": hi, "cod": cod(r),
+                            "median_days_since_sale": g.days.median()})
+nb = pd.DataFrame(nb_rows)
+nb.to_csv(TAB / "vertical_equity_neighbourhood_strata.csv", index=False)
+R["nbhd_strata"] = {"meta": nb_meta, "rows": nb.round(4).to_dict("records")}
+
 
 # ---------------------------------------------------------------- HUS / CHD
 def chd_table(x, keys, metric, min_n=15):
@@ -401,4 +432,5 @@ print(json.dumps(clean({k: R[k] for k in ["funnel", "monthly_price_trend_pct", "
 print(rs.round(3).to_string()); print(hu.round(2).to_string()); print(vr.round(3).to_string())
 print(lsq.round(3).to_string()); print(lrr.round(3).to_string())
 print(pd.Series(R["land_independence"]["coef"]).to_string())
+print(nb.round(3).to_string()); print(json.dumps(clean(nb_meta), indent=1))
 print(json.dumps(clean(R["chasing"]), indent=1)); print(hz.round(3).to_string()); print(R["chasing_cod"])
