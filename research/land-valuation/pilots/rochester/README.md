@@ -296,7 +296,7 @@ Four separate land tests point the same way.
 | test | result |
 |---|---|
 | Roll land share | Land is 8.3% of total AV citywide, and 6.7% at the median 1-family home (10th–90th percentile 4.0–11.1%). |
-| Land-share stratum study (`land_share_strata.png`) | Within the same hex, homes in the top land-share quintile sell for 1.09× AV relative to the hex median; the bottom quintile sells for 0.95×. Median regression of price/AV on land share: b_L / b_I = 2.8 (slope CI excludes 0). |
+| Land-share stratum study (`land_share_strata.png`) | Within the same hex, homes in the top land-share quintile sell for 1.10× AV relative to the hex median; the bottom quintile sells for 0.95× (hexes with ≥15 sales). Median regression of price/AV on land share: b_L / b_I = 3.1 (slope CI excludes 0). |
 | No-intercept land regression, MAftM / *Fundamentals of Mass Appraisal* (`land_share_roll_vs_sales.png`) | Citywide, price = 4.72 × land AV + 0.99 × improvement AV. That implies land is about **23%** of value, against 6% on the roll. Each of the 16 H3 r7 areas lies between 17% and 39%. |
 | Land independence (`tables/land_independence.csv`) | Within land clusters, land $/sqft barely moves with building size, age, grade or condition (within-R² 0.008). Land is not contaminated by building traits. The problem is its level, not its form. |
 
@@ -341,7 +341,8 @@ Other land observations:
    direct, sales-free measure of location leaking into buildings. It runs on any roll that
    has building attributes, even in non-disclosure states.
 4. **Every land test needed only the parcel layer, building attributes and last sale.**
-   Wake County (NC, a disclosure state, now on `develop`) is the obvious second pilot.
+   Wake County (NC, a disclosure state) is the second pilot: `../wake/`. Both run the
+   shared suite in `../../suite/`.
 
 ## Reproduce
 

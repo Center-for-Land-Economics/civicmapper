@@ -6,7 +6,8 @@ Usage: python fetch.py <raw_dir>
    current roll, the final rolls before the 2024 and 2020 reappraisals, the
    qualified-sales file (24 months) and the 2026 residential report. Saved as
    downloaded (.xlsx); xl2pq-style conversion to parquet is done in prep.py.
-2. Parcel centroids (WGS84) from Wake GIS, keyed by REID and PIN_NUM. No owner
+2. Parcel centroids (WGS84), computed from lightly simplified polygons, from Wake GIS
+   (the layer ignores returnCentroid), keyed by REID and PIN_NUM. No owner
    fields are requested.
 """
 import json
@@ -45,13 +46,26 @@ if not out.exists():
                                          "f": "json"}).json()["objectIds"])
     chunks = [ids[i:i + 1000] for i in range(0, len(ids), 1000)]
 
+    def centroid(g):
+        """Area-weighted centroid of the polygon's rings (holes count negative)."""
+        if not g or not g.get("rings"):
+            return {"lon": None, "lat": None}
+        A = cx = cy = 0.0
+        for ring in g["rings"]:
+            for (x0, y0), (x1, y1) in zip(ring, ring[1:]):
+                c = x0 * y1 - x1 * y0
+                A += c; cx += (x0 + x1) * c; cy += (y0 + y1) * c
+        if abs(A) < 1e-14:
+            xs = [p[0] for r in g["rings"] for p in r]; ys = [p[1] for r in g["rings"] for p in r]
+            return {"lon": sum(xs) / len(xs), "lat": sum(ys) / len(ys)}
+        return {"lon": cx / (3 * A), "lat": cy / (3 * A)}
+
     def one(c):
         js = get("POST", GIS, data={"objectIds": ",".join(map(str, c)),
                                     "outFields": "OBJECTID,REID,PIN_NUM,CALC_AREA",
-                                    "returnGeometry": "false", "returnCentroid": "true",
-                                    "outSR": 4326, "f": "json"}).json()
-        return [{**x["attributes"], "lon": (x.get("centroid") or {}).get("x"),
-                 "lat": (x.get("centroid") or {}).get("y")} for x in js["features"]]
+                                    "returnGeometry": "true", "maxAllowableOffset": 0.00005,
+                                    "geometryPrecision": 6, "outSR": 4326, "f": "json"}).json()
+        return [{**x["attributes"], **centroid(x.get("geometry"))} for x in js["features"]]
 
     with ThreadPoolExecutor(6) as ex:
         rows = [r for part in ex.map(one, chunks) for r in part]

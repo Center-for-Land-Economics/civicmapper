@@ -13,6 +13,8 @@ parcels  one row per parcel (the roll)
   sqft, yr_built     float living area and year built (residential groups)
   cfg["phys"] cols         building descriptors for improvement clusters (style, grade ...)
   front, depth       float optional; frontage tests are skipped without them
+cfg["land_groups"]         residential groups used in the land tests (default: res_groups;
+                           leave out groups valued without land, such as condos)
 
 sales    one row per sale, already limited to the sales the adapter trusts
   pid, sale_date, price    (values are taken from the parcel frame by pid unless the
@@ -166,7 +168,8 @@ def run(parcels, sales, cfg, out):
     funnel.append((f"...sold in the {cfg['window_months']} months to " + R["last_sale"], len(s)))
     for lab, col in cfg["sale_filters"]:
         s = s[s[col]]; funnel.append(("..." + lab, len(s)))
-    vac = s[s.grp.str.startswith("Vacant") & (s.price >= cfg["min_price_vacant"])].copy()
+    vac = s[s.grp.str.startswith("Vacant") & (s.price >= cfg["min_price_vacant"])
+            & ~s.new_bldg.fillna(False).astype(bool)].copy()
     s = s[~s.grp.str.startswith("Vacant") & (s.price >= cfg["min_price"])]
     funnel.append((f"...improved, price >= ${cfg['min_price']:,}", len(s)))
     s = s[~s.new_bldg.fillna(False).astype(bool)]
@@ -364,7 +367,8 @@ def run(parcels, sales, cfg, out):
                          "hex_effect_p90": float(np.exp(hm.dev.quantile(.9)))}
 
     # ------------------------------------------------------------ land tests
-    lr = d[d.grp.isin(RES) & (d.L > 0) & (d.lot_sqft > 500)].copy()
+    LG = cfg.get("land_groups", RES)          # groups whose land is valued separately
+    lr = d[d.grp.isin(LG) & (d.L > 0) & (d.lot_sqft > 500)].copy()
     if has_front:
         lr = lr[(lr.front > 10) & (lr.depth > 20)]
         # 1. which land unit? elasticity to frontage, depth and area within H3 r9
@@ -399,8 +403,11 @@ def run(parcels, sales, cfg, out):
     pd.DataFrame({"coef": f3.params, "se": f3.bse, "p": f3.pvalues}).to_csv(TAB / "land_independence.csv")
 
     # 3. land-share stratum study: price/AV by land-share quintile, raw and within place
-    ls = res.copy()
+    ls = res[res.grp.isin(LG)].copy()
     ls["inv"] = ls.price_adj / ls["T"]
+    # within place: price/AV relative to the hex median, hexes with >= 15 sales only
+    # (in a hex with one or two sales the ratio to its own median is 1.0 by construction)
+    ls = ls[ls.groupby("h8").inv.transform("size") >= 15].copy()
     ls["inv_loc"] = ls.inv / ls.groupby("h8").inv.transform("median")
     ls["q"] = pd.qcut(ls.land_share, 5, labels=False) + 1
     lsq = ls.groupby("q").agg(n=("inv", "size"), lo_share=("land_share", "min"),
@@ -415,7 +422,8 @@ def run(parcels, sales, cfg, out):
 
     # 4. no-intercept land regression price ~ L + I, county-wide and by H3 r7
     lrr = []
-    for h, x in [(cfg.get("area_label", "citywide"), res)] + list(res.groupby("h7")):
+    rl_ = res[res.grp.isin(LG)]
+    for h, x in [(cfg.get("area_label", "citywide"), rl_)] + list(rl_.groupby("h7")):
         if len(x) < 60: continue
         f = sm.OLS(x.price_adj, x[["L", "I"]]).fit(cov_type="HC1")
         lrr.append({"area": h, "n": len(x), "b_L": f.params["L"], "b_L_se": f.bse["L"],
@@ -435,7 +443,7 @@ def run(parcels, sales, cfg, out):
     R["land_total_share"] = d.L.sum() / d["T"].sum()
     ld.groupby("h9").agg(n=("land_psf", "size"), land_psf=("land_psf", "median")).reset_index() \
       .to_csv(TAB / "land_psf_by_h3r9.csv", index=False)
-    rl = ld[ld.grp.isin(RES)]
+    rl = ld[ld.grp.isin(LG)]
     R["land_psf_by_lot_tier"] = rl.groupby("lot_tier").agg(
         n=("land_psf", "size"), lot_lo=("lot_sqft", "min"), lot_hi=("lot_sqft", "max"),
         median_psf=("land_psf", "median")).round(3).to_dict("records")

@@ -1732,52 +1732,52 @@
  "land_share_strata": [
   {
    "q": 1,
-   "n": 715,
-   "lo_share": 0.0,
-   "hi_share": 0.0452,
-   "price_to_av": 1.131,
-   "price_to_av_within_place": 0.9479
+   "n": 672,
+   "lo_share": 0.0024,
+   "hi_share": 0.0455,
+   "price_to_av": 1.1258,
+   "price_to_av_within_place": 0.946
   },
   {
    "q": 2,
-   "n": 715,
-   "lo_share": 0.0452,
-   "hi_share": 0.0586,
-   "price_to_av": 1.195,
-   "price_to_av_within_place": 0.9803
+   "n": 671,
+   "lo_share": 0.0455,
+   "hi_share": 0.0588,
+   "price_to_av": 1.1914,
+   "price_to_av_within_place": 0.9775
   },
   {
    "q": 3,
-   "n": 714,
-   "lo_share": 0.0586,
-   "hi_share": 0.072,
-   "price_to_av": 1.2627,
+   "n": 672,
+   "lo_share": 0.0588,
+   "hi_share": 0.0726,
+   "price_to_av": 1.2643,
    "price_to_av_within_place": 1.0
   },
   {
    "q": 4,
-   "n": 715,
-   "lo_share": 0.0721,
-   "hi_share": 0.0911,
-   "price_to_av": 1.3131,
+   "n": 671,
+   "lo_share": 0.0726,
+   "hi_share": 0.0914,
+   "price_to_av": 1.3152,
    "price_to_av_within_place": 1.0212
   },
   {
    "q": 5,
-   "n": 715,
-   "lo_share": 0.0912,
+   "n": 672,
+   "lo_share": 0.0914,
    "hi_share": 0.3093,
-   "price_to_av": 1.417,
-   "price_to_av_within_place": 1.0944
+   "price_to_av": 1.4267,
+   "price_to_av_within_place": 1.0996
   }
  ],
  "land_share_regression": {
-  "b_I": 0.89726,
-  "b_L": 2.50817,
-  "bL_over_bI": 2.79535,
+  "b_I": 0.8825,
+  "b_L": 2.70317,
+  "bL_over_bI": 3.06309,
   "ci": [
-   1.29318,
-   1.92864
+   1.47519,
+   2.16615
   ]
  },
  "land_regression": [
