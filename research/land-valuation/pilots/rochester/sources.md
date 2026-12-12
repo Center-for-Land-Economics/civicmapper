@@ -17,14 +17,12 @@ Read 2026-12-12. Copies are kept outside the repo; these are the originals.
 | NYS ORPTS, Sales Exclusion Criteria, 2010 ([PDF](https://tax.ny.gov/pdf/publications/orpts/sales/salesexclusioncriteria2.pdf)) | The state's rules for arm's-length and ratio-usable sales: the validation a SalesWeb pull would apply. |
 
 **Not reachable from this session.** These hosts are still blocked: `www.cityofrochester.gov`
-(the bare host redirects to it), `swcf.tax.ny.gov` (the SalesWeb app, which holds the RP-5217 sales), `monroecounty.gov`,
+(the bare host redirects to it), `monroecounty.gov`,
 `archive.org`, and `web.archive.org` (its connections reset). The documents still unread:
 
 - the city's reassessment Q&A brochures;
 - the roll download page;
 - the valuation-date page;
-- the RP-5217 sales in SalesWeb. The field list, with the arm's-length and COD/RAR
-  usability flags, is readable at `www.tax.ny.gov/pit/property/saleswebdata/`.
 
 Web-search snippets of those pages, not yet checked against the pages themselves, say the
 following:
@@ -34,3 +32,17 @@ following:
 - the next reassessment is for the 2028–29 tax year;
 - the city uses "computer-assisted appraisal techniques" followed by staff field review of
   about 65,000 parcels, July–November 2023.
+
+## State sales file (read 2026-12-12)
+
+- **Sales Web**, ORPTS Municipal Data Portal: `https://pad.tax.ny.gov/` (the old `swcf.tax.ny.gov`
+  name no longer serves it). The app's search API is
+  `/api/nimu-pad-sales-web/SALESWEBUC/fetchSalesWebData`, filtered to SWIS 261400 by half-year,
+  with separate pulls filtered by `armsLength`, `codUsable` and `rarUsable` = Y to tag each sale.
+  Field index: `www.tax.ny.gov/pit/property/saleswebdata/`. Buyer and seller names are dropped in
+  memory. `totalAvAmt` is 0 on every row, so AV comes from the state-filed rolls by print key.
+- The portal's server omits its intermediate certificate. The intermediate
+  (GlobalSign Atlas R3 OV TLS CA 2026 Q2) was taken from the URL in the server certificate's
+  Authority Information Access field, `secure.globalsign.com/cacert/gsatlasr3ovtlsca2026q2.crt`.
+- The 2024 equity report (`equity24.txt`) gives the desired maximum all-property COD by
+  population group: A 20, B 17, C 15. Rochester is group C.

@@ -25,6 +25,11 @@ the map or the CivicMapper buckets.
   fetched by `scripts/fetch_state_rolls.py`, with land and total AV per print key and no
   owner fields. They cover the rolls before (2021–2023) and after (2024–2025) the 2024
   reassessment; the comparison is in `scripts/vintages.py`.
+- **State sales file (Sales Web, RP-5217).** Every recorded transfer since July 2016 with the
+  state's arm's-length and ratio-study-usable flags, from the ORPTS Municipal Data Portal
+  (`pad.tax.ny.gov`), fetched by `scripts/fetch_salesweb.py`. Buyer and seller names are dropped
+  before anything is written. The portal serves an incomplete certificate chain; the
+  script verifies against the issuer's published intermediate rather than skipping verification.
 - **State oversight figures.** These are the equalization rates and the Assessment Equity
   Statistics by Municipality (data.ny.gov). The documents read on how the reassessment was
   done are listed in `sources.md`.
@@ -182,6 +187,51 @@ it does is widen the spread. The chased group's interquartile range of change is
 against 15 for unsold parcels, with a long upper tail. So a sold-vs-unsold check that looks
 only at medians would have cleared this roll. Compare dispersion, and run the exact-match
 test above.
+
+**Confirmed on the state's own sales file** (`scripts/salesweb.py`, `results_salesweb.json`,
+`tables/salesweb_*.csv`). New York's Sales Web holds every recorded transfer (RP-5217) with
+the state's own arm's-length and "usable for the COD study" flags: 44,567 Rochester transfers
+from July 2016, 99.6% of usable ones matching a parcel on the 2024 roll.
+
+![trended price](figures/salesweb_trended_price.png)
+
+- **The chasing hit exactly the sales a ratio study would use.** In July 2021–November 2023,
+  **2,234 of 5,240 state-usable 1–3 family sales (42.6%)** have a 2024 AV within 0.5% of
+  the sale price trended 1/120 a month to July 2023. Every one of them changed from the 2023 roll.
+  The same test on transfers the state does *not* count gives 1.5% (arm's length but not
+  usable) and 7.2% (not arm's length). Usable sales just outside the window give 1.7%
+  before and 3.5% after.
+- **Month by month, 30–77% of usable sales sit within 1% of that month's formula ratio**
+  (`tables/salesweb_roll2024_by_month.csv`), from 1.20 in July 2021 to 1.00 from July 2023. It
+  stops in December 2023, when the share falls to 3–5%.
+- **What it did to the state's view of the roll.** Ratio study of 1–3 family state-usable
+  sales against each roll, in the 12 months before and after its valuation date
+  (taken as July 1 of the prior year; `tables/salesweb_ratio_by_roll.csv`):
+
+  | roll | sales | n | median | COD untrimmed | COD trimmed | PRD |
+  |---|---|---:|---:|---:|---:|---:|
+  | 2021–2023 (pre-reassessment) | before / after | 2,019–2,315 | 0.63–0.92 | 23–25 | 16–21 | 1.00–1.03 |
+  | **2024** | **Jul 2022–Jun 2023 (in window)** | 2,013 | 1.07 | 16.4 | **4.3** | 1.00 |
+  | 2024 | Jul 2023–Jun 2024 | 2,026 | 0.98 | 26.1 | 18.0 | 1.03 |
+  | 2025 | Jul 2024–Jun 2025 | 2,075 | 0.86 | 30.6 | 22.7 | 1.05 |
+  | 2026 | Jul 2025 onward | 1,730 | 0.82 | 32.2 | 23.2 | 1.03 |
+
+  On its own calibration sales the 2024 roll scores a trimmed COD of 4.3 (4.5 even
+  after dropping exact matches, because the rest sit on the trended-price line within the
+  trim). On the next year's sales it scores 18, no better than the rolls it replaced. Rochester is a
+  population-group C city, whose all-property COD ceiling is 15. The state's 2024 equity
+  report lists the city as "Review of Reassessment" with **no COD or PRD** (`sources.md`),
+  so no published figure records either number.
+- **City and state files agree on validity**, mostly. Of 26,044 transfers in both
+  (same parcel, same price, within 45 days), 13,807 are state-usable and are warranty-deed
+  single-parcel sales in the city file. Another 3,591 pass the city filter but the state
+  rejects them, and 598 the state accepts fail the city filter
+  (`tables/salesweb_city_vs_state_validity.csv`). The pilot's city-file results above
+  stand. The state file is the better base for future studies because it holds every
+  transfer and the state's own screening.
+- **Sold vs unsold on state sales** (`tables/salesweb_sold_vs_unsold_2023_2024.csv`) repeats
+  the pattern above: +0.5% at the median against look-alikes with no transfer since July 2021,
+  but an interquartile range of −11% to +14% for chased parcels against −7% to +8%.
 
 **What the city says about method.** The mayor's letter to Council of 12 February 2024
 (`sources.md`) says the reassessment was done in-house, "led by our City Assessor", over
@@ -409,7 +459,7 @@ Other land observations:
 
 | test | why not | what would enable it |
 |---|---|---|
-| Land absorption study (full) | the 2021–2025 rolls are now on hand (§6), but the sales file holds only each parcel's last sale, so there is no local price index by area over time | the state's RP-5217 sales file (SalesWeb, on `www.tax.ny.gov`, still blocked here); a construction cost index |
+| Land absorption study (full) | the state's RP-5217 sales are now on hand (`scripts/fetch_salesweb.py`), so local price indices by area can be built; not yet run | a construction cost index (countywide index as a proxy, as in Wake) |
 | Paired market area study | the roll exposes no market areas or neighbourhood codes | the city's assessment neighbourhoods; otherwise H3 can stand in, as here |
 | Land schedule residual | needs depreciated replacement cost | the city's cost tables, or Marshall & Swift via a partner |
 | Sales chasing after the reassessment | 2025 and 2026 are carried forward (99%+ unchanged), so there is nothing to chase yet | the 2028 reassessment roll |
@@ -439,9 +489,11 @@ python -I scripts/analyze.py <frame.parquet> research/land-valuation/pilots/roch
 python -I scripts/figures.py research/land-valuation/pilots/rochester
 python -I scripts/fetch_state_rolls.py <rolls_dir>
 python -I scripts/vintages.py <frame.parquet> <rolls_dir> research/land-valuation/pilots/rochester
+python -I scripts/fetch_salesweb.py <ca_bundle.pem> <salesweb.parquet> 2016 2026   # buyer/seller names dropped on read
+python -I scripts/salesweb.py <salesweb.parquet> <frame.parquet> <city_sales.parquet> <rolls_dir> research/land-valuation/pilots/rochester
 (cd research/land-valuation/suite && python test_ors.py)   # VEI against IAAO's worked example
 ```
 
 The scripts need `pandas`, `pyarrow`, `requests`, `h3`, `statsmodels`, `scipy` and
 `matplotlib`. Every figure's numbers are in `tables/`, and every number quoted above is in
-`results.json` or `results_vintages.json`.
+`results.json`, `results_vintages.json` or `results_salesweb.json`.
