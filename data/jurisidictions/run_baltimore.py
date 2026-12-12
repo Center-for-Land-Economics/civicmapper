@@ -27,8 +27,17 @@ GOVERNMENT_OWNER_PATTERNS = [
 ]
 
 # ── 1. Load cached raw parquet (skip re-scrape) ────────────────────────────────
+# The city's ArcGIS server (geodata.baltimorecity.gov) resets connections from the build
+# environment, so the raw is a manual download of Open Baltimore's "Real Property Information"
+# layer (file geodatabase, layer Realprop) kept in the private container
+# civicmapper-raw-sources/us/us-md/24510-baltimorecity/<year>/, converted to EPSG:4326 parquet as
+# DATA_DIR/baltimore_parcels_<YYYY_MM_DD>.parquet. The newest such file is used. Unlike the old
+# REST pull, the geodatabase keeps every part and hole of a parcel.
 today_str = datetime.now().strftime("%Y_%m_%d")
-cached_raw = os.path.join(DATA_DIR, "baltimore_parcels_2026_03_13.parquet")
+_raws = sorted(glob.glob(os.path.join(DATA_DIR, "baltimore_parcels_*.parquet")))
+if not _raws:
+    raise FileNotFoundError(f"No baltimore_parcels_*.parquet in {DATA_DIR}")
+cached_raw = _raws[-1]
 print(f"📂 Loading cached raw parquet: {cached_raw}")
 parcel_gdf = gpd.read_parquet(cached_raw)
 if parcel_gdf is None or len(parcel_gdf) == 0:
@@ -44,7 +53,7 @@ print(parcel_gdf["VACIND"].value_counts(dropna=False).to_string())
 
 # ── 3. Multi-polygon BLOCKLOTs ─────────────────────────────────────────────────
 # Some BLOCKLOTs come as several rows: pieces of one parcel plus exact duplicate rows (993 keys /
-# 2,367 rows in the 2026-03-13 pull). Every attribute (CURRLAND, CURRIMPR, owner, SDATCODE, PIN) is
+# 2,367 rows in the 2026-03-13 pull; 270 / 697 in the 2026-12-12 geodatabase). Every attribute (CURRLAND, CURRIMPR, owner, SDATCODE, PIN) is
 # BROADCAST identically onto each row; only OBJECTID and geometry differ. So values take `first`
 # and geometry is the union. Summing them (what this block used to do) multiplied the value by the
 # piece count, ~$133M of land. Shipping the rows uncollapsed put the full value on every piece
