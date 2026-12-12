@@ -35,7 +35,11 @@ def pick(cols, *c):
 def single_family(cat):
     """The value-basis audit's single-family rule (audit/sf_pass.py)."""
     c = cat.astype(str).str.lower()
-    return (c.isin(["single family", "single family residential", "residential", "single-family", "sfr"])
+    return (c.isin(["single family", "single family residential", "residential", "single-family", "sfr",
+                    # per-roll labels added after the first pass (see README, Coverage)
+                    "1-family platted lot",      # Cuyahoga
+                    "residential improved",      # Bernalillo (townhouses, condos, patio homes coded apart)
+                    "one & two family"])         # New York City class 1; includes 2-family
             | c.str.startswith("single family"))
 
 
@@ -80,7 +84,7 @@ def one(n):
     condo = pd.Series(False, index=df.index)
     for c in ["condo_units", "n_condo_units"]:
         if c in df:
-            condo |= pd.to_numeric(df[c], errors="coerce").fillna(0) > 0
+            condo |= pd.to_numeric(df[c], errors="coerce").fillna(0) > 1   # several rolls put 1 on every house
     # context: counts and value by county and category
     ctx = pd.DataFrame({"county_fips": county, "county": cname, "cat": cat, "L": L, "T": T,
                         "exempt": ex}).groupby(["county_fips", "county", "cat", "exempt"], dropna=False) \

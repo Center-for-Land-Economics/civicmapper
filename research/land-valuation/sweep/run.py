@@ -16,7 +16,16 @@ FLAGS = {  # parquet prefix -> (tier, why); everything else is tier A/B
     "syracuse": ("C*", "unequalized; uniform ratio, so shares and elasticities still valid"),
     "bloomingtonnormal": ("D", "provenance unknown"), "lubbock": ("D", "improvements = market - land"),
     "southbend-in": ("D", "legacy schema"),
+    "fortworth-tx": ("D*", "non-Tarrant parts from the city layer; Tarrant parts are TAD"),
+    "nyc-ny": ("B*", "class 1 includes 2-family; market build"),
 }
+
+
+# city parquets carry no county FIPS; map those whose county no metro parquet covers
+CITY_FIPS = {"dallas-tx-parcels.parquet": ("48113", "Dallas County"),
+             "denton-tx-parcels.parquet": ("48121", "Denton County"),
+             "fortworth-tx-parcels.parquet": ("48439", "Tarrant County"),
+             "nyc-ny-parcels.parquet": ("36NYC", "New York City (5 boroughs)")}
 
 
 def tier(p):
@@ -38,6 +47,9 @@ def one(args):
 if __name__ == "__main__":
     src, out = sys.argv[1:3]
     d = pd.concat([pd.read_parquet(f) for f in glob.glob(f"{src}/*.sf.parquet")])
+    for p, (fp, nm) in CITY_FIPS.items():
+        m = (d.parquet == p) & (d.county_fips.fillna("").str.len() != 5)
+        d.loc[m, "county_fips"] = fp; d.loc[m, "county"] = nm
     d = d[d.county_fips.fillna("").str.len() == 5]
     n = d.groupby(["county_fips", "parquet"]).size()
     keep = n[n >= 2000].reset_index().sort_values(0).groupby("county_fips").tail(1)
