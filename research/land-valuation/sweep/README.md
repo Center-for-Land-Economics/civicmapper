@@ -52,8 +52,8 @@ not a measured leak.
    slowly across neighbourhoods than total values (land elasticity < 1, below the improvements
    elasticity). That is the Rochester pattern, though usually milder. The weakest are Cameron 0.59,
    Clark WA 0.67, Arlington 0.74, Webb 0.75, Somerset 0.75, Prince George's 0.76, Bexar 0.77, Randall 0.79,
-   El Paso 0.81 and Spokane 0.81. Where land does carry location: Wayne 1.85 (mostly Detroit-suburb
-   spread), Larimer 1.67, St. Louis County 1.50, Denver 1.48, Mercer 1.35, Tulsa 1.29.
+   El Paso 0.81 and Spokane 0.81. Where land does carry location: Wayne 1.85 (not yet checked whether this is the
+   Detroit–suburb split), Larimer 1.67, St. Louis County 1.50, Denver 1.48, Mercer 1.35, Tulsa 1.29.
 2. **Land is priced per lot, not per square foot.** The median within-neighbourhood elasticity to lot size is 0.31.
    Gwinnett (0.03) and Prince George's (0.06) are close to a flat per-lot site value. Denver (0.88) and Cook (0.86)
    price by area. MAftM's own expectation is somewhere between: a smaller lot carries a higher rate per sqft.
