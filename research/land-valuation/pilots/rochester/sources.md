@@ -12,16 +12,19 @@ Read 2026-12-12. Copies are kept outside the repo; these are the originals.
 | NYS, Assessment Equity Statistics by Municipality: Beginning 2004 ([data.ny.gov 4sut-q3dt](https://data.ny.gov/d/4sut-q3dt)) | For every survey year from 2004 to 2025, Rochester's method is "Review of Reassessment" and no residential COD or PRD is published. Residential market value ratio: 2022 84.22, 2023 74.75, 2024 100, 2025 100. |
 | NYS, Property Assessment Data from Local Assessment Rolls ([data.ny.gov 7vem-aaz7](https://data.ny.gov/d/7vem-aaz7)) | Rochester's final rolls for 2021–2025 (65,279 down to 64,939 parcels), land and total AV per print key. Used in `scripts/vintages.py`. |
 
+| NYS ORPTS, *Assessment Equity in New York: Results from the 2025 Market Value Survey*, Feb 2026 ([PDF](https://www.tax.ny.gov/pdf/publications/orpts/cod/2025mvs/assessment_equity_25mvs.pdf)); the 2024 edition likewise | Recently reassessed units "were not sampled" and are "counted as meeting equity standards" (p. 3); 384 of 984 units. Rochester: roll year evaluated 2024, "Review of Reassessment", equalization rate 100, no COD/PRD. |
+| NYS, Final Special State Equalization Ratios, fiscal year ending 2026 ([PDF](https://www.tax.ny.gov/research/property/equal/specialratios/fye-2026-special-equalization-ratios.pdf)) | Rochester S.D.: 2021 89.50, 2022 80.79, 2023 63.48, 2024 91.99, 2025 87.01. |
+| NYS ORPTS, Sales Exclusion Criteria, 2010 ([PDF](https://tax.ny.gov/pdf/publications/orpts/sales/salesexclusioncriteria2.pdf)) | The state's rules for arm's-length and ratio-usable sales: the validation a SalesWeb pull would apply. |
+
 **Not reachable from this session.** These hosts are still blocked: `www.cityofrochester.gov`
-(the bare host redirects to it), `www.tax.ny.gov` (likewise), `monroecounty.gov`,
+(the bare host redirects to it), `swcf.tax.ny.gov` (the SalesWeb app, which holds the RP-5217 sales), `monroecounty.gov`,
 `archive.org`, and `web.archive.org` (its connections reset). The documents still unread:
 
 - the city's reassessment Q&A brochures;
 - the roll download page;
 - the valuation-date page;
-- ORPTS SalesWeb and its field list, with the arm's-length codes;
-- the assessment equity report PDFs;
-- the special equalization ratios.
+- the RP-5217 sales in SalesWeb. The field list, with the arm's-length and COD/RAR
+  usability flags, is readable at `www.tax.ny.gov/pit/property/saleswebdata/`.
 
 Web-search snippets of those pages, not yet checked against the pages themselves, say the
 following:

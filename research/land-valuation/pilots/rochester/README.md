@@ -103,8 +103,17 @@ Equity Statistics by Municipality, both on data.ny.gov:
 
 - **Method.** For every year from 2004 to 2025 the state lists its method of evaluating
   Rochester's equity as "Review of Reassessment", and it publishes no COD or PRD for the city.
-  The 2024 and 2025 rates of 100 are the state accepting the reassessment, not a measurement
-  against sales.
+- **What that means.** The state's report on its 2025 Market Value Survey (*Assessment
+  Equity in New York*, February 2026, p. 3) explains it. Assessing units with a recent
+  reassessment "were not sampled", and units "wherein the review of reassessment procedure
+  was used and the reassessment was deemed acceptable have been counted as meeting equity
+  standards".
+  - Rochester's 2024 roll is one of 384 such units out of 984.
+  - So the 2024 and 2025 rates of 100 mean the state accepted the reassessment; they are not
+    a measurement against sales.
+- **The state's own school-aid series disagrees.** The state's special equalization ratios
+  for school aid (fiscal year 2026) put the Rochester City School District at 91.99 for 2024
+  and 87.01 for 2025. That is closer to what the sales show.
 - **Gap.** Our 2024 and 2025 sales put the roll at about 0.80–0.89 of price.
 - **Caveat.** Equalization rates measure a roll against market value as of the state's own
   valuation date, which precedes the roll year. So the comparison is approximate by up to a
