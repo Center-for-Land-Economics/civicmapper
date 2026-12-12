@@ -15,6 +15,9 @@ import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ors  # noqa: E402  openratiostudy.com VEI port
+
 FRAME, PILOT = sys.argv[1], Path(sys.argv[2])
 TAB = PILOT / "tables"
 TAB.mkdir(parents=True, exist_ok=True)
@@ -205,6 +208,48 @@ for res_h, ntiers in [("h8", 10), ("h8", 5), ("h7", 5)]:
 nb = pd.DataFrame(nb_rows)
 nb.to_csv(TAB / "vertical_equity_neighbourhood_strata.csv", index=False)
 R["nbhd_strata"] = {"meta": nb_meta, "rows": nb.round(4).to_dict("records")}
+
+# VEI and the neighbourhood price-level study exactly as openratiostudy.com
+# computes them (scripts/ors.py). Run on the 24-month time-adjusted sample,
+# untrimmed (the tool does not trim) and IAAO-trimmed.
+s13 = s[s.grp.isin(["1-family", "2-family", "3-family"])].copy()
+samples = {"untrimmed": s13, "IAAO-trimmed": s13[iqr_trim((s13["T"] / s13.price_adj).to_numpy())]}
+vsum, vstr = [], []
+
+
+def add(test, model, trim, out):
+    vsum.append({"test": test, "model_group": model, "sample": trim, "n": out.get("n"),
+                 "median": out.get("median"), "regions": out.get("regions"), "VEI": out["VEI"],
+                 "VEI_significance": out.get("VEI_significance"),
+                 "VEI_significance_inner_gap": out.get("VEI_significance_inner_gap"),
+                 "conclusion": out["conclusion"]})
+    for k, st in enumerate(out["strata"], 1):
+        vstr.append({"test": test, "model_group": model, "sample": trim, "stratum": k,
+                     **{c: st[c] for c in st}})
+
+
+for trim, x in samples.items():
+    for model, xx in [("1-3 family", x)] + [(g, x[x.grp == g]) for g in ["1-family", "2-family", "3-family"]]:
+        add("VEI (sale proxy)", model, trim, ors.vei(xx.price_adj, xx["T"]))
+    for reg in ["h7", "h8", "h9"]:
+        add(f"Neighbourhood price level (H3 {reg})", "1-3 family", trim,
+            ors.region_vei(x.price_adj, x["T"], x[reg]))
+    add("Neighbourhood price level (H3 h8)", "1-family", trim,
+        ors.region_vei(x[x.grp == "1-family"].price_adj, x[x.grp == "1-family"]["T"],
+                       x[x.grp == "1-family"].h8))
+for g in ["Apartments", "Commercial"]:
+    xx = s[s.grp == g]
+    add("VEI (sale proxy)", g, "untrimmed", ors.vei(xx.price_adj, xx["T"]))
+vsum = pd.DataFrame(vsum); vstr = pd.DataFrame(vstr)
+vsum.to_csv(TAB / "vei_summary.csv", index=False)
+vstr.to_csv(TAB / "vei_strata.csv", index=False)
+R["vei"] = vsum.round(4).to_dict("records")
+# rows for a cross-check against the site's own JavaScript
+s13[["price_adj", "T", "h8"]].to_csv(Path(FRAME).with_name("ors_check_rows.csv"), index=False)
+
+# per-parcel sales ratios for the map (location, class and ratio only)
+pts = s13.assign(ratio=s13["T"] / s13.price_adj)[["lat", "lon", "grp", "ratio", "price_adj"]]
+pts.round({"lat": 5, "lon": 5, "ratio": 4, "price_adj": -2}).to_csv(TAB / "sales_ratio_points.csv", index=False)
 
 
 # ---------------------------------------------------------------- HUS / CHD
@@ -433,4 +478,5 @@ print(rs.round(3).to_string()); print(hu.round(2).to_string()); print(vr.round(3
 print(lsq.round(3).to_string()); print(lrr.round(3).to_string())
 print(pd.Series(R["land_independence"]["coef"]).to_string())
 print(nb.round(3).to_string()); print(json.dumps(clean(nb_meta), indent=1))
+print(vsum.round(3).to_string())
 print(json.dumps(clean(R["chasing"]), indent=1)); print(hz.round(3).to_string()); print(R["chasing_cod"])

@@ -80,32 +80,60 @@ note(fig, "24 months of sales time-adjusted to mid-2025, IAAO-trimmed (n=3,574).
 fig.savefig(FIG / "vertical_equity.png"); plt.close(fig)
 
 
-# 2b. neighbourhood stratum study (MAftM) --------------------------------------
-nb = pd.read_csv(TAB / "vertical_equity_neighbourhood_strata.csv")
-x = nb[nb.study == "1-3 family, h8, 10 strata"]
-meta = R["nbhd_strata"]["meta"]["1-3 family, h8, 10 strata"]
-fig, axs = plt.subplots(1, 2, figsize=(9, 3.8))
-ax = axs[0]
-ax.axhline(med, color=AXIS, lw=1)
-ax.vlines(x.stratum, x.ci_lo, x.ci_hi, color=BLUE, lw=2)
-ax.plot(x.stratum, x.median_ratio, "o", color=BLUE, ms=6, mec=SURF, mew=1.5)
-ax.set_ylabel("median ratio (95% CI)"); ax.set_title(f"Level (gray line: all sales, {med:.2f})")
-ax = axs[1]
-ax.plot(x.stratum, x.cod, "o-", color=BLUE, lw=2, ms=6, mec=SURF, mew=1.5)
-ax.axhline(15, color=AXIS, lw=1)
-ax.text(0.7, 14.4, "IAAO residential COD 15", fontsize=8, color=INK2, ha="left", va="top")
-ax.set_ylim(0, 35); ax.set_ylabel("COD"); ax.set_title("Uniformity")
-for ax in axs:
-    ax.set_xticks(range(1, 11))
-    ax.set_xlabel("neighbourhood price decile (1 = cheapest)")
-fig.suptitle("Neighbourhood stratum study: richer neighbourhoods are assessed closer to market",
+# 2b. VEI and neighbourhood price-level strata (openratiostudy.com method) ------
+vs = pd.read_csv(TAB / "vei_strata.csv")
+vm = pd.read_csv(TAB / "vei_summary.csv")
+GRAY = "#8c8c8c"
+
+
+def strata_panel(ax, test, model, label_y):
+    for trim, c, dx in [("untrimmed", GRAY, -0.12), ("IAAO-trimmed", BLUE, 0.12)]:
+        x = vs[(vs.test == test) & (vs.model_group == model) & (vs["sample"] == trim)]
+        ax.vlines(x.stratum + dx, x.ci_low, x.ci_high, color=c, lw=2)
+        ax.plot(x.stratum + dx, x["median"], "o", color=c, ms=6, mec=SURF, mew=1.5, label=trim)
+    lines = []
+    for trim in ["untrimmed", "IAAO-trimmed"]:
+        v = vm[(vm.test == test) & (vm.model_group == model) & (vm["sample"] == trim)].iloc[0]
+        lines.append(f"{trim}: VEI {v.VEI:+.1f}, {v.conclusion.lower()}")
+    ax.text(0.98, 0.98, "\n".join(lines), transform=ax.transAxes, fontsize=8, color=INK,
+            ha="right", va="top")
+    ax.set_xticks(range(1, 11)); ax.set_xlim(0.5, 10.5)
+
+
+fig, axs = plt.subplots(1, 2, figsize=(10, 4), sharey=True)
+strata_panel(axs[0], "VEI (sale proxy)", "1-3 family", 0)
+axs[0].set_title("VEI: sales sorted by their own market proxy")
+axs[0].set_xlabel("proxy decile (1 = lowest)")
+strata_panel(axs[1], "Neighbourhood price level (H3 h8)", "1-3 family", 0)
+axs[1].set_title("Sales sorted by their neighbourhood's price level")
+axs[1].set_xlabel("neighbourhood price-level decile (1 = cheapest)")
+axs[0].set_ylabel("median ratio (90% CI)")
+axs[1].legend(frameon=False, loc="lower right", fontsize=8)
+fig.suptitle("Same sales, two sortings: the cheapest houses but the richest neighbourhoods are assessed highest",
              x=0.01, ha="left", fontweight="bold", y=1.03)
-lo, hi = x.nbhd_median_price_lo.min(), x.nbhd_median_price_hi.max()
-note(fig, f"1-3 family sales, 24 months, time-adjusted to mid-2025, IAAO-trimmed. Neighbourhoods are H3 res 8 hexes "
-          f"with >= 15 sales ({meta['hexes']} hexes, {meta['sales_used']:,} sales), ranked by median sale price "
-          f"(\\${lo/1e3:.0f}k to \\${hi/1e3:.0f}k) into deciles of hexes. Timing check: hex price level vs median days "
-          f"since sale, Spearman {meta['timing_spearman_price_vs_days_since_sale']:.2f}.")
+note(fig, "1-3 family sales, 24 months, time-adjusted to mid-2025. Computed with a line-for-line port of "
+          "openratiostudy.com (proxy = 0.5 x price + 0.5 x AV / median ratio; ten equal groups of sales; "
+          "a neighbourhood's level is the median proxy of its sales, H3 res 8, 116 hexes). "
+          "IAAO-proposed rule: |VEI| <= 10 compliant.")
 fig.savefig(FIG / "vertical_equity_neighbourhood.png"); plt.close(fig)
+
+# 2c. per-parcel sales ratios on a map (MAftM: paint sales ratios on a map) ------
+pts = pd.read_csv(TAB / "sales_ratio_points.csv")
+fig, ax = plt.subplots(figsize=(6.8, 6.8))
+norm = TwoSlopeNorm(vcenter=med, vmin=0.4, vmax=1.4)
+o = pts.reindex(pts.ratio.sub(med).abs().sort_values().index)  # extremes drawn on top
+ax.scatter(o.lon, o.lat, c=o.ratio.clip(0.4, 1.4), cmap=DIV, norm=norm, s=9, lw=0.3, edgecolors=SURF)
+ax.set_aspect(1 / np.cos(np.radians(43.16)))
+ax.set_xticks([]); ax.set_yticks([]); ax.grid(False)
+for sp in ax.spines.values(): sp.set_visible(False)
+cb = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=DIV), ax=ax, shrink=0.6, pad=0.02)
+cb.set_label(f"assessed value / sale price (city median {med:.2f} at gray)", color=INK2)
+cb.outline.set_visible(False)
+ax.set_title("Every sale's ratio, 1-3 family homes")
+note(fig, f"{len(pts):,} sales, 24 months, time-adjusted, untrimmed; ratios clipped to 0.4-1.4 for colour. "
+          "Red: assessed at a higher share of price than the city median; blue: lower. Under a uniform roll "
+          "the colours would be mixed at random; clusters of one colour are neighbourhood-level errors.")
+fig.savefig(FIG / "sales_ratio_map.png"); plt.close(fig)
 
 
 # hex map helper ------------------------------------------------------------

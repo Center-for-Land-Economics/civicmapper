@@ -126,63 +126,109 @@ What it does:
 Before this goes outside the Center, ask the city or ORPTS how sale prices entered the 2024
 values. Rochester's assessment pages are not reachable from this environment.
 
-### 3. Vertical equity: progressive between neighbourhoods, unclear within them
+### 3. Vertical equity
 
-**Stratum study by neighbourhood median price (MAftM).** This is the main test.
+Every number in this section comes from a line-for-line port of the Center's own tool,
+openratiostudy.com (`scripts/ors.py`, ported from the site's `worker.js` as served on
+2026-12-12). On the same 3,820 rows, the port and the site's JavaScript give identical
+results: VEI, significance, all ten strata and their confidence intervals, and the
+neighbourhood study.
 
-![neighbourhood stratum study](figures/vertical_equity_neighbourhood.png)
+The method:
+- **Value proxy:** 0.5 × price + 0.5 × AV ÷ median ratio.
+- **Strata:** ten equal-sized groups of sales.
+- **Confidence intervals:** 90%, from IAAO's rank formula.
+- **VEI:** (top-stratum median − bottom-stratum median) ÷ overall median.
+- **Rule** (IAAO proposed): |VEI| ≤ 10 is compliant. Beyond that, the result counts as
+  regressive or progressive only if the two end strata's confidence intervals are
+  separated by more than 10%.
 
-- **Method.** Neighbourhoods are H3 res-8 hexes with at least 15 sales: 82 hexes and
-  3,358 of 3,574 sales. They are ranked by median time-adjusted sale price ($78k–$476k)
-  and cut into ten strata of about 8 hexes each. Each sale's ratio is pooled into its
-  neighbourhood's stratum.
-- **Why it matters.** A sale's stratum is set by its neighbours' prices, not its own. Its
-  own price error therefore does not sort it, which removes most of the false
-  regressivity that comes from sorting sales by their own price.
+**Sample.** 1–3 family homes, 24 months of sales time-adjusted to mid-2025. The site
+does not trim outliers, so every test is reported both untrimmed and IAAO-trimmed.
 
-What it shows (`tables/vertical_equity_neighbourhood_strata.csv`):
+![VEI and neighbourhood strata](figures/vertical_equity_neighbourhood.png)
 
-- **Level rises with neighbourhood price.**
-  - Strata 1–4 sit at 0.74–0.79; stratum 3 is lowest at 0.737 (CI 0.71–0.77).
-  - Strata 5–9 sit at 0.78–0.82.
-  - The richest stratum is at 0.902 (CI 0.87–0.93).
+**Stratum study by neighbourhood price level** (the handbook's neighbourhood test; the
+right panel). Neighbourhoods are H3 res-8 hexes: 116 hexes, each with at least one sale.
+A neighbourhood's price level is the median proxy of its sales. Sales are sorted by
+their neighbourhood's level into ten equal groups, and no neighbourhood is split
+between groups.
 
-  This is the opposite of the classic regressive pattern: owners in cheaper neighbourhoods
-  are assessed at a smaller share of market value than owners in the richest ones. It fits
-  §1 and §4. Values are frozen at 2023 prices, and cheaper neighbourhoods have appreciated
-  more since.
-- **Uniformity falls with neighbourhood price.** COD runs 27–31 in the four cheapest
-  strata and 15–17 in the three richest. On the handbook's fairness axis that is a problem
-  in its own right: valuations in poorer neighbourhoods are about twice as erratic.
-- **Robust to the choices made:**
-  - 1-family homes alone: 0.74–0.80 in the cheap strata, 0.889 in the richest.
-  - Quintiles: 0.78, 0.76, 0.81, 0.80, 0.86.
-  - Larger H3 res-7 areas: 0.78, 0.78, 0.78, 0.84, 0.84.
-- **Timing check (MAftM false-positive scenario 3).** Neighbourhood price level is
-  unrelated to how long ago its homes sold (Spearman -0.01, p = 0.90). Prices are also
-  time-adjusted, so the pattern is not a timing artefact.
+A sale's stratum is set by its neighbours, not by its own price. So its own sale-price
+error cannot push it into a low or high stratum, which removes the false regressivity
+that comes from sorting by the sale's own price.
 
-The cheapest stratum (0.79) is a little above strata 2–3. Its confidence interval is wide
-(0.75–0.85), and it is where MAftM's false positives (mis-coded vacant and multi-parcel
-sales) would concentrate, so it is not read as a tippy tail.
+| | VEI | conclusion |
+|---|---:|---|
+| untrimmed, H3 res 8 | +6.7 | compliant |
+| IAAO-trimmed, H3 res 8 | +15.2 | inconclusive (CI gap 8.8%) |
+| trimmed, H3 res 7 / res 9 | +14.9 / +9.5 | inconclusive / compliant |
+| trimmed, 1-family only | +13.1 | inconclusive |
 
-**Individual-sale strata, PRD and PRB.**
+The direction is consistent: the richest neighbourhood decile sits at 0.90, and the
+others at 0.73–0.85. My earlier hex-decile version (ranking hexes with at least 15 sales
+by median price) found the same, from 0.74–0.79 up to 0.90
+(`tables/vertical_equity_neighbourhood_strata.csv`). It also showed COD falling from
+27–31 in the cheapest neighbourhoods to 15–17 in the richest.
+
+By the IAAO rule, though, this is **not** a formal finding of progressivity. The
+richest neighbourhoods are assessed closest to market, and poorer neighbourhoods are
+assessed lower and much less uniformly, but the gap does not clear the significance
+bar.
+
+The pattern fits §1 and §4: the roll is frozen at 2023 prices, and cheaper
+neighbourhoods have appreciated more since. The timing check (MAftM false-positive
+scenario 3) passes: a neighbourhood's price level is unrelated to how long ago its homes
+sold (Spearman -0.01, p = 0.90).
+
+**VEI by each sale's own proxy** (the left panel; `tables/vei_summary.csv`).
+
+| model group | untrimmed VEI | conclusion | trimmed VEI | conclusion |
+|---|---:|---|---:|---|
+| 1–3 family | -27.1 | **regressivity** | -5.7 | compliant |
+| 1-family | -27.0 | **regressivity** | -8.3 | compliant |
+| 2-family | -24.3 | **regressivity** | -2.2 | compliant |
+| 3-family (n≈100) | -5.6 | compliant | +17.4 | inconclusive |
+| Apartments (n=166) | +20.8 | inconclusive | | |
+| Commercial (n=136) | -35.9 | inconclusive | | |
+
+Untrimmed, the bottom stratum's median ratio is 1.09, against 0.76–0.87 for everyone
+else, and the 1–3 family roll fails VEI as regressive. The IAAO trim removes the
+high-ratio cheap sales and the roll passes. The older sale-price and AV-decile charts
+show the same pattern, with PRB -0.137 untrimmed:
 
 ![vertical equity](figures/vertical_equity.png)
 
-The two sortings disagree in the way their known biases predict:
+**Reading the two together.** The over-assessment at the bottom is a house-level effect,
+not a neighbourhood one: cheap neighbourhoods are, if anything, assessed low. So it is
+either:
+- genuine over-assessment of the cheapest houses on each street, or
+- unvalidated sales: distressed or non-market transfers, or the misclassified vacant and
+  multi-parcel sales of MAftM's false-positive scenarios.
 
-- **Sorted by price,** the curve is U-shaped. The cheapest decile ($30–76k) sits at
-  1.10 and the middle at 0.73.
-- **Sorted by AV,** ratios rise steadily from 0.68 to 0.92.
+With no validity codes, this pilot cannot tell which. Whether Rochester passes VEI
+therefore depends entirely on sales validation. That is a strong argument for publishing
+validity codes, and for MAftM to say how trimming should interact with VEI.
 
-The trimmed PRB is close to zero for 1-family homes; untrimmed, it is -0.137.
+**Per-parcel sales ratios on a map** (MAftM: "paint sales ratios on a map").
 
-Read with the neighbourhood study, the high ratios on the cheapest individual sales are
-not a neighbourhood effect. Cheap neighbourhoods are, if anything, under-assessed. The
-high ratios come from individual cheap sales within neighbourhoods. That is either
-genuine over-assessment of the worst houses on each street, or unvalidated sales (distressed,
-non-market, mis-coded vacant). With no validity codes, this pilot cannot tell which.
+![sales ratio map](figures/sales_ratio_map.png)
+
+The map is mostly salt-and-pepper: very high and very low ratios sit next to each other
+almost everywhere. That is what COD 23–30 looks like on the ground. The neighbourhood-
+level differences in §4 are real, but they are small next to house-to-house dispersion.
+
+**A possible issue in openratiostudy.com.** The site computes VEI significance as
+(top-stratum CI low − bottom-stratum CI high) ÷ median.
+- When VEI > 0, that is the inner gap between the two intervals, which is conservative.
+- When VEI < 0 (regressivity), it is the **outer** gap, which is anti-conservative. The
+  inner gap would be (top CI high − bottom CI low).
+
+Here it does not change any conclusion: the untrimmed 1–3 family inner gap is still
+-17.9%, beyond 10, and the intervals do not overlap. But it could flag regressivity
+where the IAAO rule would not. The port keeps the site's formula and adds the inner gap
+as a separate column (`VEI_significance_inner_gap`). This is worth checking against the
+IAAO draft's Appendix E, which is not reachable from this environment.
 
 ### 4. Level varies by place
 
@@ -268,11 +314,10 @@ Other land observations:
 1. **Test for chasing before trusting any ratio study.** Look for an exact price × factor
    match on the jurisdiction's own sales. It costs one script and found the biggest story
    here. Add it to the roll-only sweep wherever sales are on the parcel layer.
-2. **Lead vertical equity with the neighbourhood stratum study.** It is cheap, avoids the
-   sorting bias of individual-price strata, and on its own separated two stories that PRB
-   blurs: progressive between neighbourhoods, and high ratios on cheap sales within them.
-   Also report untrimmed as well as trimmed PRB; in Rochester the IAAO trim turns a clearly
-   regressive PRB into a neutral one.
+2. **Run VEI and the neighbourhood price-level study together, untrimmed and trimmed,
+   with the openratiostudy port.** Between them they separate house-level from
+   neighbourhood-level inequity, which no single statistic does. In Rochester the IAAO
+   trim flips VEI from regressive to compliant, so report both.
 3. **Run the improvement HUS with and without location.** The gap between the two is a
    direct, sales-free measure of location leaking into buildings. It runs on any roll that
    has building attributes, even in non-disclosure states.
