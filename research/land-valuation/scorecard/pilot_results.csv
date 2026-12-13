@@ -20,3 +20,13 @@ county_fips,pilot,indicator,value,standard,meets,source
 37183,Wake,land absorption: buildings' share of increase vs market-implied (assessor ACI as cost index),0.84 vs 0.78,RACI close to RMCI,roughly,pilots/wake/README.md §5
 37183,Wake,land-share stratum b_L/b_I,1.005,1.0,yes,pilots/wake/README.md §5
 37183,Wake,vacant land level (trimmed),0.74,0.90-1.10,no,pilots/wake/README.md §5
+53033,King,level (in sample / out of sample; 2026-01-01 values; trimmed),0.934 / 0.945,0.90-1.10,yes (0.88-0.94 across 2016-2026 values),pilots/king/README.md §1
+53033,King,COD in sample vs out of sample (trimmed; 2016-2026 values),7.0-9.1 vs 8.9-10.9,<=15; similar,yes,pilots/king/README.md §1
+53033,King,PRD / PRB (current values; 24 months; trimmed),1.009 / -0.010,0.98-1.03 / ±0.05,yes,pilots/king/README.md §1
+53033,King,VEI (current values; sale-price proxy / assessor areas),-1.8 / 1.4,|VEI|<=10 or not significant,yes (2023 values -9.9 on 2022 sales),pilots/king/README.md §3
+53033,King,sales chasing: AV equals rounded price (in sample),0.1-0.8%,~base rate,yes,pilots/king/README.md §2
+53033,King,sold houses with a value change >5% off look-alikes vs unsold,10-16% vs 5.5-7% (80-88% towards price),similar,no (small; upper bound),pilots/king/README.md §2
+53033,King,location share of within-cell improvement variation,24%,low,partly,pilots/king/README.md §4
+53033,King,land-share stratum b_L/b_I,1.000,1.0,yes,pilots/king/README.md §5
+53033,King,building value vs construction cost (same houses; Jan 2015 -> Jan 2026),+89% vs +55-57%,buildings at or below cost,no (buildings carry the market cycle),pilots/king/README.md §5
+53033,King,land absorption 2019->2023: RACI vs RMCI (PPI goods / services),0.45 vs 1.03 / 0.72,RACI close to RMCI,no (buildings got less than cost in this window; ACI varies 3x ATI across areas),pilots/king/README.md §5

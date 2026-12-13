@@ -160,6 +160,32 @@ ratio maps and neighbourhood strata.
     national one, and use the assessor's own figure only as a sensitivity check.
   - Pick unsold parcels for the assessor side. Where sales were chased, sold parcels' values
     are their prices, and they would pull ACI and ATI toward the market by construction.
+  - **The study needs a rising market.** RACI = (ACI−1)/(ATI−1) and RMCI = (LCI−1)/(LPI−1)
+    blow up when ATI or LPI is near 1. In King County, Jan 2022 → Jan 2026, the market was
+    flat (LPI 0.97) and the ratios are meaningless. Suggest the text say so and fall back to
+    the year-on-year test below.
+- **A test the handbook could add: land and building value change year by year.**
+  - Where a value history exists, follow the same unchanged, unsold houses across valuation
+    dates. Compare the median change in land, building and total value with a construction
+    cost index.
+  - On MAftM's principle, buildings track cost less depreciation, and land takes the market's
+    swings.
+  - King County, Jan 2015 → Jan 2026:
+    - Building values were the most volatile part (s.d. of yearly log change 0.117, against
+      0.073 for land and 0.05 for costs).
+    - Buildings were cut 17.7% in one year while costs rose 5%.
+    - Over the period, buildings rose 89% against 55–57% for costs, on houses eleven years
+      older.
+  - At each date the split still passed the land-share stratum test (b_L/b_I = 1.000). So the
+    cross-section tests cannot catch a building that is set as total minus land. The handbook
+    should pair them with this dynamic test.
+  - The cross-area version is in the absorption tables. In King, the building change varies
+    across areas almost three times as much as the total change (s.d. of log 0.27 against
+    0.095). In Rochester the two are equal, and in Wake they are 0.07 against 0.04.
+- **Time adjustment: prefer a SPAR index to price per square foot.** In King, a monthly
+  price-per-sqft index swings 13% between December and April, because better houses sell in
+  spring. The ratios themselves swing about 5%. A monthly median of price ÷ a fixed roll's
+  value, on houses unchanged over the period, holds quality fixed.
 
 ## 7. Earlier fixes, carried over from the brief
 

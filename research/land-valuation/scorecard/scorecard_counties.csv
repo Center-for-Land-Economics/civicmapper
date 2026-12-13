@@ -59,7 +59,7 @@ VA,51680,Lynchburg city,A/B,20979,0.158,0.98,1.005,neutral,9.958,within norms,0.
 VA,51700,Newport News city,A/B,42950,0.236,1.044,0.952,neutral,7.336,within norms,0.303,declining rate per sqft,0.016,no,2-4y,none,full,unverified,unverified,
 VA,51760,Richmond city,A/B,52686,0.272,0.994,1.004,neutral,7.086,within norms,0.254,declining rate per sqft,0.006,no,2-4y,none,full,unverified,unverified,
 WA,53011,Clark County,A/B,139151,0.389,0.67,1.162,location in buildings,6.289,within norms,0.215,declining rate per sqft,0.005,no,1y,none,full,unverified,yes,
-WA,53033,King County,A/B,505875,0.479,1.141,0.814,land carries location,7.316,within norms,0.288,declining rate per sqft,0.019,no,1y,none,full,unverified,yes,
+WA,53033,King County,A/B,505875,0.479,1.141,0.814,land carries location,7.316,within norms,0.288,declining rate per sqft,0.019,no,1y,none,full,unverified,yes,King
 WA,53053,Pierce County,A/B,228699,0.431,1.063,0.911,neutral,5.424,within norms,0.214,declining rate per sqft,0.004,no,1y,none,full,unverified,yes,
 WA,53063,Spokane County,A/B,135331,0.266,0.814,1.048,location in buildings,6.557,within norms,0.188,declining rate per sqft,0.007,no,1y,none,full,unverified,yes,
 WA,53067,Thurston County,A/B,77366,0.306,1.124,0.861,land carries location,5.028,within norms,0.266,declining rate per sqft,0.005,no,1y,none,full,unverified,yes,

@@ -6,7 +6,7 @@ This joins the project's three evidence bases, judged against MAftM and the IAAO
 |---|---|---|
 | **Law** (Phase 2) | what each state requires: revaluation cycle, value caps, sales disclosure, ratio standards, separate land value | `state_law_coding.csv`, coded from `../law-matrix/state_law_matrix.csv` |
 | **Roll practice** (Phase 3, sales-free) | how each roll's land values are built | `../sweep/`: 66 counties and 158 assessing units |
-| **Accuracy** (Phase 3, sales-based) | whether values match the market | the Rochester and Wake pilots (`pilot_results.csv`) |
+| **Accuracy** (Phase 3, sales-based) | whether values match the market | the Rochester, Wake and King pilots (`pilot_results.csv`) |
 | **Value basis** | whether the CivicMapper values are comparable at all | `../value-basis-audit/` tiers |
 
 `build.py` writes:
@@ -25,7 +25,7 @@ Single-family parcels only (rules in `../sweep/README.md`).
 
 | signal | rule | MAftM reading |
 |---|---|---|
-| **location** | elasticity of hex median land value to hex median total value: ≥ 1.10 *land carries location*; 0.90–1.10 *neutral*; < 0.90 *location in buildings*. Scored only with ≥ 20 hexes and enough place-to-place variation (s.d. of log hex value ≥ 0.25). | Location belongs in land. Calibrated on the pilots, where building data separate location from structure: Rochester 0.57 (61% of improvement variation is location) and Wake 0.89 (12%). |
+| **location** | elasticity of hex median land value to hex median total value: ≥ 1.10 *land carries location*; 0.90–1.10 *neutral*; < 0.90 *location in buildings*. Scored only with ≥ 20 hexes and enough place-to-place variation (s.d. of log hex value ≥ 0.25). | Location belongs in land. Calibrated on the pilots, where building data separate location from structure: Rochester 0.57 (61% of improvement variation is location) and Wake 0.89 (12%). King scores 1.14 with 24%: a high land elasticity does not mean buildings are free of location. |
 | **land rates** | median within-cell COD of land $/sqft: < 2 *flat rate table*; 2–10 *within norms*; > 10 *dispersed* | A flat table passes the uniformity test by construction and says nothing about accuracy. |
 | **lot pricing** | within-hex elasticity of land value to lot area: < 0.15 *flat per lot*; 0.15–0.75 *declining rate per sqft*; > 0.75 *close to flat per sqft* | MAftM expects a declining rate per sqft. |
 | **formula split** | > 5% of parcels at one land/total ratio | One ratio applied to everyone. |
@@ -118,19 +118,27 @@ Each item lists its evidence, with the strongest first.
 1. **Wake County** (pilot): out-of-sample level 0.97 and COD 7.1, no chasing, and a land/building split that
    matches the market (b_L/b_I = 1.005). It also publishes the pre-reappraisal rolls, so anyone can test it.
    Its weak points are MAftM's own: regressive by neighbourhood two years after the valuation date, and vacant land.
-2. **Land that carries location** (roll signal; sales test pending): Minneapolis, Denver, Ramsey, St. Louis
-   County, Larimer, Tulsa.
-3. **Binding numeric ratio standards** (IN, MA, MN, MO, NE, NJ, UT) go with fewer "location in buildings" rolls
+2. **King County** (pilot): annual values whose level (0.88–0.94) and COD (7–9 in-sample, 9–11 out of sample)
+   hold every year from 2016 to 2026, no copying of prices, a land/building split that matches the market at each
+   date, and a published value history that makes all of it testable. Its weak point is MAftM's: building values act as
+   the residual. They carry location (24% of within-cell variation) and the market cycle: on the same houses they rose
+   89% against 55–57% for construction costs over 2015–2026. Sold houses also get a value change of their own about
+   twice as often as unsold look-alikes (small; an upper bound on chasing).
+3. **Land that carries location** (roll signal; sales test pending): Minneapolis, Denver, Ramsey, St. Louis
+   County, Larimer, Tulsa. King's pilot is a warning about this signal: it reads the cross-section, and King passes
+   there while failing on dynamics.
+4. **Binding numeric ratio standards** (IN, MA, MN, MO, NE, NJ, UT) go with fewer "location in buildings" rolls
    (12% against 45%). That is an association in a small, Texas-confounded sample.
-4. **Transparency that makes auditing possible:** New York's RP-5217 Sales Web and published rolls; Wake's
-   historical rolls. The Rochester findings exist only because the state publishes both. Disclosure of sale prices and
+5. **Transparency that makes auditing possible:** New York's RP-5217 Sales Web and published rolls; Wake's
+   historical rolls; King's full value history and sale warning codes. The Rochester findings exist only because the state publishes both. Disclosure of sale prices and
    archived rolls belong on the best-practice list in their own right.
 
 ## What would firm this up
 
 | step | why |
 |---|---|
-| A sales-based pilot in a "land carries location" county (Minneapolis/Hennepin, Denver or King) | the best-practice list is roll-only apart from Wake |
+| A sales-based pilot in a second "land carries location" county (Minneapolis/Hennepin or Denver) | King passed the cross-section and failed on dynamics; one county is not a pattern |
+| Add the year-on-year land/building test to the roll sweep where value histories exist | the roll-only signal cannot see a building that carries the market cycle |
 | A Texas test with sale prices | separates non-disclosure from appraisal-district practice |
 | A Massachusetts town pilot (state-published sales exist) | tests the within-town finding with building controls |
 | Verify the [U]/[gap] law cells for the sweep's 25 states | the law side is the weakest layer |
