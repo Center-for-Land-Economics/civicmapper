@@ -192,9 +192,11 @@ function fmtCurrency(n: number): string {
   return `${CURRENCY}${n.toFixed(0)}`;
 }
 
-/** Format acres with commas and 1 decimal */
-function fmtAcres(a: number): string {
-  return a.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Parking area is stored in acres for every city. */
+function fmtParkingArea(acres: number): string {
+  const area = METRIC_UNITS ? acres * 0.40468564224 : acres;
+  const number = area.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return number + (METRIC_UNITS ? ' hectares' : ' acres');
 }
 
 /** Format a ratio (0–1) as a percent: <1% shows 2 decimals, otherwise 1 decimal. */
@@ -395,7 +397,7 @@ function updateHeadlineStat(s: CategoryStats, cat: ParkingCategory) {
     // The satellite layer is a deliberate undercount (precision first): say "at least", and point
     // to the corrected citywide estimate in the methodology card.
     el.innerHTML =
-      `Satellite imagery shows <span class="highlight">at least ${fmtAcres(s.acres)} acres</span> of land ` +
+      `Satellite imagery shows <span class="highlight">at least ${fmtParkingArea(s.acres)}</span> of land ` +
       `worth <span class="highlight">${fmtCurrency(s.value)}</span> ` +
       `${CATEGORY_COPY[cat].phrase}${regionScopeSuffix()}.` +
       (satelliteEstimateAcres && cat === 'surface' && !regionScopeSuffix()
@@ -406,7 +408,7 @@ function updateHeadlineStat(s: CategoryStats, cat: ParkingCategory) {
     return;
   }
   el.innerHTML =
-    `<span class="highlight">${fmtAcres(s.acres)} acres</span> of land ` +
+    `<span class="highlight">${fmtParkingArea(s.acres)}</span> of land ` +
     `worth <span class="highlight">${fmtCurrency(s.value)}</span> ` +
     `${CATEGORY_COPY[cat].phrase}${regionScopeSuffix()}.`;
 }
@@ -873,7 +875,7 @@ async function runParkingWorkspace() {
       }
 
       map.addControl(new maplibregl.NavigationControl(), 'top-left');
-      map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'imperial' }), 'bottom-left');
+      map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: METRIC_UNITS ? 'metric' : 'imperial' }), 'bottom-left');
 
       await new Promise<void>((resolve, reject) => {
         const handleAbort = () => reject(new DOMException('Parking load aborted', 'AbortError'));
@@ -1107,7 +1109,7 @@ async function runParkingWorkspace() {
           breaks: areaBreaks,
           min: percentile(areaValues, 1),
           max: percentile(areaValues, 99),
-          labelFn: v => `${(v / 43560).toFixed(1)} ac`,
+          labelFn: v => METRIC_UNITS ? `${(v / SQFT_PER_SQM / 10000).toFixed(1)} ha` : `${(v / 43560).toFixed(1)} ac`,
         },
         estimated_parking_land_value: {
           breaks: estBreaks,

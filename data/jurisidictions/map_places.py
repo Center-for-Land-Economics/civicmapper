@@ -90,7 +90,8 @@ CAPITALS = {
 
 # Populations the Census file doesn't have: non-US units (Statistics Norway / Statistics Estonia,
 # 2024) and legacy cities not yet in a bake. Used to order names in the picker's cluster pills.
-INTL_POP = {"no-0301": 717_710, "ee-0784": 457_572}
+# Vancouver, Statistics Canada 2021: https://www150.statcan.gc.ca/n1/daily-quotidien/220209/t004a-eng.htm
+INTL_POP = {"ca-5915022": 662_248, "no-0301": 717_710, "ee-0784": 457_572}
 LEGACY_POP = {"nyc": 8_478_072, "copenhagen": 667_099}
 
 # Manual decisions: (bake, jurisdiction) always IN.

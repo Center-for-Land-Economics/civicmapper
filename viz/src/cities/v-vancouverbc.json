@@ -1,0 +1,17 @@
+{
+  "displayName": "Vancouver",
+  "state": "bc",
+  "displayRegion": "BC, Canada",
+  "kind": "city",
+  "bake": "vancouverbc",
+  "focus": { "field": "county", "value": "Vancouver" },
+  "coords": [-123.12, 49.265],
+  "aliases": ["vancouverbc", "vancouver-bc", "vancouvercanada", "vancouver british columbia", "vancouver canada"],
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "notes": [
+    "City of Vancouver, British Columbia. Contains information licensed under the Open Government Licence – Vancouver. https://opendata.vancouver.ca/explore/assets/property-tax-report/ and https://opendata.vancouver.ca/explore/assets/property-parcel-polygons/",
+    "The 2026 tax report has no exemption flag. Only folios with a positive tax levy are included. The levy can include utilities and other charges. Assessed values in CAD include strata shares. Shared footprints count once. The address is representative. Categories describe zoning, so the vacancy and underuse tab is hidden."
+  ]
+}

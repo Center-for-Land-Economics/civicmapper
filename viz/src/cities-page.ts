@@ -285,7 +285,8 @@ function buildList(): void {
       row.className = 'city-row';
       row.dataset.key = c.key;
       if (!DOTTED.has(c.key)) row.dataset.off = '1';  // off the map: shown only as a search hit
-      row.dataset.search = normalize(c.name + c.key + c.state + (STATE_NAMES[c.state] ?? ''));
+      row.dataset.search = [c.name + c.key + c.state + (STATE_NAMES[c.state] ?? ''),
+        ...(CITIES[c.key].aliases ?? [])].map(normalize).join(' ');
       row.innerHTML = `<span class="chip">${initials(c.name)}</span><span class="label">${c.name}</span>`;
       row.addEventListener('click', () => goTo(c.key));
       row.addEventListener('mouseenter', () => highlight(DOTTED.has(c.key) ? c.key : null));  // no dot, no hop

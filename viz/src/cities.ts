@@ -264,7 +264,7 @@ export const STATE_NAMES: Record<string, string> = {
   ma: 'Massachusetts', md: 'Maryland', mi: 'Michigan',
   mn: 'Minnesota', mo: 'Missouri', ne: 'Nebraska', nj: 'New Jersey', nm: 'New Mexico', ny: 'New York', oh: 'Ohio', ok: 'Oklahoma',
   or: 'Oregon', pa: 'Pennsylvania', ri: 'Rhode Island', tx: 'Texas', ut: 'Utah', va: 'Virginia', wa: 'Washington', wv: 'West Virginia',
-  ee: 'Estonia', dk: 'Denmark', no: 'Norway'
+  bc: 'British Columbia, Canada', ee: 'Estonia', dk: 'Denmark', no: 'Norway'
 };
 
 /** All valid city keys. */

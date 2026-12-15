@@ -1,0 +1,21 @@
+{
+  "_config": {
+    "usePmtiles": true,
+    "pmtilesUrl": "vancouverbc-bc-parcels.pmtiles",
+    "pmtilesMetadataUrl": "vancouverbc-bc-parcels-metadata.json",
+    "lowZoomOpacityMultiplier": 1.0,
+    "parcelMinZoom": 12,
+    "hasParkingData": true
+  },
+  "county": "Municipality",
+  "parcel_id": "Land coordinates",
+  "address": "Representative address",
+  "tax_rows": "Property tax folios",
+  "strata_folios": "Strata folios",
+  "property_land_use_category": "Zoning classification",
+  "current_full_land_value": "Assessed land value (CAD)",
+  "improvement_value": "Assessed improvements (CAD)",
+  "full_market_value": "Total assessment (CAD)",
+  "land_value_per_sqm": "Land value (CAD/m\u00b2)",
+  "land_area_sqm": "Site area (m\u00b2)"
+}

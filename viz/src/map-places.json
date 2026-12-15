@@ -943,7 +943,8 @@
   "v-bloomingtonnormal",
   "v-fairfaxcounty",
   "v-oslo",
-  "v-tallinn"
+  "v-tallinn",
+  "v-vancouverbc"
  ],
  "population": {
   "v-omaha": 489265,
@@ -1067,6 +1068,7 @@
   "v-fairfaxcounty": 1160925,
   "v-oslo": 717710,
   "v-tallinn": 457572,
+  "v-vancouverbc": 662248,
   "nyc": 8478072,
   "copenhagen": 667099
  }
