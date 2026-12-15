@@ -28,6 +28,12 @@ HERE = Path(__file__).resolve().parent
 REGION_DIR = HERE / "data" / "regions"
 
 PROVIDERS = {
+    # Census subdivision 5915022. This provider currently covers only Vancouver.
+    "ca": {
+        "url": "https://opendata.vancouver.ca/api/explore/v2.1/catalog/datasets/city-boundary/exports/geojson/",
+        "id": "CSDUID", "name": "name", "label": "Municipality",
+        "credit": "City of Vancouver, Open Government Licence – Vancouver",
+    },
     "no": {
         # Kartverket, "Administrative enheter - kommuner" (Basisdata, whole country, EPSG:4258,
         # GeoJSON), CC BY 4.0. Updated when municipalities merge (last: 1 Jan 2024).
@@ -96,6 +102,14 @@ def units(country: str) -> gpd.GeoDataFrame:
         g = gpd.read_file(f"zip://{raw}!{member}")
     else:
         g = gpd.read_file(raw)
+    if country == "ca":
+        # The City publishes its perimeter as a multipart line.
+        from shapely.ops import polygonize
+        rings = list(polygonize(g.geometry.union_all()))
+        if len(rings) != 1:
+            raise ValueError("Expected one closed Vancouver city boundary")
+        g = gpd.GeoDataFrame({"CSDUID": ["5915022"], "name": ["Vancouver"]},
+                             geometry=rings, crs=g.crs)
     if "filter" in p:
         col, val = p["filter"]
         g = g[g[col] == val]

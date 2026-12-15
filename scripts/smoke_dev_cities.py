@@ -36,7 +36,7 @@ ALL_CITIES = [
     'omaha',
     'neworleans',
     'flint',
-    'tallinn','copenhagen','oslo',
+    'tallinn','copenhagen','oslo','v-vancouverbc',
 ]
 DEV = "https://dev.civicmapper.org"
 SHOTS_DIR = Path("/tmp/smoke_screenshots")

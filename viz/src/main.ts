@@ -2324,8 +2324,8 @@ const CURRENCY = CITIES[SELECTED_CITY]?.currencySymbol ?? '$';
 if (METRIC_UNITS) {
   document.querySelectorAll('.sidebar-section-copy, .under-shell-copy').forEach(el => {
     const t = el.textContent || '';
-    if (/square foot/i.test(t))
-      el.textContent = t.replace(/per-square-foot/gi, 'per-square-meter').replace(/square foot/gi, 'square meter');
+    if (/square[- ]foot/i.test(t))
+      el.textContent = t.replace(/square-foot/gi, 'square-meter').replace(/square foot/gi, 'square meter');
   });
   // Shared parking-view markup (hidden on the value/underused tabs) carries a static
   // "/ sqft" option label — relabel to metric so the DOM is unit-consistent everywhere.
