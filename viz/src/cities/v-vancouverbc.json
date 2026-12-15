@@ -7,7 +7,6 @@
   "focus": { "field": "county", "value": "Vancouver" },
   "coords": [-123.12, 49.265],
   "aliases": ["vancouverbc", "vancouver-bc", "vancouvercanada", "vancouver british columbia", "vancouver canada"],
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "notes": [
