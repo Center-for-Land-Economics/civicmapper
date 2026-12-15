@@ -107,6 +107,8 @@ export interface CityDef {
    *  first with only the focus region lit (the rest of the bake drawn as grey context), the map
    *  opens on its bounds, and its outline is drawn. Omit for a whole-bake view. */
   focus?: { field: string; value: string };
+  /** Initial camera for a city whose boundary extends well beyond its urban area. */
+  openingBounds?: [[number, number], [number, number]];
   /** Legacy city keys this view stands in for, when they aren't simply its own key minus 'v-'
    *  (v-plano replaces plano without saying so). Wherever the view may load, the legacy city is
    *  left out of the picker and ?city=<legacy> opens the view instead. See replacementFor(). */
@@ -260,7 +262,7 @@ export function viewsInBake(bake: string): CityKey[] {
 
 /** Full state names keyed by the two-letter code used in CityDef.state. */
 export const STATE_NAMES: Record<string, string> = {
-  ca: 'California', co: 'Colorado', ct: 'Connecticut', dc: 'District of Columbia', ga: 'Georgia', il: 'Illinois', in: 'Indiana', la: 'Louisiana',
+  ak: 'Alaska', ca: 'California', co: 'Colorado', ct: 'Connecticut', dc: 'District of Columbia', ga: 'Georgia', il: 'Illinois', in: 'Indiana', la: 'Louisiana',
   ma: 'Massachusetts', md: 'Maryland', mi: 'Michigan',
   mn: 'Minnesota', mo: 'Missouri', ne: 'Nebraska', nj: 'New Jersey', nm: 'New Mexico', ny: 'New York', oh: 'Ohio', ok: 'Oklahoma',
   or: 'Oregon', pa: 'Pennsylvania', ri: 'Rhode Island', tx: 'Texas', ut: 'Utah', va: 'Virginia', wa: 'Washington', wv: 'West Virginia',
