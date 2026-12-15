@@ -161,6 +161,9 @@ CITY_PARQUETS: dict[str, CityParquet] = {
     # Princeton, NJ (Mercer County, muni 1114): built in the same run_somerset.py pass, exported
     # as its own city (it is not in Somerset County).
     "princeton": CityParquet(city="princeton", state="nj", legacy_filename="princeton-nj-parcels.parquet"),
+    # Hudson County, NJ (12 municipalities: Jersey City, Hoboken, Bayonne, Union City...) from
+    # the same NJOGIS composite (run_somerset.py --county hudson; 2025 Hudson equalization ratios).
+    "hudson": CityParquet(city="hudson", state="nj", legacy_filename="hudson-nj-parcels.parquet"),
     "neworleans": CityParquet(
         city="neworleans", state="la", legacy_filename="neworleans-la-parcels.parquet"
     ),

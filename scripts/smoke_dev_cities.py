@@ -25,6 +25,7 @@ ALL_CITIES = [
     'hartfordmetro',
     'somerset',
     'princeton',
+    'hudson',
     'duluth',
     'provo',
     'lincoln',
