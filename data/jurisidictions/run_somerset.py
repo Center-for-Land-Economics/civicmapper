@@ -89,22 +89,30 @@ from parcel_calculations import add_improvement_ratio_fields, classify_property_
 
 # --county mercer: all of Mercer County (PCL_MUN 11xx) as one file for county_registry
 # (data/mercer/mercer-nj-parcels.parquet); default = Somerset + Princeton (the legacy cities).
-MERCER = "--county" in sys.argv and sys.argv[sys.argv.index("--county") + 1].lower() == "mercer"
-DATA_DIR = ROOT / "data" / "jurisidictions" / "data" / ("mercer" if MERCER else "somerset")
+# --county hudson: all of Hudson County (PCL_MUN 09xx) as one file, shipped as the legacy city
+# `hudson` (data/hudson/hudson-nj-parcels.parquet) with its own town overlay.
+_COUNTY = sys.argv[sys.argv.index("--county") + 1].lower() if "--county" in sys.argv else ""
+assert _COUNTY in ("", "mercer", "hudson"), f"unknown --county {_COUNTY!r}"
+MERCER = _COUNTY == "mercer"
+HUDSON = _COUNTY == "hudson"
+WHOLE_COUNTY = MERCER or HUDSON  # one county, one output file (no Princeton split)
+DATA_DIR = ROOT / "data" / "jurisidictions" / "data" / (_COUNTY or "somerset")
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-_STEM = "mercer-nj" if MERCER else "somerset-nj"
+_STEM = f"{_COUNTY}-nj" if WHOLE_COUNTY else "somerset-nj"
 RAW_CACHE = DATA_DIR / f"{_STEM}-raw.parquet"
 UNJOINED_CACHE = DATA_DIR / f"{_STEM}-unjoined.parquet"
 CADASTRAL_URL = "https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/0/query"
 UNJOINED_WHERE = ("PCL_MUN LIKE '11%' AND LAND_VAL IS NULL" if MERCER else
+                  "PCL_MUN LIKE '09%' AND LAND_VAL IS NULL" if HUDSON else
                   "(PCL_MUN LIKE '18%' OR PCL_MUN='1114') AND LAND_VAL IS NULL")  # Somerset 1801-1821 + Princeton
-OVERLAY = ROOT / "viz" / "public" / "somerset-jurisdiction-overlay.geojson"
+OVERLAY = ROOT / "viz" / "public" / f"{'hudson' if HUDSON else 'somerset'}-jurisdiction-overlay.geojson"
 PRINCETON_MUN = "1114"  # Mercer County; exported as its own city (princeton-nj-parcels.parquet)
 PRINCETON_DIR = ROOT / "data" / "jurisidictions" / "data" / "princeton"
 
 URL = ("https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/"
        "Parcels_Composite_NJ_WM/FeatureServer/0/query")
-WHERE = "COUNTY='MERCER'" if MERCER else "COUNTY='SOMERSET' OR PCL_MUN='1114'"  # + Princeton (Mercer)
+WHERE = (f"COUNTY='{_COUNTY.upper()}'" if WHOLE_COUNTY else
+         "COUNTY='SOMERSET' OR PCL_MUN='1114'")  # + Princeton (Mercer)
 FIELDS = ("OBJECTID,PAMS_PIN,PCL_MUN,PCLBLOCK,PCLLOT,PCLQCODE,PROP_CLASS,MUN_NAME,PROP_LOC,"
           "LAND_VAL,IMPRVT_VAL,NET_VALUE,CALC_ACRE,BLDG_DESC,LAND_DESC,BLDG_CLASS,PROP_USE,"
           "FAC_NAME,YR_CONSTR,DWELL,COMM_DWELL,ADD_LOTS1,ADD_LOTS2,PCL_PBDATE")
@@ -140,6 +148,19 @@ MUNIS.update({
     "1107": ("Lawrence Township", 0.7534), "1108": ("Pennington", 0.7320),
     "1111": ("Trenton", 0.6013), "1112": ("Robbinsville Township", 0.6726),
     "1113": ("West Windsor Township", 0.6583),
+})
+# HUDSON County: col 1(b) of the 2025 Final Equalization Table, County of Hudson (certified
+# 4/3/2025; https://www.nj.gov/njbonds/treasury/taxation/pdf/lpt/county_equalized/2025/2025Hudson.pdf,
+# cross-checked against col 3(d) of the 2026 table, which restates the 2025 ratios). The spread
+# is far wider than Somerset's: Kearny (18.59%) and West New York (20.56%) have not revalued in
+# decades, Union City (101.51%) just did.
+MUNIS.update({
+    "0901": ("Bayonne", 0.6982), "0902": ("East Newark", 0.5493),
+    "0903": ("Guttenberg", 0.5841), "0904": ("Harrison", 0.7341),
+    "0905": ("Hoboken", 0.5976), "0906": ("Jersey City", 0.7959),
+    "0907": ("Kearny", 0.1859), "0908": ("North Bergen", 0.9145),
+    "0909": ("Secaucus", 0.3643), "0910": ("Union City", 1.0151),
+    "0911": ("Weehawken", 0.9113), "0912": ("West New York", 0.2056),
 })
 
 
@@ -208,6 +229,21 @@ raw["qual"] = raw["PCLQCODE"].fillna("").astype(str).str.strip().str.upper()
 raw["bl"] = (raw["PCL_MUN"] + "_" + raw["PCLBLOCK"].fillna("").str.strip() + "_"
              + raw["PCLLOT"].fillna("").str.strip())
 raw["exempt_cls"] = raw["cls"].str.startswith("15")
+# HUDSON: property under a long-term tax exemption (N.J.S.A. 40A:20-1, a PILOT) is privately
+# owned and pays a service charge in lieu of taxes. Jersey City lists it under its ordinary
+# class with full values; Hoboken, Harrison and Bayonne list it as class 15F with FAC_NAME
+# "URBAN RENEWAL" / "IN-LIEU TAX PAYMENT", or as a separate ..._BLDG record over a ..._LOT
+# record. Dropping those as exempt would leave holes where the W Hotel, the Wiley buildings and
+# most of Harrison's riverfront stand, and would make the towns inconsistent, so they are kept
+# and labelled.
+raw["pilot"] = False
+if HUDSON:
+    _fac = raw["FAC_NAME"].fillna("").astype(str).str.upper()
+    raw["pilot"] = raw["cls"].eq("15F") & (_fac.str.contains("URBAN RENEWAL|IN-LIEU|IN LIEU")
+                                           | raw["qual"].str.startswith("B"))
+    raw.loc[raw["pilot"], "exempt_cls"] = False
+    log(f"PILOT (long-term tax exemption) records kept: {int(raw['pilot'].sum()):,}, assessed land "
+        f"${raw.loc[raw['pilot'], 'LAND_VAL'].sum():,.0f}, improvements ${raw.loc[raw['pilot'], 'IMPRVT_VAL'].sum():,.0f}")
 log(f"classes: {raw['cls'].value_counts().to_dict()}")
 log(f"qualifier prefixes: {raw['qual'].str[:1].replace('', '-').value_counts().to_dict()}")
 
@@ -282,22 +318,74 @@ unj_by_key = dict(zip(unj["key"], unj.index))
 unj_ft = unj.to_crs(NJ_FT).geometry
 log(f"Unjoined (no MOD-IV record) plain-lot polygons in the cadastral layer: {len(unj):,}")
 
+def parse_add_lot_ranges(txt):
+    """HUDSON: (lo, hi) lot-number ranges from an ADD_LOTS field. Hoboken writes them as
+    'L2 TO 9 L26 TO 35', 'L2TO6,7.1,7.2&L8TO16', 'L1.02-3.02;4.02-4.06', which parse_add_lots
+    rejects. A single lot is (n, n); '7.1' also stands for lot 7.01. Text naming another block
+    ('B71L1') or a note ('PROP.4S-27U', 'STORE #5', 'H EXP END 2025') returns []."""
+    t = str(txt or "").strip().upper()
+    if not t or t == "NAN":
+        return []
+    t = re.sub(r"\s*\bTO\b\s*|(?<=\d)TO(?=\d)", "-", t)
+    t = re.sub(r"\bLOTS?\b|L(?=\d)", " ", t)
+    t = re.sub(r"[;&]", ",", t)
+    if not re.fullmatch(r"[\s\d.,\-]+", t):
+        return []
+    out = []
+    for tok in re.split(r"[,\s]+", t):
+        m = re.fullmatch(r"(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)", tok)
+        if m and 0 < float(m.group(2)) - float(m.group(1)) <= 60:
+            out.append((float(m.group(1)), float(m.group(2))))
+        elif re.fullmatch(r"\d+(?:\.\d+)?", tok):
+            out.append((float(tok), float(tok)))
+            if re.fullmatch(r"\d+\.\d", tok):  # '7.1' -> lot 7.01
+                v = float(tok.replace(".", ".0"))
+                out.append((v, v))
+    return out
+
+
+def _lot_float(s):
+    try:
+        return float(str(s).strip())
+    except ValueError:
+        return None
+
+
+unj_by_block: dict[str, list] = {}
+if HUDSON:
+    for _u, _r in unj.iterrows():
+        _v = _lot_float(_r["PCLLOT"])
+        if _v is not None:
+            unj_by_block.setdefault(f"{_r['PCL_MUN']}_{str(_r['PCLBLOCK'] or '').strip()}_", []).append((_v, _u))
+
 raw_ft = raw.to_crs(NJ_FT).geometry
 claimed, n_rec = set(), 0
 for i, row in raw[raw["qual"].eq("")].iterrows():
-    lots = parse_add_lots(row["ADD_LOTS1"]) + parse_add_lots(row["ADD_LOTS2"])
-    if not lots:
-        continue
     blk = f"{row['PCL_MUN']}_{str(row['PCLBLOCK']).strip()}_"
+    if HUDSON:
+        rngs = parse_add_lot_ranges(row["ADD_LOTS1"]) + parse_add_lot_ranges(row["ADD_LOTS2"])
+        cand = [u for v, u in unj_by_block.get(blk, ()) if any(lo <= v <= hi for lo, hi in rngs)]
+    else:
+        lots = parse_add_lots(row["ADD_LOTS1"]) + parse_add_lots(row["ADD_LOTS2"])
+        cand = [unj_by_key.get(blk + lot) for lot in dict.fromkeys(lots)]
+    cand = [u for u in dict.fromkeys(cand) if u is not None]
+    if not cand:
+        continue
     grow_ft, parts = raw_ft[i], []
-    for lot in dict.fromkeys(lots):
-        u = unj_by_key.get(blk + lot)
-        if u is None or u in claimed:
-            continue
-        if unj_ft[u].distance(grow_ft) <= 5:
-            claimed.add(u)
-            parts.append(u)
-            grow_ft = grow_ft.union(unj_ft[u])
+    # Legacy (Somerset / Mercer): one pass in listed order. Hudson: repeat until nothing more
+    # touches, because a range is not listed in walking order from the primary lot.
+    for _pass in range(len(cand) if HUDSON else 1):
+        added = False
+        for u in cand:
+            if u in claimed:
+                continue
+            if unj_ft[u].distance(grow_ft) <= 5:
+                claimed.add(u)
+                parts.append(u)
+                grow_ft = grow_ft.union(unj_ft[u])
+                added = True
+        if not added:
+            break
     if parts:
         n_rec += 1
         raw.at[i, "geometry"] = unary_union([raw.at[i, "geometry"]] + [unj.geometry[u] for u in parts]).buffer(0)
@@ -347,7 +435,10 @@ log(f"Townhouse lots in common-element developments: {int(raw['townhouse_unit'].
     f"larger lots left as separate parcels)")
 
 # ── 3. Condo units -> merge DOWN onto their common-element host ───────────────
-is_unit = raw["qual"].str.startswith("C") | raw["townhouse_unit"]
+# HUDSON: P#### records are deeded parking spaces inside a condominium (99% share a block/lot
+# with C units), drawn as 50-200 sqft stalls. They are units of the same development.
+is_unit = (raw["qual"].str.startswith("C") | raw["townhouse_unit"]
+           | (raw["qual"].str.startswith("P") if HUDSON else False))
 units = raw[is_unit].copy()
 others = raw[~is_unit].copy()
 log(f"Condo unit + townhouse records: {len(units):,} in {units['bl'].nunique():,} block/lots")
@@ -431,6 +522,24 @@ log(f"  condo developments built: {len(merged):,} (from {len(units):,} unit reco
     f"unit land ${units['LAND_VAL'].sum():,.0f} -> merged land ${merged['LAND_VAL'].sum():,.0f}")
 others = others.drop(index=matched["host"].unique())
 
+# ── 3b. HUDSON: ..._BLDG records onto their ..._LOT record ───────────────────
+# Hoboken splits a ground-leased or tax-abated property into a LOT record (the land) and a BLDG
+# record (the improvement) on the same block/lot, drawn as two stacked polygons.
+if HUDSON:
+    _lots = others[others["qual"].str.startswith("L")]
+    _lot_by_bl = dict(zip(_lots["bl"], _lots.index))
+    _b = others[others["qual"].str.startswith("B") & others["bl"].isin(_lot_by_bl)]
+    for _i, _row in _b.iterrows():
+        _l = _lot_by_bl[_row["bl"]]
+        others.at[_l, "LAND_VAL"] += _row["LAND_VAL"]
+        others.at[_l, "IMPRVT_VAL"] += _row["IMPRVT_VAL"]
+        others.at[_l, "geometry"] = unary_union([others.at[_l, "geometry"], _row["geometry"]]).buffer(0)
+        if not _row["exempt_cls"]:
+            others.at[_l, "exempt_cls"] = False
+            others.at[_l, "pilot"] = True
+    others = others.drop(index=_b.index)
+    log(f"BLDG records merged onto their LOT record: {len(_b)}")
+
 # ── 4. Farm qualifiers / billboards -> merge onto their base lot ─────────────
 is_extra = others["qual"].ne("")
 extra = others[is_extra & ~others["exempt_cls"]]
@@ -490,6 +599,8 @@ def categorize(row):
     c = row["cls"]
     if c == "CONDO":
         return row["condo_cat"]
+    if bool(row.get("pilot") == True):  # noqa: E712 (NaN on merged condo rows)
+        return "Tax-Abated Development (PILOT)"
     if c == "1":
         txt = f"{row.get('BLDG_DESC') or ''} {row.get('PROP_LOC') or ''}".upper()
         return "Open Space / Common Area" if re.search(OPEN_SPACE, txt) else "Vacant Land"
@@ -572,14 +683,14 @@ assert final["parcel_number"].duplicated().sum() == 0
 is_pr = final["jurisdiction"].eq(MUNIS[PRINCETON_MUN][0])
 PRINCETON_DIR.mkdir(parents=True, exist_ok=True)
 stamp = f"{datetime.now():%Y_%m_%d}"
-_outs = (((DATA_DIR, "mercer-nj", final),) if MERCER else
+_outs = (((DATA_DIR, _STEM, final),) if WHOLE_COUNTY else
          ((DATA_DIR, "somerset-nj", final[~is_pr]), (PRINCETON_DIR, "princeton-nj", final[is_pr])))
 for _dir, _slug, _part in _outs:
     _out = _dir / f"{_slug}-parcels.parquet"
     _part.to_parquet(_out, index=False)
     _part.to_parquet(_dir / f"{_slug}-parcels_{stamp}.parquet", index=False)
     log(f"SAVED {_out} | rows {len(_part):,} | land ${_part.current_full_land_value.sum():,.0f}")
-out = DATA_DIR / "somerset-nj-parcels.parquet"
+out = DATA_DIR / f"{_STEM}-parcels.parquet"
 log(f"combined (log stats below cover both) | rows {len(final):,}")
 log(f"land ${final.current_full_land_value.sum():,.0f} over {final.land_area_acres.sum():,.0f} acres"
     f" | impr ${final.improvement_value.sum():,.0f} | total ${final.full_market_value.sum():,.0f}")
@@ -588,7 +699,7 @@ log(f"refined: {final['property_land_use_refined'].value_counts(dropna=False).to
 log(f"per-town: {final['jurisdiction'].value_counts().to_dict()}")
 
 # ── 10. Town overlay (legacy cities only; county bakes draw TIGER boundaries) ─
-src = raw.copy() if not MERCER else raw.iloc[:0].copy()
+src = raw.copy() if not MERCER else raw.iloc[:0].copy()  # Mercer is a county bake: no overlay
 src = src[src["PCL_MUN"] != PRINCETON_MUN]  # Princeton is its own city; no Somerset overlay ring
 src["name"] = src["PCL_MUN"].map(lambda m: MUNIS[m][0])
 diss = src[["name", "geometry"]].dissolve(by="name").reset_index()
