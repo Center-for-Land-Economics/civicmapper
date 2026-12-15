@@ -106,6 +106,8 @@ CITY_OSM_QUERIES: dict[str, str] = {
     "somerset": "Somerset County, New Jersey, USA",
     # The consolidated municipality (former borough + township), in Mercer County.
     "princeton": "Princeton, New Jersey, USA",
+    # The whole county (Jersey City, Hoboken, Bayonne and nine more), not Hudson NY or Hudson OH.
+    "hudson": "Hudson County, New Jersey, USA",
     "arlington": "Arlington, Texas, USA",
     "fortworth": "Fort Worth, Texas, USA",
     "brownsville": "Brownsville, Texas, USA",

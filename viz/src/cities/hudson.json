@@ -1,0 +1,42 @@
+{
+  "notes": [
+    "Hudson County, NEW JERSEY (all 12 municipalities: Bayonne, East Newark, Guttenberg, Harrison, Hoboken, Jersey City, Kearny, North Bergen, Secaucus, Union City, Weehawken, West New York). Each parcel carries `jurisdiction` (the municipality), which drives the region toggle. Source: the NJ Office of GIS 'Parcels and MOD-IV Composite of NJ' layer (services2.arcgis.com/XVOqAjTOJ5P6ngMu/.../Parcels_Composite_NJ_WM/FeatureServer/0, COUNTY='HUDSON', 143,305 records, pulled 2026-12-15): geometry + MOD-IV tax-list land/improvement values + NJ property class in one layer. Owner fields are never requested. Built by run_somerset.py --county hudson (same pipeline as Somerset County and Princeton). Shipped as a legacy city so it can go to prod now; a county-bake view can replace it later.",
+    "VALUE YEAR + EQUALIZATION: the layer's values are TAX YEAR 2025 assessments (per-town taxable totals track the 2025 Hudson County Equalization Table col. 1(a), not 2026: Jersey City $46.7B here vs $46.95B (2025) and $48.62B (2026)). Hudson towns assess at very different shares of market value, so every value is divided by the town's 2025 average assessment ratio (Final Equalization Table col. 1(b), certified 4/3/2025): Bayonne 69.82%, East Newark 54.93%, Guttenberg 58.41%, Harrison 73.41%, Hoboken 59.76%, Jersey City 79.59%, Kearny 18.59%, North Bergen 91.45%, Secaucus 36.43%, Union City 101.51%, Weehawken 91.13%, West New York 20.56%. Kearny and West New York have not revalued in decades, so their land/improvement split is the least reliable. The assessor's own figures ship as assessed_land_value / assessed_improvement_value. County total after equalization: $135.1B, against $134.5B aggregate true value in the 2025 table.",
+    "EXEMPT (dropped): NJ class 15A-F (public school, other school, public property, church & charitable, cemetery, other exempt): 3,947 parcels, ~9,900 acres, $9.08B assessed land. Railroad class 5A/5B (436) and 79 zero-value parcels dropped.",
+    "PILOT PROPERTIES (kept): property under a long-term tax exemption pays a service charge in lieu of taxes. Jersey City lists it under its ordinary class with full values. Hoboken, Harrison and Bayonne list it as class 15F with FAC_NAME 'URBAN RENEWAL' / 'IN-LIEU TAX PAYMENT', or as a ..._BLDG record over a ..._LOT record (Hoboken waterfront). Those 249 records ($267M assessed land, $1.31B improvements) are kept so the towns are comparable, and the standalone ones are labelled 'Tax-Abated Development (PILOT)' (55 parcels after condo merges). 5 BLDG records are merged onto their LOT record.",
+    "ADDITIONAL LOTS: a MOD-IV record covering several mapped lots sits on its primary lot only. The other lots' polygons come from the state's full Cadastral layer and are unioned into their primary when listed in ADD_LOTS and touching it: 2,756 polygons onto 1,394 records. Hoboken writes the lists as 'L2 TO 9 L26 TO 35' or 'L1.02-3.02;4.02-4.06', which needed a range parser (parse_add_lot_ranges); without it 51-83 Washington St showed $10,600/sqft on one 2,775 sqft lot instead of $690/sqft on its 42,600 sqft. 652 unjoined polygons stay unmatched (196 in Kearny, 92 in Hoboken) and are not drawn.",
+    "CONDOS (merged, skill 6b): 53,178 condo-unit records (qualifier C) plus 1,727 deeded parking-space records (qualifier P, 99% in the same block/lot as C units) are mapped as unit stubs in holes of a common-element parcel. 51,438 are merged down onto 3,391 host parcels; 3,478 with no host are clustered into 111 developments. 29 of those have no mapped ground (land $/sqft > 5x the 15 nearest ordinary parcels) and are flagged likely_remnant and hidden: 2,080 units, $337M land, including the Galaxy Towers in Guttenberg (7000-7004 Boulevard East, 1,025 units).",
+    "CLASSIFICATION: NJ property class. 1 Vacant Land, 2 Single Family / Multifamily (2-4 units) by dwelling count, 4A Commercial, 4B Industrial, 4C Apartments (5+ units), merged units Condo / Townhouse Development, PILOT records as above. 'HM' qualifier parcels (Hackensack Meadowlands district, Kearny / Jersey City / North Bergen / Secaucus) are ordinary lots.",
+    "No stable public per-parcel deep link, so the popup has no parcel link. No parking layer yet. PMTiles + H3, baked with --drop-remnants to match hideRemnants.",
+    "COUNTS: 84,007 parcels, 12 towns, $52.17B equalized land, $135.09B total. Hoboken's median land is ~$600/sqft against $85-125 in the neighbouring towns."
+  ],
+  "displayName": "Hudson County",
+  "state": "nj",
+  "filename": "hudson-nj-parcels.parquet",
+  "pmtilesFilename": "hudson-nj-parcels.pmtiles",
+  "pmtilesVersion": "2026-12-15",
+  "hideRemnants": true,
+  "devCategoryField": "property_land_use_refined",
+  "origCategoryField": "property_land_use_category",
+  "jurisdictionGroups": [
+    {
+      "field": "jurisdiction",
+      "label": "Municipality",
+      "defaultMode": "all",
+      "overlayUrl": "hudson-jurisdiction-overlay.geojson"
+    }
+  ],
+  "aliases": [
+    "hudson-nj",
+    "hudson_nj",
+    "hudsoncounty",
+    "hudson-county",
+    "jerseycity",
+    "jersey-city",
+    "hoboken"
+  ],
+  "coords": [
+    -74.055,
+    40.735
+  ]
+}
