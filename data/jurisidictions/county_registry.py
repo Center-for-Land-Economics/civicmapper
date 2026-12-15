@@ -744,6 +744,10 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    raw_files={"bloomington-il-parcels_2026.gpq": "bloomington-il-parcels_2026.gpq",
                               "normal-il-parcels_2026.gpq": "normal-il-parcels_2026.gpq"}),),
            view="v-bloomingtonnormal"),
+    County("02020", "Anchorage", "ak",
+           (Source("MOA", "Municipality of Anchorage, taxable accounts at full appraisal. Most condos report no separate land value.", 2026,
+                   frame=lambda d: __import__("anchorage").build(d)),),
+           view="v-anchorage", full_name="Anchorage Municipality"),
     County("ca-5915022", "Vancouver", "bc",
            (Source("VANBC", "City of Vancouver, positive-levy folios. Contains information licensed under the Open Government Licence – Vancouver", 2026,
                    frame=lambda d: __import__("vancouver_bc").build(d)),),
@@ -876,6 +880,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # Bloomington + Normal only (the rest of McLean is not loaded). Both are unified school
     # districts (District 87, Unit 5), so no school_district_secondary as in chicagometro.
     Bake("bloomingtonnormal", "il", ("17113",), "Bloomington–Normal"),
+    Bake("anchorage", "ak", ("02020",), "Anchorage", hex_ladder="city"),
     Bake("vancouverbc", "bc", ("ca-5915022",), "Vancouver", region_fields=("county",),
          hex_ladder="city", country="ca"),
     # The first non-US bake. Not "oslo": that stem is the legacy city's blob (oslo-oslo-no-...).

@@ -66,6 +66,9 @@ function allRegions(field: string): string[] { return Object.keys(bake?.bounds?.
  *  legacy cities. */
 export function focusBounds(): Bounds | null {
   if (!bake) return null;
+  if (def.openingBounds && !new URLSearchParams(window.location.search).has('g')) {
+    return def.openingBounds;
+  }
   const p = urlPlace();
   return (p && regionsBounds(p.field, p.regions === 'all' ? allRegions(p.field) : p.regions))
     ?? regionsBounds('county', allRegions('county'));
