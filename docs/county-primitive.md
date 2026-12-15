@@ -310,6 +310,34 @@ untouched; flip it later like any other. Baked with `bake_cluster.py oslometro -
 so the Detail control (manual hex size, `oslometro-no-hexplus.pmtiles` + `.json`) works as on
 `columbusmetro`.
 
+**Vancouver, BC (2026-12-15).** The Canadian boundary provider currently covers only
+[the City of Vancouver](https://opendata.vancouver.ca/explore/assets/city-boundary/),
+census subdivision `ca-5915022`. The city view is `v-vancouverbc`. The existing
+`v-vancouver` and `vancouver` keys still refer to Washington.
+
+The [property tax report](https://opendata.vancouver.ca/explore/assets/property-tax-report/)
+has no explicit exemption flag. We include 2026 folios with a positive tax notice, which
+can include utilities and other charges. Reported land and improvement values are
+assessments in CAD. Each strata folio contributes its share. We union the
+[polygon pieces](https://opendata.vancouver.ca/explore/assets/property-parcel-polygons/)
+for each land coordinate, then combine coordinates sharing the same ground. A site
+may have several addresses. The map displays one. Zoning does not establish vacancy.
+
+From the repository root, run the following commands with the parking dependencies installed.
+
+```sh
+d=data/jurisidictions/data/counties/vancouver-bc
+python data/jurisidictions/build_county.py ca-5915022
+python data/scripts/parking_lot_extraction.py --overture-only --file "$d/vancouver-bc-parcels.parquet" --output-dir "$d/parking"
+python data/jurisidictions/bake_cluster.py vancouverbc --mark-parking-lots --parking --tiles --hex-plus --version "$VERSION" --parking-version "$VERSION"
+```
+
+Set `VERSION` to a fresh cache key before rebuilding. Alongside the six printed upload
+paths, publish the two `vancouverbc-bc-hexplus` files for manual hex sizes. For the
+parking share, `vancouverbc-bc-land-totals.json` uses the parcel metadata's
+`cityTotals.land` for both `land` and `nonExemptLand` in `citywide` and
+`groups.county.Vancouver`. Both tabs thereby exclude the same tiny remnants.
+
 ### Adopting a legacy whole-county build
 
 When a legacy build already covers whole counties (Harris, the DMV's jurisdictions), the

@@ -142,6 +142,7 @@ class Bake:
 
 # Display defaults a non-US bake hands its views (cities.ts normalizeView).
 COUNTRY_DISPLAY = {
+    "ca": {"displayRegion": "Canada", "currencySymbol": "C$", "unitSystem": "metric"},
     "no": {"displayRegion": "Norway", "currencySymbol": "kr ", "unitSystem": "metric"},
     "dk": {"displayRegion": "Denmark", "currencySymbol": "kr. ", "unitSystem": "metric"},
     "ee": {"displayRegion": "Estonia", "currencySymbol": "€", "unitSystem": "metric"},
@@ -743,6 +744,10 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    raw_files={"bloomington-il-parcels_2026.gpq": "bloomington-il-parcels_2026.gpq",
                               "normal-il-parcels_2026.gpq": "normal-il-parcels_2026.gpq"}),),
            view="v-bloomingtonnormal"),
+    County("ca-5915022", "Vancouver", "bc",
+           (Source("VANBC", "City of Vancouver, positive-levy folios. Contains information licensed under the Open Government Licence – Vancouver", 2026,
+                   frame=lambda d: __import__("vancouver_bc").build(d)),),
+           view="v-vancouverbc", country="ca"),
     # ── Outside the US (regions_intl.py): the unit is the country's municipality. Oslo kommune is
     # also its own county (fylke 03), like Denver. Values: the 2026 property-tax list, TOTAL value
     # at market basis (run_oslo.py), so the bake is combined_value_only.
@@ -871,6 +876,8 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # Bloomington + Normal only (the rest of McLean is not loaded). Both are unified school
     # districts (District 87, Unit 5), so no school_district_secondary as in chicagometro.
     Bake("bloomingtonnormal", "il", ("17113",), "Bloomington–Normal"),
+    Bake("vancouverbc", "bc", ("ca-5915022",), "Vancouver", region_fields=("county",),
+         hex_ladder="city", country="ca"),
     # The first non-US bake. Not "oslo": that stem is the legacy city's blob (oslo-oslo-no-...).
     # Only `county` from the region fields (the rest are US layers) plus Oslo's bydeler.
     Bake("oslometro", "no", ("no-0301",), "Oslo", region_fields=("county",),

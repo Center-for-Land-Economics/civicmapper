@@ -19,7 +19,12 @@ export function coerceScalar(v: any): any {
 export function sanitizeFeatureInPlace(f: GeoJSON.Feature) {
   if (typeof (f as any).id === 'bigint') (f as any).id = (f as any).id.toString();
   const p = (f.properties || {}) as Record<string, any>;
-  for (const k in p) p[k] = coerceScalar(p[k]);
+  for (const k in p) {
+    // Keep leading zeros and grouped IDs. Removing commas from Vancouver's
+    // shared land coordinates can turn them into an integer too large for MVT.
+    if (k === 'parcel_id' && typeof p[k] === 'string') continue;
+    p[k] = coerceScalar(p[k]);
+  }
 }
 
 export function sanitizeFeaturesInPlace(features: GeoJSON.Feature[]) {

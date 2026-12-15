@@ -26,7 +26,7 @@
  * Legacy cities (no `bake`) are untouched: every export is a no-op for them.
  */
 import type * as maplibregl from 'maplibre-gl';
-import { BAKES, CITIES, viewsInBake, type BakeDef, type CityKey } from './cities';
+import { BAKES, CITIES, cityAvailable, viewsInBake, type BakeDef, type CityKey } from './cities';
 import { SELECTED_CITY } from './config';
 import * as jurisdiction from './jurisdiction';
 
@@ -345,7 +345,7 @@ async function countyTier(): Promise<any[]> {
   const idx = await loadGeojson('county-index.geojson');
   for (const c of idx.features || []) {
     const p = c.properties || {};
-    if (p.bake === def.bake || !CITIES[p.view]) continue;
+    if (p.bake === def.bake || !cityAvailable(p.view)) continue;
     out.push({ type: 'Feature', geometry: c.geometry,
       properties: { tier: 'county', field: '', name: `${p.bake}:${p.name}`, label: p.name, view: p.view } as PlaceProps });
   }

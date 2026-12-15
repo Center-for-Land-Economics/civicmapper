@@ -99,6 +99,12 @@ derived parking dataset.
 | Washington, DC | Office of the Chief Technology Officer / OCFO — **Open Data DC** | "Common Ownership Lots" (Owner Polygons, layer 40) + ITSPE tax-roll extract + CONDORELATE condo-unit table | **CC0 / public domain (stated by Open Data DC)** | [opendata.dc.gov](https://opendata.dc.gov/) |
 | DC · Maryland · Virginia ("DMV" — **dev-only, not publicly deployed**) | DC OCTO (Owner Polygons), Maryland iMAP/SDAT (Montgomery + Prince George's), Fairfax County GIS, Arlington County GIS, City of Fairfax GIS | One stitched multi-jurisdiction build; each jurisdiction from its own public ArcGIS service | Mixed — DC portion CC0; MD/VA portions public record, see each portal | [Open Data DC](https://opendata.dc.gov/) · [Maryland iMAP](https://imap.maryland.gov/) · [Fairfax County GIS](https://www.fairfaxcounty.gov/maps/) · [Arlington GIS](https://gisdata-arlgis.opendata.arcgis.com/) |
 
+### Canada
+
+| City | Jurisdiction / Source agency | Dataset | License / Terms | Link |
+|---|---|---|---|---|
+| Vancouver, BC | City of Vancouver and BC Assessment | 2026 assessed land and improvement values for folios with a positive tax levy, aggregated to shared parcel footprints within the city boundary. Zoning classifications describe permitted uses. | Contains information licensed under the [Open Government Licence – Vancouver](https://opendata.vancouver.ca/pages/licence/). | [Property tax report](https://opendata.vancouver.ca/explore/assets/property-tax-report/) · [Property parcel polygons](https://opendata.vancouver.ca/explore/assets/property-parcel-polygons/) · [City boundary](https://opendata.vancouver.ca/explore/assets/city-boundary/) |
+
 ### Europe
 
 | City | Jurisdiction / Source agency | Dataset | License / Terms | Link |
