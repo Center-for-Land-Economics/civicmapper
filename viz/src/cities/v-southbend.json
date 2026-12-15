@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the southbendmetro county bake (St. Joseph County; docs/county-primitive.md). Data fields come from src/bakes/southbendmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'southbend' city is untouched.",
+    "Source: St. Joseph County Parcels_County layer (gis.southbendin.gov); market = land AV + improvement AV (Indiana assesses at 100%). Exempt = property class 600-699 or zero AV; the published South Bend file kept exempt parcels. The live layer value year is unclear (PAYYEAR 2028 / 2025 payable 2026); house improvement values run about 13% below the published file.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "South Bend",
+  "state": "in",
+  "kind": "city",
+  "bake": "southbendmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "South Bend"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -86.252,
+    41.6764
+  ]
+}

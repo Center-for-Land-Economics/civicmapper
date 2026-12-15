@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the bloomingtonnormal county bake (McLean County; docs/county-primitive.md). Data fields come from src/bakes/bloomingtonnormal.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod).",
+    "Source: 2026 McLean County Supervisor of Assessments assessed values (pre-Board of Review) x 3 = market value; parcel files from the CLE landslide repo (cities/mclean_il_shared). Only Bloomington and Normal are loaded; the rest of McLean County is not."
+  ],
+  "displayName": "Normal",
+  "state": "il",
+  "kind": "city",
+  "bake": "bloomingtonnormal",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Normal"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -88.9906,
+    40.5142
+  ]
+}

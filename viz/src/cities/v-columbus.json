@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the columbusmetro county bake (Franklin County; docs/county-primitive.md). Data fields come from src/bakes/columbusmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'columbus' city is untouched.",
+    "Source: Franklin County Auditor roll, as published in the City of Columbus Central Ohio Parcels layer (COUNTY = Franklin). County mode adds owner keywords for other cities, villages, townships, school boards, park districts and similar public owners (checked against the owner list).",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Columbus",
+  "state": "oh",
+  "kind": "city",
+  "bake": "columbusmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Columbus"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -82.9988,
+    39.9612
+  ]
+}

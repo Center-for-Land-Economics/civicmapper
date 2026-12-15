@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the omahametro county bake (Douglas County; docs/county-primitive.md). Data fields come from src/bakes/omahametro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'omaha' city is untouched.",
+    "Values are the Douglas County, NE parcel layer (dcgis.org; run_omaha.build(county=True)).",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Omaha",
+  "state": "ne",
+  "kind": "city",
+  "bake": "omahametro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Omaha"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.0419,
+    41.262
+  ]
+}

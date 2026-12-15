@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the austinmetro county bake (Travis County; docs/county-primitive.md). Data fields come from src/bakes/austinmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'austin' city is untouched.",
+    "Values are Travis Central Appraisal District's 2026 certified export (PROP.TXT, supplement 0, 2026-07-18), joined to Travis County taxmaps parcels on PROP_ID (run_austin.build(county=True))."
+  ],
+  "displayName": "Travis County",
+  "state": "tx",
+  "kind": "county",
+  "bake": "austinmetro",
+  "focus": {
+    "field": "county",
+    "value": "Travis County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -97.77,
+    30.33
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "notes": [
+    "View over the oslometro county bake (docs/county-primitive.md): the first non-US county bake. The unit is the municipality (kommune), keyed no-0301 (regions_intl.py, Kartverket's municipality layer); Oslo kommune is also its own county (fylke 03), so this is the city-is-its-county case, like Denver. stage 'dev' while the rollout runs; the legacy 'oslo' city is untouched.",
+    "Data: county_registry no-0301 runs run_oslo.build(write=False), the same ETL as the legacy city (2026 property-tax list on Kartverket teiger). Read the legacy city's notes (cities/oslo.json) for sources, the market-basis value, unit summing, leaseholds, volume properties and known limits; they all apply here.",
+    "COMBINED VALUE, NOT LAND VALUE: the bake sets combinedValueOnly, kr, metric units and 'Norway' for every view of it (bake_cluster.py COUNTRY_DISPLAY). Per-m² values are derived in the browser from value / area, like per-ft² everywhere else.",
+    "Regions: the municipality itself (`county`) and the 17 bydeler (`district`, a local layer from Overture divisions). The US region groups (city, congressional, legislative, school) do not exist outside the US and are not in the bake.",
+    "No parking layer (see the legacy city's note: Oslo has no land value to price lots by). hideRemnants as the legacy city; baked with --drop-remnants."
+  ],
+  "displayName": "Oslo",
+  "state": "no",
+  "kind": "city",
+  "bake": "oslometro",
+  "focus": {
+    "field": "county",
+    "value": "Oslo"
+  },
+  "stage": "dev",
+  "hideRemnants": true,
+  "coords": [
+    10.7522,
+    59.9139
+  ]
+}

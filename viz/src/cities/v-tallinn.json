@@ -1,0 +1,19 @@
+{
+  "notes": [
+    "View over the tallinnmetro county bake (docs/county-primitive.md). The unit is the omavalitsus (local government) Tallinn, ee-0784 (regions_intl.py, Maa-amet). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'tallinn' city there (cities.ts replacementFor).",
+    "Data: the legacy tallinn build (run_tallinn.py: Maa-amet national cadastre; maksustamishind is the assessed LAND value, and Estonia has no building value). Read cities/tallinn.json for the caveats; they all apply. €, metric units and 'Estonia' come from the bake (COUNTRY_DISPLAY). Regions: the municipality (`county`) and the 8 city districts (`district`, linnaosad)."
+  ],
+  "displayName": "Tallinn",
+  "state": "ee",
+  "kind": "city",
+  "bake": "tallinnmetro",
+  "focus": {
+    "field": "county",
+    "value": "Tallinn"
+  },
+  "stage": "dev",
+  "coords": [
+    24.7536,
+    59.437
+  ]
+}

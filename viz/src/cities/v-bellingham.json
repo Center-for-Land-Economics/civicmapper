@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the bellinghammetro county bake (Whatcom County; docs/county-primitive.md). Data fields come from src/bakes/bellinghammetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'bellingham' city is untouched.",
+    "Source: Whatcom County Assessor \"Tax Parcels\" layer (wcgis.whatcomcounty.us; market land / improvement values, WA assesses at 100%). Exempt = taxable_val_total <= 0 (EX / U500 codes), dropped. The published Bellingham file covered a wider area than the city; 99.2% of its parcels match a current polygon, land +4.1% on those (newer roll). The City of Bellingham neighborhoods are carried as a local layer.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Bellingham",
+  "state": "wa",
+  "kind": "city",
+  "bake": "bellinghammetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Bellingham"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -122.4787,
+    48.7519
+  ]
+}

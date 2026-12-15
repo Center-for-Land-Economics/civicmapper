@@ -1,0 +1,39 @@
+{
+  "notes": [
+    "New Orleans, LOUISIANA: the City of New Orleans and Orleans Parish are the same territory, so both sources are city-only and there is no boundary clip. 138,443 shipped parcels, 49,690 acres, $11.45B land value (market). Built 2026-12-07. See run_neworleans.py.",
+    "SOURCES (both City of New Orleans, public, no login). Geometry: City GIS 'Property Information [Parcels]', gis.nola.gov/arcgis/rest/services/dev/property3/MapServer/15 (161,891 polygons; parcel id, tax bill number, site address; the layer's owner-name and mailing-address fields are never requested). Values: the City's 2026 real-estate tax rolls, nola.gov/tax-rolls: one PDF book per assessment district (9 books, about 39,000 pages, 161,017 records) printing assessed LAND, IMPROVEMENTS and GROSS ASSESSMENT, the homestead exemption and the tax billed per tax bill. Parsed by nola_taxroll.py; GROSS == LAND + IMPROVEMENTS on all but 3 records (all 3 exempt). The Orleans Parish Assessor publishes no bulk data and its per-parcel site is not scraped.",
+    "ASSESSED vs MARKET. Louisiana Constitution Art. VII §18(B) (legis.la.gov/Legis/Law.aspx?d=206545) sets assessed value at a percentage of fair market value by class: land 10%; improvements for residential purposes 10%; other property 15% (public service property excluding land 25%). LAND is 10% for every class, so the land values on this map are exact: market land = assessed land / 0.10. The roll's own figure is in the popup as 'Land Assessed Value'.",
+    "IMPROVEMENTS ARE AN ESTIMATE. They are 10% (residential, including apartments) or 15% (commercial / industrial / other), and neither public source says which class a parcel is (the roll prints no class; the GIS layer's use-code field is empty on every row). They are converted at the residential 10% for every parcel: right for residential buildings, 1.5x too high for commercial and industrial ones (so downtown towers and hotels read high on improvement and total value). The roll's own figure is in the popup as 'Improvements Assessed Value'. The land map and the Vacant / Underdeveloped classes do not depend on this: 'Underdeveloped' means improvements <= land at the 10% ratio, which also holds at 15%.",
+    "USE-VALUE LAND: Art. VII §18(C) assesses bona fide agricultural, horticultural, marsh and timber land at 10% of USE value rather than market. The roll doesn't mark those tracts (mostly marsh in New Orleans East), so their land here is use value and reads very low.",
+    "JOIN. A roll record is one (tax bill number, parcel id) pair and so is a GIS row. The tax bill number alone is NOT unique: 808 bills carry several records with different values. Matched in order on bill + parcel id (120,313), bill + truncated parcel id (14,668), a bill with one record on each side (23,119), parcel id alone (14). 2,900 roll records have no polygon; the 735 taxable ones carry $43M of market land (0.4% of the mapped total) and are listed in neworleans-la-roll-unmapped.csv on every run.",
+    "EXEMPT AND UNVALUED LAND IS LEFT OFF: 11,298 footprints, 39,913 acres = 44% of all parcel acreage. Most of it (7,514 footprints, 38,155 acres) is on the roll with an assessed value but billed $0.00 tax, which is how the roll shows an exemption: Bayou Sauvage refuge and the New Orleans East marshes, City Park, Audubon Park, the Superdome, Tulane and UNO, the hospitals on Canal Street, NASA Michoud. The other 3,784 footprints (1,758 acres) have no 2026 roll record or one assessed at $0. Also left off: 288 footprints (874 acres) where a taxable building stands on public land with no assessed land value (Lakefront Airport hangars, port tenants on France Road, the ground-lease towers at the foot of Canal and Poydras, housing-authority redevelopments).",
+    "CONDOS ARE SUMMED (skill §2a). Each condo unit is its own tax bill with its own land and improvement value, drawn as a copy of the building's lot polygon (up to 287 on one footprint). Identical footprints collapse to one parcel and the unit values add: 2,215 stacks holding 14,076 GIS rows. The popup shows the count as 'Tax Bills on This Footprint'.",
+    "MULTI-LOT SITES ARE UNIONED (skill §2a). A site assembled from several lots is often one assessment: the roll prints the whole value against one lot and lists the bill's other lots at $0 (3508 Tulane Ave: $1.02M of land on a 3,150 sqft lot, six more lots on the bill at $0; $323/sqft alone, $30/sqft once unioned, in line with its block). 561 such lots were joined to 439 valued records (same tax bill, exactly one valued record, within 200 m). 20 lots on bills with several valued records were left alone.",
+    "CLASSIFICATION is thin because no land-use class is published: Vacant Land (no improvements on the roll, 23,186), Condominium (two or more unit tax bills on a footprint, 709), Residential (homestead exemption on the roll, 60,776), Improved, class not published (53,772). Surface parking is not identified. Refined: Vacant 23,186, Underdeveloped 3,864.",
+    "SANITY CHECK (area-weighted market land per acre): CBD around Poydras & St. Charles $3.2M, French Quarter $2.9M, Warehouse District $2.7M, Uptown near Audubon $2.0M, Garden District $1.5M, Lakeview $1.3M, Bywater $1.1M, Mid-City $0.9M, Gentilly $0.35M, Algiers $0.16M, New Orleans East (Read Blvd) $0.13M, Lower Ninth Ward $0.10M. Citywide median $6.16/sqft, p99 $63/sqft. 17 parcels sit at 4x or more their 300 m neighbourhood (mostly condo buildings, whose summed unit land runs above their neighbours); they are the assessor's own figures, listed in neworleans-la-singularities.csv on every run and shipped as-is.",
+    "AREA is the polygon's geodesic area. The layer's own ASS_SQFT is 0, 1 or blank on thousands of rows, is a unit's floor area on condos, and is otherwise computed from lot dimensions; it agrees with the polygon at the median (ratio 1.005) but differs by more than 5% on about 30% of parcels.",
+    "No parking layer yet. Baked to PMTiles + H3 with --drop-remnants to match hideRemnants (33 sub-500-sqft slivers). stage 'dev' keeps the city off production until a maintainer promotes the data; remove it then.",
+    "link is the Orleans Parish Assessor's own page for the parcel (for a condo building, its most valuable unit)."
+  ],
+  "displayName": "New Orleans",
+  "state": "la",
+  "stage": "dev",
+  "filename": "neworleans-la-parcels.parquet",
+  "pmtilesFilename": "neworleans-la-parcels.pmtiles",
+  "pmtilesVersion": "2026-12-07-h3",
+  "hideRemnants": true,
+  "devCategoryField": "property_land_use_refined",
+  "origCategoryField": "property_land_use_category",
+  "aliases": [
+    "neworleans-la",
+    "neworleans_la",
+    "new-orleans",
+    "nola",
+    "orleansparish",
+    "orleans-parish"
+  ],
+  "coords": [
+    -90.0715,
+    29.9511
+  ]
+}

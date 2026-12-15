@@ -14,6 +14,7 @@ viz/dist/
 !.env.example
 data/.venv/*
 *checkpoint.ipynb
+.venv-gpu/*
 
 # Analytics outputs
 analytics/exports/
@@ -47,3 +48,15 @@ data/jurisidictions/copenhagen-vurdst-access-email.md
 # macOS folder junk + Vite dep cache — never commit
 .DS_Store
 .vite/
+
+# Parking-label campaigns (local; synced to the parking-labels-dev Azure container)
+data/labels/
+
+# Parking Reform Network downloads, NAIP tile cache and scores (data/scripts/prn_eval.py)
+data/prn/
+data/prn-eval/
+
+.venv-gpu/*
+# Bake-off leaderboards and pictures (data/scripts/bakeoff.py)
+data/bakeoff/
+data/parking-model/

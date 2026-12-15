@@ -87,23 +87,28 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.append(str(ROOT / "data"))
 from parcel_calculations import add_improvement_ratio_fields, classify_property_refined, gis_area_sqft  # noqa: E402
 
-DATA_DIR = ROOT / "data" / "jurisidictions" / "data" / "somerset"
+# --county mercer: all of Mercer County (PCL_MUN 11xx) as one file for county_registry
+# (data/mercer/mercer-nj-parcels.parquet); default = Somerset + Princeton (the legacy cities).
+MERCER = "--county" in sys.argv and sys.argv[sys.argv.index("--county") + 1].lower() == "mercer"
+DATA_DIR = ROOT / "data" / "jurisidictions" / "data" / ("mercer" if MERCER else "somerset")
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-RAW_CACHE = DATA_DIR / "somerset-nj-raw.parquet"
-UNJOINED_CACHE = DATA_DIR / "somerset-nj-unjoined.parquet"
+_STEM = "mercer-nj" if MERCER else "somerset-nj"
+RAW_CACHE = DATA_DIR / f"{_STEM}-raw.parquet"
+UNJOINED_CACHE = DATA_DIR / f"{_STEM}-unjoined.parquet"
 CADASTRAL_URL = "https://maps.nj.gov/arcgis/rest/services/Framework/Cadastral/MapServer/0/query"
-UNJOINED_WHERE = "(PCL_MUN LIKE '18%' OR PCL_MUN='1114') AND LAND_VAL IS NULL"  # Somerset 1801-1821 + Princeton
+UNJOINED_WHERE = ("PCL_MUN LIKE '11%' AND LAND_VAL IS NULL" if MERCER else
+                  "(PCL_MUN LIKE '18%' OR PCL_MUN='1114') AND LAND_VAL IS NULL")  # Somerset 1801-1821 + Princeton
 OVERLAY = ROOT / "viz" / "public" / "somerset-jurisdiction-overlay.geojson"
 PRINCETON_MUN = "1114"  # Mercer County; exported as its own city (princeton-nj-parcels.parquet)
 PRINCETON_DIR = ROOT / "data" / "jurisidictions" / "data" / "princeton"
 
 URL = ("https://services2.arcgis.com/XVOqAjTOJ5P6ngMu/arcgis/rest/services/"
        "Parcels_Composite_NJ_WM/FeatureServer/0/query")
-WHERE = "COUNTY='SOMERSET' OR PCL_MUN='1114'"  # + Princeton (Mercer)
+WHERE = "COUNTY='MERCER'" if MERCER else "COUNTY='SOMERSET' OR PCL_MUN='1114'"  # + Princeton (Mercer)
 FIELDS = ("OBJECTID,PAMS_PIN,PCL_MUN,PCLBLOCK,PCLLOT,PCLQCODE,PROP_CLASS,MUN_NAME,PROP_LOC,"
           "LAND_VAL,IMPRVT_VAL,NET_VALUE,CALC_ACRE,BLDG_DESC,LAND_DESC,BLDG_CLASS,PROP_USE,"
           "FAC_NAME,YR_CONSTR,DWELL,COMM_DWELL,ADD_LOTS1,ADD_LOTS2,PCL_PBDATE")
-HEADERS = {"User-Agent": "Mozilla/5.0 (Macintosh) Chrome/124 Safari/537.36"}
+HEADERS = {"User-Agent": "civicmapper-etl/1.0"}
 SQFT_PER_ACRE = 43560.0
 PAGE = 2000
 NJ_FT = 3424  # NAD83 / New Jersey (ftUS)
@@ -126,10 +131,33 @@ MUNIS = {
     # Table, County of Mercer (https://www.nj.gov/njbonds/treasury/taxation/pdf/lpt/county_equalized/2025/2025Mercer.pdf).
     "1114": ("Princeton", 0.6650),
 }
+# The rest of MERCER County: col 1(b) of the 2025 Final Equalization Table, County of Mercer
+# (certified 3/25/2025, the same PDF).
+MUNIS.update({
+    "1101": ("East Windsor Township", 0.6469), "1102": ("Ewing Township", 0.6695),
+    "1103": ("Hamilton Township", 0.6578), "1104": ("Hightstown", 0.5933),
+    "1105": ("Hopewell", 0.7296), "1106": ("Hopewell Township", 0.7502),
+    "1107": ("Lawrence Township", 0.7534), "1108": ("Pennington", 0.7320),
+    "1111": ("Trenton", 0.6013), "1112": ("Robbinsville Township", 0.6726),
+    "1113": ("West Windsor Township", 0.6583),
+})
 
 
 def log(m):
     print(f"[{time.strftime('%H:%M:%S')}] {m}", flush=True)
+
+
+def _gdf(r):
+    """GeoJSON response -> GeoDataFrame (gpd.read_file cannot read from memory here)."""
+    d = r.json()
+    if "error" in d:
+        raise RuntimeError(str(d["error"])[:160])
+    if not d["features"]:
+        return gpd.GeoDataFrame(geometry=[], crs="EPSG:4326")
+    g = gpd.GeoDataFrame.from_features(d["features"], crs="EPSG:4326")
+    if "OBJECTID" not in g:
+        g["OBJECTID"] = [f.get("id") for f in d["features"]]
+    return g
 
 
 # ── 1. Fetch (cached) ────────────────────────────────────────────────────────
@@ -141,7 +169,7 @@ def _page(off):
                 "resultOffset": off, "resultRecordCount": PAGE, "orderByFields": "OBJECTID",
                 "f": "geojson"}, headers=HEADERS, timeout=300)
             r.raise_for_status()
-            return gpd.read_file(io.BytesIO(r.content))
+            return _gdf(r)
         except Exception as e:  # noqa: BLE001
             log(f"  retry {attempt + 1} @off {off}: {type(e).__name__}: {e}")
             time.sleep(5 * (attempt + 1))
@@ -232,7 +260,7 @@ if not UNJOINED_CACHE.exists():
                     "resultRecordCount": 1000, "orderByFields": "OBJECTID", "f": "geojson"},
                     headers=HEADERS, timeout=300)
                 r.raise_for_status()
-                return gpd.read_file(io.BytesIO(r.content))
+                return _gdf(r)
             except Exception as e:  # noqa: BLE001
                 log(f"  retry {attempt + 1} @off {off}: {e}")
                 time.sleep(5 * (attempt + 1))
@@ -544,7 +572,9 @@ assert final["parcel_number"].duplicated().sum() == 0
 is_pr = final["jurisdiction"].eq(MUNIS[PRINCETON_MUN][0])
 PRINCETON_DIR.mkdir(parents=True, exist_ok=True)
 stamp = f"{datetime.now():%Y_%m_%d}"
-for _dir, _slug, _part in ((DATA_DIR, "somerset-nj", final[~is_pr]), (PRINCETON_DIR, "princeton-nj", final[is_pr])):
+_outs = (((DATA_DIR, "mercer-nj", final),) if MERCER else
+         ((DATA_DIR, "somerset-nj", final[~is_pr]), (PRINCETON_DIR, "princeton-nj", final[is_pr])))
+for _dir, _slug, _part in _outs:
     _out = _dir / f"{_slug}-parcels.parquet"
     _part.to_parquet(_out, index=False)
     _part.to_parquet(_dir / f"{_slug}-parcels_{stamp}.parquet", index=False)
@@ -557,14 +587,15 @@ log(f"category: {final['property_land_use_category'].value_counts().to_dict()}")
 log(f"refined: {final['property_land_use_refined'].value_counts(dropna=False).to_dict()}")
 log(f"per-town: {final['jurisdiction'].value_counts().to_dict()}")
 
-# ── 10. Town overlay ─────────────────────────────────────────────────────────
-src = raw.copy()
+# ── 10. Town overlay (legacy cities only; county bakes draw TIGER boundaries) ─
+src = raw.copy() if not MERCER else raw.iloc[:0].copy()
 src = src[src["PCL_MUN"] != PRINCETON_MUN]  # Princeton is its own city; no Somerset overlay ring
 src["name"] = src["PCL_MUN"].map(lambda m: MUNIS[m][0])
 diss = src[["name", "geometry"]].dissolve(by="name").reset_index()
 diss["geometry"] = diss.geometry.buffer(0.00002).buffer(-0.00002).simplify(0.00015)
-diss.to_file(OVERLAY, driver="GeoJSON")
-log(f"SAVED {OVERLAY.relative_to(ROOT)} ({len(diss)} towns)")
+if not MERCER:
+    diss.to_file(OVERLAY, driver="GeoJSON")
+    log(f"SAVED {OVERLAY.relative_to(ROOT)} ({len(diss)} towns)")
 
 # ── 11. Smoke alarms (skill §6a) ─────────────────────────────────────────────
 log("--- smoke alarms ---")

@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the clarkcountywa county bake (Clark County; docs/county-primitive.md). Data fields come from src/bakes/clarkcountywa.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'vancouver' city is untouched.",
+    "Values are the Clark County, WA Assessor taxlots layer (gis.clark.wa.gov; run_vancouver.build(county=True))."
+  ],
+  "displayName": "Clark County",
+  "state": "wa",
+  "kind": "county",
+  "bake": "clarkcountywa",
+  "focus": {
+    "field": "county",
+    "value": "Clark County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -122.5164,
+    45.8058
+  ]
+}

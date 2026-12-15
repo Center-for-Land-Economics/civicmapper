@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the lincolnmetro county bake (Lancaster County; docs/county-primitive.md). Data fields come from src/bakes/lincolnmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'lincoln' city is untouched.",
+    "Values are the Lancaster County Assessor (gis.lincoln.ne.gov TaxParcels) joined to Nebraska statewide parcel values, County_ID 109 (run_lincoln.build(county=True)).",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Lincoln",
+  "state": "ne",
+  "kind": "city",
+  "bake": "lincolnmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Lincoln"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.6852,
+    40.8136
+  ]
+}

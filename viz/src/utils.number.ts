@@ -58,3 +58,46 @@ export function quantileBreaks(values: number[], k: number, lowPct = 1, highPct 
   out.sort((a,b)=>a-b);
   return out.filter((v, i) => i === 0 || v > out[i-1]);
 }
+
+// Number of points in a colour curve: the value at cumulative fraction 0, 0.01, …, 1. Matches
+// CURVE_POINTS in data/scripts/parquet_to_pmtiles.py (the bake ships the same curves for PMTiles).
+export const CURVE_POINTS = 101;
+
+/** 101-point CDF curve of `values`, capped at their p99.9 (the colour domain's robust top).
+ *  Without weights: the plain count quantiles. With weights (same length; non-finite or ≤ 0
+ *  entries are ignored): the weighted quantile — the value below which fraction f of the total
+ *  weight sits — so even fractions split the weight (e.g. dollars) into equal shares.
+ *  Mirrors compute_render_curves() in parquet_to_pmtiles.py. Returns null when there's no data. */
+export function cdfCurve(values: number[], weights?: number[] | null): number[] | null {
+  if (!values.length) return null;
+  const cap = percentile(values, 99.9);
+  const fr = Array.from({ length: CURVE_POINTS }, (_, i) => i / (CURVE_POINTS - 1));
+  if (!weights) return fr.map(f => Math.min(percentile(values, f * 100), cap));
+  const idx: number[] = [];
+  for (let i = 0; i < values.length; i++) {
+    const w = weights[i];
+    if (Number.isFinite(values[i]) && Number.isFinite(w) && w > 0) idx.push(i);
+  }
+  if (!idx.length) return null;
+  idx.sort((a, b) => values[a] - values[b]);
+  const cum = new Float64Array(idx.length);
+  let total = 0;
+  for (let i = 0; i < idx.length; i++) { total += weights[idx[i]]; cum[i] = total; }
+  const out: number[] = [];
+  let j = 0;
+  for (const f of fr) {
+    const target = f * total;
+    while (j < idx.length - 1 && cum[j] < target) j++;   // first index with cum ≥ target
+    out.push(Math.min(values[idx[j]], cap));
+  }
+  out[0] = Math.min(values[idx[0]], cap);
+  return out;
+}
+
+/** Value at fraction f (0..1) of a curve from cdfCurve / the bake, linear between its points. */
+export function curveAt(curve: number[], f: number): number {
+  const x = Math.min(1, Math.max(0, f)) * (curve.length - 1);
+  const i = Math.floor(x);
+  if (i >= curve.length - 1) return curve[curve.length - 1];
+  return curve[i] + (curve[i + 1] - curve[i]) * (x - i);
+}

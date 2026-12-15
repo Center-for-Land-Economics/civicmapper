@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the clevelandmetro county bake (Cuyahoga County; docs/county-primitive.md). Data fields come from src/bakes/clevelandmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'cleveland' city is untouched.",
+    "Values are the Cuyahoga County Fiscal Officer parcel fabric + CAMA (gis.cuyahogacounty.gov CCFO/Parcel_Fabric_Taxparcels, updated daily; run_cleveland.build(county=True)). The legacy build filtered on the postal city (par_city); the TIGER place adds 5,436 parcels ($194M land) inside the city limits with another postal city."
+  ],
+  "displayName": "Cuyahoga County",
+  "state": "oh",
+  "kind": "county",
+  "bake": "clevelandmetro",
+  "focus": {
+    "field": "county",
+    "value": "Cuyahoga County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -81.6729,
+    41.4533
+  ]
+}

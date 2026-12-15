@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "View over the dfw county bake (Dallas, Tarrant, Collin, Denton; docs/county-primitive.md). Data fields come from src/bakes/dfw.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'garland' city is untouched."
+  ],
+  "displayName": "Garland",
+  "state": "tx",
+  "kind": "city",
+  "bake": "dfw",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Garland"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.6179,
+    32.9078
+  ]
+}

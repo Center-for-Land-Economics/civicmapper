@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the chicagometro county bake (Cook County; docs/county-primitive.md). Data fields come from src/bakes/chicagometro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'chicago' city is untouched.",
+    "Source: Cook County Assessor assessed values (Socrata uzyt-m557) / class level of assessment, newest certified year per PIN; geometry Cook County Assessor parcel layer (CookViewer3_Parcel, current as of Dec 2026).",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Chicago",
+  "state": "il",
+  "kind": "city",
+  "bake": "chicagometro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Chicago"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -87.6298,
+    41.8781
+  ]
+}

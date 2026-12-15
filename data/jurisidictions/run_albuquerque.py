@@ -93,6 +93,15 @@ GOVERNMENT_OWNER_PATTERNS = [
     "PUBLIC SCHOOL",
     "CHURCH",
 ]
+# County mode only: other Bernalillo municipalities (Los Ranchos, Tijeras, ...) and districts.
+COUNTY_EXTRA_OWNER_PATTERNS = [
+    "CITY OF",
+    "TOWN OF",
+    "VILLAGE OF",
+    "SCHOOL DIST",
+    "PUBLIC SCHOOLS",
+    "COUNTY OF",
+]
 RESIDENTIAL_HINTS = [
     "RESIDENTIAL",
     "DWLG",
@@ -148,6 +157,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build Albuquerque canonical parcel parquet.")
     parser.add_argument("--use-cache", action="store_true", help="Reuse cached raw parquet if present.")
     parser.add_argument("--skip-upload", action="store_true", help="Do not upload the canonical parquet.")
+    parser.add_argument("--county", action="store_true", help="Build all of Bernalillo County (no city clip).")
     return parser.parse_args()
 
 
@@ -188,10 +198,13 @@ def fetch_boundary() -> tuple[gpd.GeoDataFrame, dict]:
     return boundary, payload_sr["features"][0]["geometry"]
 
 
-def fetch_object_ids(boundary_geometry: dict) -> list[int]:
-    payload = post_json(
-        f"{ASSESSOR_BASE}/{PARCEL_LAYER}/query",
-        {
+def fetch_object_ids(boundary_geometry: dict | None) -> list[int]:
+    """Parcel OBJECTIDs intersecting the city boundary; boundary_geometry=None -> the whole
+    Bernalillo County assessor layer (county mode)."""
+    if boundary_geometry is None:
+        params = {"f": "json", "where": "1=1", "returnIdsOnly": "true"}
+    else:
+        params = {
             "f": "json",
             "geometry": json.dumps(boundary_geometry),
             "geometryType": "esriGeometryPolygon",
@@ -199,8 +212,8 @@ def fetch_object_ids(boundary_geometry: dict) -> list[int]:
             "spatialRel": "esriSpatialRelIntersects",
             "where": "1=1",
             "returnIdsOnly": "true",
-        },
-    )
+        }
+    payload = post_json(f"{ASSESSOR_BASE}/{PARCEL_LAYER}/query", params)
     object_ids = sorted(payload.get("objectIds", []))
     if not object_ids:
         raise RuntimeError("No assessor parcel object IDs returned for Albuquerque.")
@@ -225,9 +238,9 @@ def fetch_parcel_chunk(object_ids: list[int]) -> gpd.GeoDataFrame:
     return gdf
 
 
-def download_raw(boundary_geometry: dict, raw_path: Path) -> gpd.GeoDataFrame:
+def download_raw(boundary_geometry: dict | None, raw_path: Path) -> gpd.GeoDataFrame:
     object_ids = fetch_object_ids(boundary_geometry)
-    print(f"Found {len(object_ids):,} parcel IDs for Albuquerque")
+    print(f"Found {len(object_ids):,} parcel IDs for {'Albuquerque' if boundary_geometry is not None else 'Bernalillo County'}")
     chunk_size = 800
     frames: list[gpd.GeoDataFrame] = []
     for idx in range(0, len(object_ids), chunk_size):
@@ -312,14 +325,17 @@ def collapse_duplicates(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
     return gpd.GeoDataFrame(collapsed, geometry="geometry", crs=gdf.crs)
 
 
-def build_export(raw_gdf: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    boundary_geom = boundary.geometry.union_all()
+def build_export(raw_gdf: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame | None) -> gpd.GeoDataFrame:
+    """boundary=None -> county mode: no jurisdiction clip, broadened owner keywords."""
+    county = boundary is None
 
     gdf = raw_gdf.copy()
     gdf["geometry"] = gdf["geometry"].apply(lambda geom: geom if geom is None or geom.is_valid else geom.buffer(0))
     gdf = gdf[gdf["geometry"].notna()].copy()
-    gdf = gdf[gdf.geometry.intersects(boundary_geom)].copy()
-    print(f"After jurisdiction clip: {len(gdf):,}")
+    if not county:
+        boundary_geom = boundary.geometry.union_all()
+        gdf = gdf[gdf.geometry.intersects(boundary_geom)].copy()
+        print(f"After jurisdiction clip: {len(gdf):,}")
 
     gdf = collapse_duplicates(gdf)
     print(f"After duplicate collapse: {len(gdf):,}")
@@ -337,7 +353,8 @@ def build_export(raw_gdf: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame) -> gpd.G
         .str.upper()
         .str.strip()
     )
-    government_regex = "|".join(GOVERNMENT_OWNER_PATTERNS)
+    owner_patterns = GOVERNMENT_OWNER_PATTERNS + (COUNTY_EXTRA_OWNER_PATTERNS if county else [])
+    government_regex = "|".join(owner_patterns)
     exempt_by_owner = owner_text.str.contains(government_regex, regex=True, na=False)
     exempt_by_value = (gdf["total_value_calc"] > 0) & (
         gdf["TOTALEXEMP"].fillna(0) >= 0.995 * gdf["total_value_calc"]
@@ -362,6 +379,17 @@ def build_export(raw_gdf: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame) -> gpd.G
     gdf["property_land_use_refined"] = gdf.apply(classify_refined, axis=1)
     gdf["area_sqft"] = gdf["geometry"].apply(geodesic_area_sqft)
     gdf.loc[gdf["area_sqft"] <= 0, "area_sqft"] = np.nan
+    # A record whose own legal description puts it at >= 20x the polygon it is drawn on can't
+    # have its land value spread over the right area: e.g. UPC 102105712507031701L1 (Chico Rd
+    # NE), "TOWNE PARK PHASE I, II, III & IV CONT 72.4647 AC", $2.94M land on a 3,025 sq ft
+    # polygon (~$970/sq ft), and the 625 sq ft placeholder squares the assessor draws for
+    # "UNLOCATED" tracts. Flag them like slivers. Only acreages written with a decimal point
+    # count: the roll also has "CONT 0616 ACRES" for 0.0616 acres.
+    legal_sqft = (gdf["LEGALDESC"].astype(str)
+                  .str.extract(r"CONT\s*(\d*\.\d+)\s*AC", expand=False).astype(float) * 43560)
+    unplaced = (legal_sqft >= 20 * gdf["area_sqft"]) & (gdf["current_full_land_value"] > 1)
+    gdf["likely_remnant"] = unplaced.astype(int)
+    print(f"Unplaceable (legal-description acreage >= 20x polygon): {int(unplaced.sum()):,}")
     gdf["land_value_per_sqft"] = gdf["current_full_land_value"] / gdf["area_sqft"]
     gdf["improvement_value_per_sqft"] = gdf["improvement_value"] / gdf["area_sqft"]
     gdf["full_market_value_per_sqft"] = gdf["full_market_value"] / gdf["area_sqft"]
@@ -402,6 +430,7 @@ def build_export(raw_gdf: gpd.GeoDataFrame, boundary: gpd.GeoDataFrame) -> gpd.G
         "IMPR_LAND_PCT",
         "IMPR_PCT_TOTAL",
         "area_sqft",
+        "likely_remnant",
         "link",
     ]
 
@@ -428,18 +457,36 @@ def maybe_upload(local_path: Path) -> None:
     print(f"Uploaded {blob_name} -> {container}/{blob_name}")
 
 
-def main() -> None:
-    args = parse_args()
+def build(
+    county: bool = False,
+    write: bool = True,
+    use_cache: bool = False,
+    upload: bool = False,
+) -> gpd.GeoDataFrame:
+    """Albuquerque parcels; county=True pulls the whole Bernalillo County assessor layer (no
+    city-boundary query or clip) for county_registry's 35001 source, cached as
+    bernalillo_raw_*.parquet. write=False returns the frame without saving (and without upload)."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     today_str = datetime.now().strftime("%Y_%m_%d")
-    raw_path = OUTPUT_DIR / f"albuquerque_raw_{today_str}.parquet"
-    canonical_path = OUTPUT_DIR / "albuquerque-nm-parcels.parquet"
-    dated_path = OUTPUT_DIR / f"albuquerque-nm-parcels_{today_str}.parquet"
+    stem = "bernalillo-nm-parcels" if county else "albuquerque-nm-parcels"
+    raw_path = OUTPUT_DIR / f"{'bernalillo' if county else 'albuquerque'}_raw_{today_str}.parquet"
+    canonical_path = OUTPUT_DIR / f"{stem}.parquet"
+    dated_path = OUTPUT_DIR / f"{stem}_{today_str}.parquet"
 
-    boundary, boundary_sr = fetch_boundary()
-    print("Fetched official Albuquerque jurisdiction boundary")
+    if county:
+        boundary, boundary_sr = None, None
+    else:
+        boundary, boundary_sr = fetch_boundary()
+        print("Fetched official Albuquerque jurisdiction boundary")
 
-    if args.use_cache and raw_path.exists():
+    # CIVICMAPPER_USE_RAW_CACHE=1: rebuild from the newest cached raw pull instead of
+    # re-downloading (e.g. a processing-only fix run through county_registry/build_county).
+    if os.environ.get("CIVICMAPPER_USE_RAW_CACHE") == "1":
+        use_cache = True
+        cached = sorted(OUTPUT_DIR.glob(f"{'bernalillo' if county else 'albuquerque'}_raw_*.parquet"))
+        if cached:
+            raw_path = cached[-1]
+    if use_cache and raw_path.exists():
         print(f"Loading cached raw parquet: {raw_path}")
         raw_gdf = gpd.read_parquet(raw_path)
     else:
@@ -448,17 +495,24 @@ def main() -> None:
     print(f"Loaded {len(raw_gdf):,} raw assessor parcel rows")
     export = build_export(raw_gdf, boundary)
 
-    export.to_parquet(canonical_path, index=False)
-    export.to_parquet(dated_path, index=False)
-    print(f"Saved canonical parquet: {canonical_path}")
-    print(f"Saved dated parquet: {dated_path}")
+    if write:
+        export.to_parquet(canonical_path, index=False)
+        export.to_parquet(dated_path, index=False)
+        print(f"Saved canonical parquet: {canonical_path}")
+        print(f"Saved dated parquet: {dated_path}")
     print("\nOriginal category counts:")
     print(export["property_land_use_category"].value_counts(dropna=False).head(25).to_string())
     print("\nRefined category counts:")
     print(export["property_land_use_refined"].value_counts(dropna=False).to_string())
 
-    if not args.skip_upload:
+    if write and upload:
         maybe_upload(canonical_path)
+    return export
+
+
+def main() -> None:
+    args = parse_args()
+    build(county=args.county, use_cache=args.use_cache, upload=not args.skip_upload)
 
 
 if __name__ == "__main__":

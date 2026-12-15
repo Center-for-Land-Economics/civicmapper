@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the olympiametro county bake (Thurston County; docs/county-primitive.md). Data fields come from src/bakes/olympiametro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'olympia' city is untouched.",
+    "Values are the Thurston County Assessor parcel layer (tconline.co.thurston.wa.us Parcels/4; run_olympia.build(county=True)). The live layer carries the 2027 roll: Olympia land value is -5.5% vs the legacy build on the same parcels, market value +0.4%.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Olympia",
+  "state": "wa",
+  "kind": "city",
+  "bake": "olympiametro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Olympia"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -122.9007,
+    47.0379
+  ]
+}

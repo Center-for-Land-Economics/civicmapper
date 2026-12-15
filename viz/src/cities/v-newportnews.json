@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the newportnewsmetro county bake (docs/county-primitive.md), built from the legacy `newportnews` city parquet (county_registry._legacy_frame): the city is its own county. stage 'dev' while the rollout runs; the legacy 'newportnews' city is untouched.",
+    "~54k parcels -> browser GeoParquet path (no PMTiles/H3 hexes), like South Bend."
+  ],
+  "displayName": "Newport News",
+  "state": "va",
+  "kind": "city",
+  "bake": "newportnewsmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Newport News"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -76.473,
+    37.0871
+  ]
+}

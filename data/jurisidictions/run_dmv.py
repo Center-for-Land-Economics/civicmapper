@@ -82,7 +82,9 @@ def _fetch_page(query_url: str, where: str, out_fields: str, order_by: str,
                 "orderByFields": order_by, "f": "geojson",
             }, headers=HEADERS, timeout=timeout)
             r.raise_for_status()
-            return gpd.read_file(io.BytesIO(r.content))
+            # Parse the GeoJSON ourselves: some GDAL builds reject in-memory GeoJSON ("URL rejected").
+            feats = r.json().get("features", [])
+            return gpd.GeoDataFrame.from_features(feats, crs=4326) if feats else gpd.GeoDataFrame(geometry=[], crs=4326)
         except Exception as e:  # noqa: BLE001
             log(f"      retry {attempt+1} @off {off} n={count}: {type(e).__name__}: {str(e)[:90]}")
             time.sleep(3 * (attempt + 1))
@@ -174,6 +176,12 @@ def collapse_stacked_footprints(parcel: gpd.GeoDataFrame, sum_cols: list[str]) -
     gu = multi.groupby("_rpkey", dropna=False)["geometry"].apply(
         lambda gs: unary_union([x for x in gs if x is not None]))
     coll["geometry"] = gu.values
+    # A unit's stated land area (Arlington LOTSIZE, Fairfax ACRES...) is that ONE unit's, not
+    # the development's: taking the first unit's divided a whole tower's summed land by ~1,200
+    # sq ft (Arlington, up to $82,000/sq ft). A merged stack is measured by its polygon instead
+    # (finalize() falls back to geodesic area when land_area_sqft is missing).
+    if "land_area_sqft" in coll.columns and "land_area_sqft" not in sum_cols:
+        coll["land_area_sqft"] = np.nan
     coll = gpd.GeoDataFrame(coll, geometry="geometry", crs=parcel.crs)
     out = gpd.GeoDataFrame(pd.concat([single, coll], ignore_index=True),
                            geometry="geometry", crs=parcel.crs)

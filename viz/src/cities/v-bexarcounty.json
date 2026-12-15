@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the sanantoniometro county bake (Bexar County; docs/county-primitive.md). Data fields come from src/bakes/sanantoniometro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'sanantonio' city is untouched.",
+    "Values are the Bexar Appraisal District's public GIS snapshot (TAX_YEAR 2022), the same source as the legacy city; run_sanantonio.build(county=True) skips the city clip."
+  ],
+  "displayName": "Bexar County",
+  "state": "tx",
+  "kind": "county",
+  "bake": "sanantoniometro",
+  "focus": {
+    "field": "county",
+    "value": "Bexar County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -98.52,
+    29.45
+  ]
+}

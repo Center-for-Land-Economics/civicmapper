@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the centralnj county bake (docs/county-primitive.md). Data fields come from src/bakes/centralnj.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod).",
+    "Source: NJOGIS Parcels and MOD-IV Composite, tax year 2025, assessed / each municipality's 2025 Mercer County equalization ratio = true value, all 12 municipalities (run_somerset.py --county mercer)."
+  ],
+  "displayName": "Mercer County",
+  "state": "nj",
+  "kind": "county",
+  "bake": "centralnj",
+  "focus": {
+    "field": "county",
+    "value": "Mercer County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -74.7099,
+    40.2805
+  ]
+}

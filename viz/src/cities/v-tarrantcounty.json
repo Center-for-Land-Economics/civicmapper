@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "View over the dfw county bake (Dallas, Tarrant, Collin, Denton; docs/county-primitive.md). Data fields come from src/bakes/dfw.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod)."
+  ],
+  "displayName": "Tarrant County",
+  "state": "tx",
+  "kind": "county",
+  "bake": "dfw",
+  "focus": {
+    "field": "county",
+    "value": "Tarrant County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -97.2908,
+    32.7715
+  ]
+}

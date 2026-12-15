@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the lacounty county bake (Los Angeles County; docs/county-primitive.md). Data fields come from src/bakes/lacounty.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'culvercity' city is untouched.",
+    "Source: Los Angeles County Assessor parcel layer (2026 roll), pulled county-wide in 7 AIN first-digit parts. Parking lots were extracted in four spatial quarters (the whole county at once ran out of memory) and merged.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Culver City",
+  "state": "ca",
+  "kind": "city",
+  "bake": "lacounty",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Culver City"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -118.4091,
+    34.0059
+  ]
+}

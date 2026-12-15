@@ -1,0 +1,23 @@
+{
+  "notes": [
+    "View over the austinmetro county bake (Travis County; docs/county-primitive.md). Data fields come from src/bakes/austinmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'austin' city is untouched.",
+    "Values are Travis Central Appraisal District's 2026 certified export (PROP.TXT, supplement 0, 2026-07-18), joined to Travis County taxmaps parcels on PROP_ID (run_austin.build(county=True)).",
+    "Austin's Williamson and Hays County parts are not in this bake yet.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake), which includes Austin's limited-purpose annexation areas: ~8.3k parcels ($3.4B land) that the legacy city, clipped to the FULL-purpose boundary, left out. The city levies no property tax there. Kept by decision, 2026-12-09."
+  ],
+  "displayName": "Austin",
+  "state": "tx",
+  "kind": "city",
+  "bake": "austinmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Austin"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -97.7431,
+    30.2672
+  ]
+}

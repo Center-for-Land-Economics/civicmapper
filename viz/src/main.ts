@@ -3,8 +3,10 @@ import './analytics';
 import './design-system.css';
 import './components.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import maplibregl from 'maplibre-gl';
-import type { Expression } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import { initHexSize, fitControlRow } from './hexSize';
+import './maplibre-worker';
+import type { ExpressionSpecification as Expression } from 'maplibre-gl';
 // NOTE: the GeoParquet decoder (geoparquet + hyparquet-compressors, ~150 KB) is NOT imported
 // statically — 34 of 44 cities render from PMTiles and never touch it. It's loaded on demand by
 // loadGeoParquetLibs() (see the GeoParquet prefetch below) and by parking.ts.
@@ -13,17 +15,18 @@ import { PerRangeUrlSource } from './pmtiles-source';
 import { formatCityLabel, CITY_COORDS } from './cities';
 
 // Local imports
-import { BASEMAP_STYLES, SOURCE_ID, LAYER_ID, LAYER_ID_LOW, ERROR_LAYER_ID, HEIGHT_CAP_METERS, HEIGHT_PCTL, COLOR_RAMPS, DEFAULT_RAMP_KEY, LEGACY_DEFAULT_RAMP_KEY, UNIT_TO_METERS, DEV_CATEGORY_FIELD, UNDERUTILIZED_DEFAULTS, ORIG_CATEGORY_FIELD, DEFAULT_DATASET_URL, LOCAL_DATASET_PATH, resolveLocalFirst, HEIGHT_CAPS, getPmtilesUrl, SELECTED_CITY, PARKING_ENABLED, REPORT_ENABLED, PARKING_BASEMAP_STYLE, UNDERUTILIZED_ENABLED, HIDE_REMNANTS, TRANSIT_OVERLAY, METRIC_UNITS } from './config';
+import { BASEMAP_STYLES, SOURCE_ID, LAYER_ID, LAYER_ID_LOW, ERROR_LAYER_ID, HEIGHT_CAP_METERS, HEIGHT_PCTL, COLOR_RAMPS, DEFAULT_RAMP_KEY, UNIT_TO_METERS, DEV_CATEGORY_FIELD, UNDERUTILIZED_DEFAULTS, ORIG_CATEGORY_FIELD, DEFAULT_DATASET_URL, LOCAL_DATASET_PATH, resolveLocalFirst, HEIGHT_CAPS, getPmtilesUrl, SELECTED_CITY, PARKING_ENABLED, REPORT_ENABLED, PARKING_BASEMAP_STYLE, UNDERUTILIZED_ENABLED, HIDE_REMNANTS, TRANSIT_OVERLAY, METRIC_UNITS } from './config';
 import { setupTransitOverlay } from './transit';
 import { enableFirefoxCtrlDrag } from './ctrl-drag-firefox';
 import { FIELD_LABELS, FIELD_TOOLTIPS, ALL_FIELDS, DROPDOWN_FIELDS, loadDataDictionary, getCityConfig, cityUsesPmtiles, isCoreField } from './utils.dictionary';
 import { CITIES } from './cities';
 import { initPerf } from './perf';
 import * as jurisdiction from './jurisdiction';
+import * as views from './views';
 import { init3DPrint, type Print3DContext } from './print3d';
 import { sanitizeFeaturesInPlace, urlToFullAsyncBuffer } from './utils.sanitize';
 import { roundGeometryInPlace, trimPropertiesInPlace, bbox, normalizeWindingInPlace } from './utils.geo';
-import { numOrNull, fmt, percentile, quantileBreaks } from './utils.number';
+import { numOrNull, fmt, percentile, quantileBreaks, cdfCurve, curveAt } from './utils.number';
 
 type ParkingModule = typeof import('./parking');
 
@@ -391,6 +394,9 @@ function updateSmoothToggleStateFromField(field: string | null) {
 function updateMapDescriptionText(config: Record<string, any> | null) {
   if (!mapDescription) return;
   let text = 'Map values reflect assessor valuations. By default this map shows land value per square foot. Use Settings to switch to full assessed value or improvements, and to adjust the color ramp and units.';
+  // Combined-value city (no land/building split in the source): never describe the map as land value.
+  if ((CITIES[SELECTED_CITY] as any)?.combinedValueOnly)
+    text = 'Map values reflect the total assessed value of each property, land and buildings together, per square meter of land. The source publishes no separate land value.';
   if (config?.smoothLandField) {
     text += ' Smoothed land values blend a distance-weighted average of the 10 nearest parcels (75%) with each parcel\'s assessed land ppsf (25%).';
   }
@@ -553,10 +559,11 @@ let smoothLandEnabled = false;
 let previousFieldBeforeSmooth: string | null = null;
 
 cityNameEl && (cityNameEl.textContent = formatCityLabel(SELECTED_CITY));
+// County-bake views: "Collin + Denton Counties ▾" switcher under the name (no-op for legacy cities).
+views.buildBreadcrumb();
 
 function normalizeRampKey(key: string | null | undefined): string {
   if (!key) return DEFAULT_RAMP_KEY;
-  if (key === LEGACY_DEFAULT_RAMP_KEY) return DEFAULT_RAMP_KEY;
   return COLOR_RAMPS[key] ? key : DEFAULT_RAMP_KEY;
 }
 
@@ -773,9 +780,25 @@ function cancelParkingWorkspaceIfNeeded() {
   }).catch(() => {});
 }
 
-async function ensureParkingWorkspace() {
+// Loaded parking module, kept so leaving the Parking tab can read its camera synchronously.
+let parkingModuleRef: ParkingModule | null = null;
+
+// The camera of a value map, for the Parking tab to open on -- or null while that map still sits
+// on its pre-fit placeholder camera (e.g. a direct load into the Parking tab), in which case the
+// parking map fits its own data as before.
+function cameraHintFrom(m: maplibregl.Map) {
+  const c = m.getCenter();
+  const atInit = m.getZoom() === INIT_ZOOM &&
+    Math.abs(c.lat - INIT_CENTER[1]) < 1e-3 && Math.abs(c.lng - INIT_CENTER[0]) < 1e-3;
+  if (atInit) return null;
+  return { center: [c.lng, c.lat] as [number, number], zoom: m.getZoom(), bearing: m.getBearing() };
+}
+
+async function ensureParkingWorkspace(from: maplibregl.Map) {
+  const hint = cameraHintFrom(from);
   const parkingModule = await getParkingModule();
-  await parkingModule.initParkingWorkspace();
+  parkingModuleRef = parkingModule;
+  await parkingModule.initParkingWorkspace(hint);
   parkingModule.resizeParkingWorkspace();
 }
 
@@ -788,7 +811,8 @@ function saveSettings(tab: TabKey) {
     invert: !!invertHeights?.checked,
     smoothHeights: !!smoothHeights?.checked,
     smoothThreshold: heightSmoothingThreshold,
-    colorMode: colorScaleSelect?.value,
+    colorMode,
+    colorModeV: COLOR_MODE_SETTINGS_VERSION,
     colorInvert,                 // "Invert colors" toggle (distinct from `invert` = invertHeights)
     manualFractions,             // Manual scaling handle positions (fractions of the colour domain)
     scaleFiltered: !!scaleFiltered?.checked
@@ -803,7 +827,7 @@ function loadSettings(tab: TabKey) {
   try {
     const obj = JSON.parse(raw);
     if (obj.field) { fieldSelect.value = obj.field; currentField = obj.field; }
-    if (obj.ramp) rampSelect.value = normalizeRampKey(obj.ramp);
+    if (obj.ramp) rampSelect.value = normalizeRampKey(obj.ramp);  // retired keys -> default
     if (obj.mult) multInput.value = obj.mult;
     if (obj.units) unitsSelect.value = obj.units;
     // Opacity intentionally NOT restored — it always defaults to 100% (full). Anything < 100
@@ -815,18 +839,24 @@ function loadSettings(tab: TabKey) {
       heightSmoothingThreshold = clamped;
       smoothHeightsStrictness.value = String(clamped);
     }
+    let migratedToAuto = false;
     if (obj.colorMode) {
-      // Migrate legacy scaling values to the new set (linear/quantiles/log).
+      // Migrate legacy scaling values to the current set.
       let m = obj.colorMode as string;
       if (m === 'continuous') m = 'linear';
       if (m === 'manual') m = 'quantiles';
-      if (m === 'linear' || m === 'quantiles' || m === 'log') {
+      // Pre-Auto saves (no colorModeV) wrote colorMode on EVERY settings save, so a stored
+      // 'quantiles' — the old default — can't be told apart from a deliberate pick: move it to Auto
+      // once. 'linear' / 'log' could only have been chosen explicitly, so they stay.
+      if (obj.colorModeV !== COLOR_MODE_SETTINGS_VERSION && m === 'quantiles') { m = 'auto'; migratedToAuto = true; }
+      if ((COLOR_MODES as readonly string[]).includes(m)) {
         colorMode = m as ColorMode;
         if (colorScaleSelect) colorScaleSelect.value = m;   // sync the global + the select
       }
     }
     colorInvert = !!obj.colorInvert;
-    manualFractions = Array.isArray(obj.manualFractions) && obj.manualFractions.length
+    // Dragged handle positions were on the old axis; a migration to Auto starts them even again.
+    manualFractions = !migratedToAuto && Array.isArray(obj.manualFractions) && obj.manualFractions.length
       ? obj.manualFractions.map(Number).filter((n: number) => Number.isFinite(n))
       : null;
     if (scaleFiltered) scaleFiltered.checked = !!obj.scaleFiltered;
@@ -856,7 +886,6 @@ const colorScaleSelect = document.getElementById('colorScale') as HTMLSelectElem
 
 // Color ramp choices
 for (const key of Object.keys(COLOR_RAMPS)) {
-  if (key === LEGACY_DEFAULT_RAMP_KEY) continue;
   const opt = document.createElement('option'); opt.value = key; opt.textContent = key; rampSelect.appendChild(opt);
 }
 rampSelect.value = DEFAULT_RAMP_KEY;
@@ -864,10 +893,9 @@ rampSelect.value = DEFAULT_RAMP_KEY;
 // Populate ratio ramp selects
 if (ratioRampSelect) {
   for (const key of Object.keys(COLOR_RAMPS)) {
-    if (key === LEGACY_DEFAULT_RAMP_KEY) continue;
-    const opt = document.createElement('option'); opt.value = key; opt.textContent = key; ratioRampSelect.appendChild(opt);
+      const opt = document.createElement('option'); opt.value = key; opt.textContent = key; ratioRampSelect.appendChild(opt);
   }
-  ratioRampSelect.value = COLOR_RAMPS['Reds'] ? 'Reds' : 'Magma';
+  ratioRampSelect.value = DEFAULT_RAMP_KEY;
 }
 
 
@@ -889,8 +917,46 @@ let currentUnderMetadataTotals: NormalizedUnderTotals | null = null;
 let normalizationMode: 'asis' | 'perLand' | 'perBuilding' = 'asis';
 // Scaling METHOD = the axis that maps a handle's fraction (0..1) to a break value. Handles are
 // ALWAYS available; the method just changes the mapping + the natural (even-seed) spacing.
-type ColorMode = 'linear' | 'quantiles' | 'log';
-let colorMode: ColorMode = 'quantiles';   // default
+// 'auto' (the default) picks per field — see resolveColorMode().
+type ColorMode = 'auto' | 'equalShare' | 'linear' | 'quantiles' | 'log';
+type AxisMode = Exclude<ColorMode, 'auto'>;
+const COLOR_MODES: readonly ColorMode[] = ['auto', 'equalShare', 'linear', 'quantiles', 'log'];
+let colorMode: ColorMode = 'auto';   // default
+// Bumped when the stored scaling default changes; see loadSettings' migration.
+const COLOR_MODE_SETTINGS_VERSION = 2;
+
+// 0–100 % share fields: Auto shows these linear on a FIXED 0–100 domain (not fitted to the data).
+const PCT_SHARE_FIELDS = new Set(['LAND_PCT_TOTAL', 'IMPR_PCT_TOTAL']);
+// Dollars that weight each field's "equal share" curve: a $/ft² rate by its own dollars (land by
+// land value, improvement by improvement value, market by market value); anything else by land
+// value. First present key wins. Mirrors SHARE_WEIGHT_COLUMNS in parquet_to_pmtiles.py.
+const LAND_WEIGHT_KEYS = ['current_full_land_value', 'REALLANDVA', 'land_value'];
+const IMPR_WEIGHT_KEYS = ['improvement_value', 'REALIMPROV'];
+const MARKET_WEIGHT_KEYS = ['full_market_value', 'TLLDIMPROV'];
+const SHARE_WEIGHT_KEYS: Record<string, string[]> = {
+  land_value_per_sqft: LAND_WEIGHT_KEYS, REALLANDVA_per_sqft: LAND_WEIGHT_KEYS,
+  land_value_per_sqm: LAND_WEIGHT_KEYS, smooth_land_value_per_sqft: LAND_WEIGHT_KEYS,
+  improvement_value_per_sqft: IMPR_WEIGHT_KEYS, REALIMPROV_per_sqft: IMPR_WEIGHT_KEYS,
+  full_market_value_per_sqft: MARKET_WEIGHT_KEYS, TLLDIMPROV_per_sqft: MARKET_WEIGHT_KEYS,
+};
+function shareWeightOf(p: Record<string, any>, field: string): number {
+  const keys = SHARE_WEIGHT_KEYS[field] ?? LAND_WEIGHT_KEYS;
+  for (const k of keys) { const n = Number(p?.[k]); if (p?.[k] != null && Number.isFinite(n)) return n; }
+  if (keys === MARKET_WEIGHT_KEYS) {   // no market column: land + improvement
+    const land = shareWeightOf(p, 'land_value_per_sqft'), impr = shareWeightOf(p, 'improvement_value_per_sqft');
+    if (Number.isFinite(land) && Number.isFinite(impr)) return land + impr;
+  }
+  return NaN;
+}
+
+function isPctShareField(field: string | null): boolean {
+  return !!field && PCT_SHARE_FIELDS.has(field);
+}
+// The method Auto stands for on a field (forced picks pass through).
+function resolveColorMode(field: string | null = currentField): AxisMode {
+  if (colorMode !== 'auto') return colorMode;
+  return isPctShareField(field) ? 'linear' : 'equalShare';
+}
 
 // User "Invert colors" toggle (distinct from invertHeights and from the ratio tab's reverseColors).
 let colorInvert = false;
@@ -899,14 +965,58 @@ let colorInvert = false;
 // them. Because the strip axis IS the method's axis, even fractions are always evenly-spread
 // (grabbable) handles regardless of how skewed the data is.
 let manualFractions: number[] | null = null;
-// Current metric values, needed to map fractions→values on the Quantiles axis (percentile lookup).
-// null on PMTiles (metadata only has p1/p99) → Quantiles there uses the baked breaks, else log.
+// Current metric values (GeoParquet/GeoJSON only; null on PMTiles) — last-resort Quantiles axis.
 let colorVals: number[] | null = null;
+// 101-point curves for the current field (value at cumulative fraction 0, .01, …, 1): `quantile` =
+// parcel-count CDF, `share` = dollar-weighted CDF (equal share). From the bake's metadata on PMTiles
+// (null on blobs baked before the curves existed), computed in the browser for GeoJSON cities.
+let colorCurves: { quantile: number[] | null; share: number[] | null } = { quantile: null, share: null };
+// Per-region curves (sidecar file named by metadata.regionCurvesUrl): group field -> region name ->
+// render field -> { q: quantile curve, s: share curve }. When the map shows exactly ONE region of the
+// active group (a city view; or one region lit in the panel), colours fit that region alone instead
+// of the whole bake. Missing file / region / field -> the bake-wide curves, as before.
+type RegionCurve = { q?: number[]; s?: number[] };
+let regionCurves: Record<string, Record<string, Record<string, RegionCurve>>> | null = null;
+let regionCurvesFor: string | null = null;   // metadata URL the loaded curves belong to
+// Region the current colours are fitted to (null = whole bake), for the scaling-select label.
+let colorBasisRegion: string | null = null;
+
+async function loadRegionCurves(meta: PmtilesMetadata): Promise<void> {
+  regionCurves = null;
+  const name = meta.regionCurvesUrl;
+  if (!name) return;
+  const key = getPmtilesUrl(name);
+  regionCurvesFor = key;
+  try {
+    const r = await fetch(key);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    if (regionCurvesFor !== key) return;      // city switched while loading
+    regionCurves = data;
+    if (currentField) applyFilterAndScaling();
+  } catch (e) {
+    console.warn('[PMTiles] region curves unavailable, colouring by the whole bake:', e);
+  }
+}
+
+/** The curve for `field` over the single region the map shows, or null (show the bake's). */
+function activeRegionCurve(field: string): { region: string; curve: RegionCurve } | null {
+  if (!regionCurves || !jurisdiction.isActive()) return null;
+  const sel = jurisdiction.getSelected();
+  if (sel.size !== 1) return null;
+  const region = sel.values().next().value as string;
+  const curve = regionCurves[jurisdiction.getActiveField()]?.[region]?.[field];
+  return curve ? { region, curve } : null;
+}
+
+function validCurve(c: unknown): number[] | null {
+  return Array.isArray(c) && c.length >= 2 && c.every(v => typeof v === 'number' && Number.isFinite(v)) ? c : null;
+}
 
 // The ramp with reverse (ratio tab) + user invert applied — the single source of truth so every
 // paint/legend path stays consistent. XOR: inverting an already-reversed ratio ramp un-reverses it.
 function activeRamp(): string[] {
-  let ramp = COLOR_RAMPS[rampSelect.value] || COLOR_RAMPS['Viridis'];
+  let ramp = COLOR_RAMPS[rampSelect.value] || COLOR_RAMPS[DEFAULT_RAMP_KEY];
   if ((reverseColors !== colorInvert) && ramp.length) ramp = ramp.slice().reverse();
   return ramp;
 }
@@ -919,12 +1029,27 @@ function isEvenFractions(fr: number[]): boolean {
   return fr.length > 0 && fr.every((v, i) => Math.abs(v - (i + 1) / (fr.length + 1)) < 1e-6);
 }
 
+// The axis actually used, after falling back for missing data: equal share needs a share curve,
+// else quantiles; quantiles needs a curve / the values / (even handles only) the 4 legacy baked
+// breaks, else log. Old PMTiles metadata (no curves) therefore shows log, as before.
+function axisMode(mode: ColorMode = colorMode): AxisMode {
+  let m: AxisMode = mode === 'auto' ? resolveColorMode() : mode;
+  if (m === 'equalShare' && !colorCurves.share) m = 'quantiles';
+  if (m === 'quantiles' && !colorCurves.quantile && !(colorVals && colorVals.length)) {
+    const pre = pmtilesMetadata?.quantileBreaks?.[currentField ?? ''];
+    const need = manualFractions?.length ?? 0;
+    if (!(pre && need && pre.length === need && isEvenFractions(manualFractions!))) m = 'log';
+  }
+  return m;
+}
+
 // Map level fractions → break VALUES using the chosen scaling method as the AXIS:
-//   linear    — value = lo + f·(hi-lo)                 (equal value spacing)
-//   log       — value = exp(lerp(ln lo, ln hi, f))     (geometric; both ends reachable when skewed)
-//   quantiles — value at the f-th percentile           (equal parcel-share spacing; needs the data)
+//   linear     — value = lo + f·(hi-lo)                 (equal value spacing; 0–100 for % shares)
+//   log        — value = exp(lerp(ln lo, ln hi, f))     (geometric; both ends reachable when skewed)
+//   quantiles  — value at the f-th count quantile       (equal parcel-count bands)
+//   equalShare — value at the f-th dollar-weighted quantile (each band holds an equal share of $)
 // Even fractions reproduce the method's standard scaling; the handles adjust levels within it.
-function breaksFromFractions(fractions: number[], mode: ColorMode): number[] {
+function breaksFromFractions(fractions: number[], mode: ColorMode = colorMode): number[] {
   const hi = Math.max(colorDomain?.hi ?? 1, 1e-6);
   const lo = colorDomain?.lo ?? 0;
   const logBreaks = () => {
@@ -932,16 +1057,21 @@ function breaksFromFractions(fractions: number[], mode: ColorMode): number[] {
     const lgLo = Math.log(loPos), lgHi = Math.log(Math.max(hi, loPos * 1.0001));
     return fractions.map(f => Math.exp(lgLo + f * (lgHi - lgLo)));
   };
-  if (mode === 'log') return logBreaks();
-  if (mode === 'quantiles') {
+  const m = mode === 'auto' ? resolveColorMode() : mode;
+  if (m === 'log') return logBreaks();
+  if (m === 'equalShare' && colorCurves.share) return fractions.map(f => curveAt(colorCurves.share!, f));
+  if (m === 'quantiles' || m === 'equalShare') {
+    if (colorCurves.quantile) return fractions.map(f => curveAt(colorCurves.quantile!, f));
     if (colorVals && colorVals.length) return fractions.map(f => percentile(colorVals as number[], f * 100));
-    // PMTiles (no distribution): use the baked quantile breaks for the default even spacing so the
-    // shipped look is unchanged; once the user drags, approximate with a log axis.
+    // Old PMTiles metadata (no curves): the 4 baked p20–p80 breaks only fit a 5-colour ramp with
+    // even handles; otherwise approximate with a log axis.
     const pre = pmtilesMetadata?.quantileBreaks?.[currentField ?? ''];
     if (pre && pre.length === fractions.length && isEvenFractions(fractions)) return pre.slice();
     return logBreaks();
   }
-  return fractions.map(f => lo + f * (hi - lo)); // linear
+  // linear: % share fields always span a fixed 0–100 (colorDomain is set to that too).
+  if (isPctShareField(currentField)) return fractions.map(f => f * 100);
+  return fractions.map(f => lo + f * (hi - lo));
 }
 
 // Seed fractions for the current ramp size (if needed), then map to break values for colorMode.
@@ -949,6 +1079,31 @@ function currentColorBreaks(colorCount: number): number[] {
   const need = Math.max(1, colorCount - 1);
   if (!manualFractions || manualFractions.length !== need) manualFractions = seedManualFractions(need);
   return breaksFromFractions(manualFractions, colorMode);
+}
+
+// Colour domain for the current field: robust p1–p99.9 of the data, except a % share field on a
+// linear axis, which is pinned to 0–100.
+function setColorDomain(lo: number, hi: number) {
+  colorDomain = (isPctShareField(currentField) && resolveColorMode() === 'linear')
+    ? { lo: 0, hi: 100, label: '0–100%' }
+    : { lo, hi, label: 'p1–p99.9' };
+}
+
+// Short name of the axis in use, for the "Auto (…)" option text.
+function axisLabel(): string {
+  const m = axisMode();
+  if (m === 'equalShare') return 'equal share';
+  if (m === 'linear') return isPctShareField(currentField) ? 'linear 0–100%' : 'linear';
+  return m === 'log' ? 'log' : 'quantiles';
+}
+// Show what Auto resolved to in the scaling select: "Auto (equal share)" etc.
+function updateScaleControlLabel() {
+  const opt = colorScaleSelect?.querySelector('option[value="auto"]') as HTMLOptionElement | null;
+  if (opt) opt.textContent = colorMode === 'auto' && currentField ? `Auto (${axisLabel()})` : 'Auto';
+  if (colorScaleSelect) colorScaleSelect.title = colorBasisRegion && axisMode() !== 'linear'
+    ? `Colour levels fitted to ${colorBasisRegion} (the one region shown)`
+    : 'Colour levels fitted to the whole dataset';
+  if (colorScaleSelect) fitSelectFont(colorScaleSelect, 10);
 }
 
 // For continuous mode we may still show a domain label; optional
@@ -1394,6 +1549,7 @@ async function loadSelectedColumns() {
       onOverlaysChange: refreshOverlays,
     })) {
       jurisdiction.buildPanel(map);
+      drawInitialOutlines();
     }
 
     // dropdown = predetermined fields (ensure they exist)
@@ -1597,6 +1753,7 @@ function addExtrusionLayerFor(m: maplibregl.Map, withClick = false) {
     m.on('click', LAYER_ID, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -1632,6 +1789,7 @@ function addUnderLayerFor(m: maplibregl.Map, withClick = false) {
     m.on('click', UNDER_FILL_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -1657,15 +1815,21 @@ function showPopup(m: maplibregl.Map, props: Record<string, any>, lngLat: maplib
 // Per-sqft metrics are no longer baked into the tiles (dropped to shrink them) — compute them from
 // the raw value field ÷ the carried land_area_acres denominator. The SAME expression works on
 // parcels (raw value + parcel area) and hexes (Σvalue + Σarea), giving Σvalue/Σarea per hex.
+// Metric cities on PMTiles (Oslo's county bake) get land_value_per_sqm the same way, per m².
 const PER_SQFT_SRC: Record<string, string> = {
   land_value_per_sqft: 'current_full_land_value',
   improvement_value_per_sqft: 'improvement_value',
   full_market_value_per_sqft: 'full_market_value',
+  land_value_per_sqm: 'current_full_land_value',
 };
+// Area units per acre for a derived rate: ft² unless the rate is per m².
+function unitsPerAcre(field: string): number {
+  return field.endsWith('_per_sqm') ? 4046.8564224 : 43560;
+}
 function perSqftExpr(field: string): Expression | null {
   const raw = PER_SQFT_SRC[field];
   if (!raw) return null;
-  const sqft: Expression = ['*', ['to-number', ['get', 'land_area_acres']], 43560] as any;
+  const sqft: Expression = ['*', ['to-number', ['get', 'land_area_acres']], unitsPerAcre(field)] as any;
   // Some GeoParquet cities (Charlottesville, Rockville, Spokane) never carried a lot-area column
   // at all — their ETLs export only the PRE-COMPUTED per-sqft columns. Dividing by a missing
   // denominator yields to-number(null) -> 0, i.e. every parcel painted flat zero while the legend
@@ -1876,6 +2040,7 @@ function applyExtrusion() {
     if (cityUsesPmtiles() && map.getLayer(LAYER_ID_LOW)) {
       map.setFilter(LAYER_ID_LOW, sel as any);
     }
+    views.updateGhost(map, sel);
   }
 
   // refresh which features are flagged as erroneous for current mode
@@ -1956,7 +2121,7 @@ function renderMapFor(
   }
   const heightScale = (capMeters / pVal) * (Number.isFinite(multiplierFactor) ? multiplierFactor : 1);
 
-  let ramp = COLOR_RAMPS[rampKey] || COLOR_RAMPS['Viridis'];
+  let ramp = COLOR_RAMPS[rampKey] || COLOR_RAMPS[DEFAULT_RAMP_KEY];
   if (reverse && ramp) ramp = ramp.slice().reverse();
 
   const valueExpr = buildValueExpressionFor(field, mode);
@@ -1966,7 +2131,8 @@ function renderMapFor(
   let colorExpr: Expression;
   let legendText = '';
   const colorBaseExpr: Expression = invert ? (['-', max, valueExpr] as any) : valueExpr;
-  if (colorMode === 'quantiles') {
+  if (colorMode !== 'linear' && colorMode !== 'log') {
+    // (auto / equal share use the ramp quantiles here — this secondary map keeps its own scaling.)
     // Color breaks follow raw/inverted-linear values to preserve expected ramp
     const colorScaleVals = invert
       ? (usePctInvert ? vals.map(v => 100 - v) : vals.map(v => (max - v)))
@@ -2052,6 +2218,14 @@ function setTab(tab: TabKey) {
     cancelParkingWorkspaceIfNeeded();
   }
 
+  const prevTab = currentTab;
+  // Leaving Parking: carry its center/zoom back to the value maps (the Under/Ratio branches
+  // below sync from the main map), keeping the main map's own pitch.
+  if (prevTab === 'parking' && tab !== 'parking') {
+    const pm = parkingModuleRef?.getParkingMap();
+    if (pm) map.jumpTo({ center: pm.getCenter(), zoom: pm.getZoom(), bearing: pm.getBearing() });
+  }
+
   currentTab = tab;
   mainSection.classList.toggle('is-active', tab === 'main');
   underSection.classList.toggle('is-active', tab === 'under');
@@ -2097,12 +2271,11 @@ function setTab(tab: TabKey) {
     setUrlView('parking');
     analysisShellMain?.classList.remove('sidebar-open');
     analysisShellUnder?.classList.remove('sidebar-open');
-    void ensureParkingWorkspace();
+    void ensureParkingWorkspace(prevTab === 'under' ? mapUnder : map);
   } else if (tab === 'ratio') {
     syncMapView(map, mapRatio);
     if (categoryFieldset) categoryFieldset.style.display = 'none';
     reverseColors = true;            // darkest = tallest when inverted
-    if (COLOR_RAMPS['Reds']) rampSelect.value = 'Reds';
     setParcelLayerFilter(map, null);
     computeAndApplyAutoMultiplier('auto', HEIGHT_CAPS.main, HEIGHT_PCTL);
     applyExtrusion();
@@ -2192,6 +2365,15 @@ function fmtCurrencyPerSqft(n: number | null | undefined): string {
   return fmtPerArea(value, 'sqft');
 }
 
+// Metric cities pick land_value_per_sqm as preferredLandValuePpsfField. It is already per m², so
+// it must not go through fmtCurrencyPerSqft, which would convert it from sqft to m² a second time.
+function preferredLandValueIsPerSqm(): boolean {
+  return !!preferredLandValuePpsfField?.endsWith('_per_sqm');
+}
+function fmtPreferredLandValue(n: number | null | undefined): string {
+  return preferredLandValueIsPerSqm() ? fmtCurrencyPerSqm(n) : fmtCurrencyPerSqft(n);
+}
+
 // ---- Land-value headline blurb -------------------------------------------------------------
 // Totals for the selected metric over the visible region scope. PMTiles cities read per-region
 // {acres,land,impr,total} from the bake metadata (groups[field].totals); GeoParquet cities sum
@@ -2267,6 +2449,12 @@ function landScopeLabel(): string {
   if (jurisdiction.isActive()) {
     const visible = jurisdiction.getSelected();
     if (visible.size === 1) return `in ${[...visible][0]}`;
+    // A view whose focus group was skipped (one region only, e.g. a city that is its own county)
+    // falls back to the next group. With every region shown that is the whole focus place, so
+    // name it rather than "across 2 congressional districts".
+    const focus = (CITIES[SELECTED_CITY] as any).focus;
+    if (focus && jurisdiction.getActiveField() !== focus.field
+        && visible.size === jurisdiction.getRegionCount()) return `in ${formatCityLabel(SELECTED_CITY)}`;
     return `across ${visible.size} ${pluralizeNoun(jurisdiction.getActiveLabel().toLowerCase())}`;
   }
   return `in ${formatCityLabel(SELECTED_CITY)}`;
@@ -2300,7 +2488,9 @@ function landBlurbHtml(): string {
 
 function updateLandBlurb() {
   // Metric picker hover tooltip describes the selected field (runs on every field change + load).
-  fieldSelect.title = (currentField && FIELD_TOOLTIPS[currentField]) || '';
+  fieldSelect.title = COMBINED_VALUE_ONLY
+    ? 'The total assessed value of each parcel (land and buildings together) divided by the land area of the parcel'
+    : (currentField && FIELD_TOOLTIPS[currentField]) || '';
   const el = document.getElementById('land-value-blurb');
   if (!el) return;
   const html = landBlurbHtml();
@@ -2429,7 +2619,8 @@ function updateUnderTotals(fc: GeoJSON.FeatureCollection, selectedCategories?: s
       } else {
         const ppsf = preferredLandValuePpsfField ? Number(p?.[preferredLandValuePpsfField]) : NaN;
         if (Number.isFinite(ppsf)) {
-          ppsfSums[cat] += ppsf;
+          // avgPpsf is per sqft (as is the Parking Lot footprint avg), so convert a per-m² field.
+          ppsfSums[cat] += preferredLandValueIsPerSqm() ? ppsf / SQFT_PER_SQM : ppsf;
           ppsfCounts[cat] += 1;
         }
       }
@@ -2528,7 +2719,7 @@ function getUnderFilteredFeatureCollection(selectedCategories: string[], origVal
 
 function buildUnderCategoryColorExpression(field: string, filteredFc?: GeoJSON.FeatureCollection): Expression {
   const fieldExpr: Expression = ['coalesce', ['to-number', ['get', field]], 0] as any;
-  const fallbackRamp = COLOR_RAMPS.YlOrRd ?? ['#fff7bc', '#fec44f', '#fe9929', '#d95f0e'];
+  const fallbackRamp = ['#FFFFB2', '#FECC5C', '#FD8D3C', '#F03B20', '#BD0026']; // YlOrRd (category fallback, not a user ramp)
   const categories = ['Vacant', 'Parking Lot', 'Underdeveloped'].filter((category) => availableUnderCategories.includes(category));
   // A `match` needs input + ≥1 label/output pair + fallback. When the city has none of the
   // under-categories (e.g. a source with no vacant/underdeveloped signal), a bare
@@ -2661,6 +2852,9 @@ function applyFilterAndScaling() {
     }
   }
   applyExtrusion();
+  // The colour domain can change here (region curves follow the lit regions; scale-filtered
+  // follows the filter), so the legend's end labels must follow it too.
+  updateLegend();
 }
 
 function renderUnderNow() {
@@ -2712,7 +2906,7 @@ function renderRatioNow() {
     ratioField,
     'asis',
     /*invert*/ !!(ratioInvertHeights?.checked),
-    ratioRampSelect?.value || 'Reds',
+    ratioRampSelect?.value || DEFAULT_RAMP_KEY,
     /*reverse*/ true,
     (parseInt(ratioOpacityInput?.value || '0') / 100),
     (parseFloat(ratioMultInput?.value || '1') || 1) * heightFactorRatio,
@@ -2823,7 +3017,7 @@ function computeDisplayedMetricFromProps(props: Record<string, any>): number | n
     const acres = numOrNull(props.land_area_acres);
     // Mirror perSqftExpr: no lot-area denominator -> use the baked per-sqft column.
     base = (v != null && acres != null && acres > 0)
-      ? v / (acres * 43560)
+      ? v / (acres * unitsPerAcre(currentField))
       : numOrNull(props[currentField]);
   } else {
     base = numOrNull(props[currentField]);
@@ -2924,13 +3118,15 @@ function populateFieldDropdownFromList(list: string[]) {
 // ellipsis-truncated. Shrink the font just enough that the selected label fits on one line.
 // Width scales linearly with font-size, so we measure once at the CSS default size and scale.
 let _fieldFitCanvas: HTMLCanvasElement | null = null;
-function fitFieldSelectFont() {
-  const text = fieldSelect.options[fieldSelect.selectedIndex]?.text ?? '';
-  fieldSelect.style.fontSize = '';            // reset to CSS default (1.3rem) before measuring
+function fitFieldSelectFont() { fitSelectFont(fieldSelect); }
+// Shrink a select's font (down to minPx) so its selected option's text fits without clipping.
+function fitSelectFont(sel: HTMLSelectElement, minPx = 11) {
+  const text = sel.options[sel.selectedIndex]?.text ?? '';
+  sel.style.fontSize = '';                    // reset to CSS default before measuring
   if (!text) return;
-  const cs = getComputedStyle(fieldSelect);
+  const cs = getComputedStyle(sel);
   const basePx = parseFloat(cs.fontSize) || 20.8;
-  const avail = fieldSelect.clientWidth
+  const avail = sel.clientWidth
     - parseFloat(cs.paddingLeft || '0')
     - parseFloat(cs.paddingRight || '0');     // right padding holds the dropdown arrow
   if (avail <= 0) return;                      // not laid out yet; a later resize/change refits
@@ -2938,7 +3134,7 @@ function fitFieldSelectFont() {
   if (!ctx) return;
   ctx.font = `${cs.fontWeight} ${basePx}px ${cs.fontFamily}`;
   const w = ctx.measureText(text).width;
-  if (w > avail) fieldSelect.style.fontSize = `${Math.max(11, basePx * (avail / w))}px`;
+  if (w > avail) sel.style.fontSize = `${Math.max(minPx, basePx * (avail / w))}px`;
 }
 
 // @ts-expect-error TS6133: reserved for future use
@@ -2948,7 +3144,8 @@ function _polygonsOnly(fc: GeoJSON.FeatureCollection) {
   );
 }
 
-function getNumericValuesNormalized(fc: GeoJSON.FeatureCollection, field: string, mode: 'asis'|'perLand'|'perBuilding'): number[] {
+// weightsOut (optional) receives each returned value's equal-share dollars (shareWeightOf), in step.
+function getNumericValuesNormalized(fc: GeoJSON.FeatureCollection, field: string, mode: 'asis'|'perLand'|'perBuilding', weightsOut?: number[]): number[] {
   const vals: number[] = [];
   for (const f of fc.features) {
     const p = (f.properties as any) || {};
@@ -2990,6 +3187,7 @@ function getNumericValuesNormalized(fc: GeoJSON.FeatureCollection, field: string
       base = base / d;
     }
     vals.push(base);
+    if (weightsOut) weightsOut.push(shareWeightOf(p, field));
   }
   return vals;
 }
@@ -3101,17 +3299,30 @@ function computeAndApplyAutoMultiplier(
       const ramp = activeRamp();
 
       // Unified with the geoparquet path: colorMode is the fraction→value axis, breaks come from
-      // the (always-adjustable) handle fractions. colorVals is null here (PMTiles ships only p1/p99),
-      // so breaksFromFractions() uses the baked quantile breaks for the even default and log if dragged.
+      // the (always-adjustable) handle fractions. PMTiles has no value distribution in the browser,
+      // so quantiles / equal share read the bake's 101-point curves (absent on old metadata →
+      // breaksFromFractions falls back to the 4 legacy breaks or log).
       colorVals = null;
+      // One region on screen: fit to that region's curves (and its p1 / p99.9 domain) when the
+      // sidecar has them; otherwise the bake-wide curves.
+      const rc = activeRegionCurve(currentField);
+      const rq = validCurve(rc?.curve.q), rs = validCurve(rc?.curve.s);
+      colorBasisRegion = rq ? rc!.region : null;
+      colorCurves = {
+        quantile: rq ?? validCurve(pmtilesMetadata.quantileCurve?.[currentField]),
+        share: rq ? rs : validCurve(pmtilesMetadata.shareCurve?.[currentField]),
+      };
       // Colour domain tops at a ROBUST high so handles reach the expensive top end without a lone
       // sliver outlier wasting the range: prefer the baked p99.9 (parquet_to_pmtiles.py), then the
       // raw max, then the p99 `hi`. (`hi` above stays p99 for height/smoothing.)
       const p999 = (fieldPcts as any)?.p999 as number | undefined;
-      const colorHi = (Number.isFinite(p999) && (p999 as number) > lo) ? (p999 as number)
+      let colorLo = lo;
+      let colorHi = (Number.isFinite(p999) && (p999 as number) > lo) ? (p999 as number)
         : (Number.isFinite(fieldStats.max) && fieldStats.max > lo) ? fieldStats.max : hi;
-      colorDomain = { lo, hi: colorHi, label: 'p1–p99.9' };
+      if (rq && rq[100] > rq[1]) { colorLo = rq[1]; colorHi = rq[100]; }  // region p1 / p99.9
+      setColorDomain(colorLo, colorHi);
       colorBreaks = currentColorBreaks(ramp.length);
+      updateScaleControlLabel();
 
       // "Smooth extreme heights" on PMTiles: cap the displayed metric so the top
       // outliers don't tower over everything. This is only meaningful at parcel
@@ -3184,8 +3395,9 @@ function computeAndApplyAutoMultiplier(
   const src = fcOverride || currentGeoJSON;
   if (!src || !currentField) return;
 
-  // values for the CURRENT normalization mode
-  const vals = getNumericValuesNormalized(src, currentField, normalizationMode);
+  // values for the CURRENT normalization mode (+ each value's dollars, for the equal-share curve)
+  const shareWeights: number[] = [];
+  const vals = getNumericValuesNormalized(src, currentField, normalizationMode, shareWeights);
   const { heightVals, cap } = applyHeightSmoothing(vals);
   heightSmoothingCap = cap;
   let scaleVals = heightVals;
@@ -3217,9 +3429,11 @@ function computeAndApplyAutoMultiplier(
 
   // ---- Color domain / breaks ----
   // Unified: every scaling method shares the p1–p99 domain and is adjustable via the legend
-  // handles. colorMode (linear/quantiles/log) only changes how the handle fractions map to values.
+  // handles. colorMode (auto/equalShare/linear/quantiles/log) only changes how the handle fractions map to values.
   const ramp = activeRamp();
   colorVals = vals;
+  colorBasisRegion = null;
+  colorCurves = { quantile: cdfCurve(vals), share: cdfCurve(vals, shareWeights) };
   const pLow = percentile(vals, 1);
   let lo = Number.isFinite(pLow) ? pLow : 0;
   // Colour domain tops at p99.9 (a ROBUST high — not the raw max, so a lone sliver-inflated outlier
@@ -3228,8 +3442,9 @@ function computeAndApplyAutoMultiplier(
   let hi = percentile(vals, 99.9);
   if (!Number.isFinite(hi) || !(hi > lo)) hi = vals.reduce((m, v) => (Number.isFinite(v) && v > m ? v : m), -Infinity);
   if (!Number.isFinite(hi) || !(hi > lo)) { lo = 0; hi = 1; }
-  colorDomain = { lo, hi, label: 'p1–p99.9' };
+  setColorDomain(lo, hi);
   colorBreaks = currentColorBreaks(ramp.length);
+  updateScaleControlLabel();
 
   // ---- Height autoscale: anchor p-th percentile to capMeters ----
   let unitKey: keyof typeof UNIT_TO_METERS;
@@ -3330,6 +3545,7 @@ function renderColorLegend(
   stripWrap.style.cssText = 'position:relative;';   // hosts the swatch strip + the drag value tooltip
 
   const swatches = document.createElement('div');
+  swatches.className = 'legend-strip';
   swatches.style.cssText = `position:relative; display:flex; height:${interactive ? 20 : 12}px; border-radius:3px; overflow:hidden; border:1px solid rgba(255,255,255,0.25);` + (interactive ? ' cursor:ew-resize;' : '');
   const cells: HTMLDivElement[] = [];
   for (let i = 0; i < ramp.length; i++) {
@@ -3356,6 +3572,7 @@ function renderColorLegend(
     const GAP = 0.015; // min spacing between adjacent handles
     for (let i = 0; i < need; i++) {
       const h = document.createElement('div');
+      h.className = 'legend-handle';
       h.style.cssText = `position:absolute; top:-2px; bottom:-2px; width:9px; margin-left:-4.5px; left:${fr[i] * 100}%; background:rgba(255,255,255,0.9); border:1px solid rgba(15,23,42,0.55); border-radius:2px; cursor:ew-resize; box-shadow:0 1px 3px rgba(0,0,0,0.4);`;
       h.title = 'Drag to move this colour boundary';
       const idx = i;
@@ -3472,40 +3689,67 @@ function normalizeParcelLink(link: string): string {
   return link;
 }
 
-// Core alias -> the canonical ETL column it duplicates. The bake copies current_full_land_value
-// into REALLANDVA (etc.) so the app has its required keys, but the core label for the alias says
-// "Assessed" — so a city whose dictionary labels the canonical column showed the SAME number twice,
-// once mislabelled (Cook County issue #22: market land value shown as "Land Assessed Value").
-const POPUP_ALIAS_OF: Record<string, string[]> = {
-  REALLANDVA: ['current_full_land_value', 'land_value'],
-  REALIMPROV: ['improvement_value'],
-  REALLANDVA_per_sqft: ['land_value_per_sqft'],
-  REALIMPROV_per_sqft: ['improvement_value_per_sqft'],
-  TLLDIMPROV_per_sqft: ['full_market_value_per_sqft'],
-};
+// Keys that name the SAME quantity (canonical vs legacy names). The popup shows one row per group
+// whatever each key's label says — deduping by label alone showed e.g. both "Land Assessed Value"
+// and "Land Market Value" (and two "Land Size" rows) when a city relabelled only one of the pair.
+const POPUP_ALIAS_GROUPS: string[][] = [
+  ['current_full_land_value', 'REALLANDVA', 'land_value'],
+  ['improvement_value', 'REALIMPROV'],
+  ['land_value_per_sqft', 'REALLANDVA_per_sqft'],
+  ['improvement_value_per_sqft', 'REALIMPROV_per_sqft'],
+  ['full_market_value_per_sqft', 'TLLDIMPROV_per_sqft'],
+];
+const POPUP_ALIAS_OF = new Map<string, string>(
+  POPUP_ALIAS_GROUPS.flatMap((g, i) => g.map((k) => [k, `alias:${i}`] as [string, string])));
+// A key followed by its aliases, e.g. REALLANDVA_per_sqft -> [REALLANDVA_per_sqft, land_value_per_sqft].
+const withAliases = (k: string): string[] =>
+  [k, ...(POPUP_ALIAS_GROUPS.find((g) => g.includes(k)) ?? []).filter((a) => a !== k)];
+
+// numOrNull() reads null, '' and '  ' as 0 (Number(null) === 0), which showed missing values as a
+// false $0. The popup treats them as missing; a genuine 0 (or '0') is still 0.
+function popupNum(v: unknown): number | null {
+  if (v == null || (typeof v === 'string' && v.trim() === '')) return null;
+  return numOrNull(v);
+}
+
+// The first of `keys` that holds a number.
+function numFromKeys(props: Record<string, any>, keys: string[]): number | null {
+  for (const k of keys) { const v = popupNum(props[k]); if (v != null) return v; }
+  return null;
+}
+
+// PMTiles don't carry the canonical per-sqft rates (they're computed client-side as value ÷ lot
+// area, see PER_SQFT_SRC), so derive them for the popup too instead of showing "—". A rate the
+// feature already has under any alias (a genuine 0 included) is kept, and a missing value derives
+// no rate (not a false $0). GeoParquet cities ship their own rates, sometimes over a different area
+// on purpose (Copenhagen divides by the assessed, not the geometry, area), so they're left as-is.
+function withDerivedRates(props: Record<string, any>): Record<string, any> {
+  const acres = popupNum(props.land_area_acres);
+  if (!cityUsesPmtiles() || acres == null || acres <= 0) return props;
+  const out = { ...props };
+  for (const [rate, src] of Object.entries(PER_SQFT_SRC)) {
+    if (numFromKeys(props, withAliases(rate)) != null) continue;
+    const v = numFromKeys(props, withAliases(src));
+    if (v != null) out[rate] = v / (acres * unitsPerAcre(rate));
+  }
+  return out;
+}
 
 function buildPopupHTML(rawProps: Record<string, any>): string {
-  // Per-sqft rates aren't baked into PMTiles any more (computed client-side for the extrusion), so
-  // the popup rows for them read a missing key and printed "—". Derive them the same way the map
-  // does — value ÷ (land_area_acres·43560) — so the popup shows the rate that drives the height.
-  const props: Record<string, any> = { ...rawProps };
-  const acres = numOrNull(props.land_area_acres);
-  if (acres != null && acres > 0) {
-    for (const [field, src] of Object.entries(PER_SQFT_SRC)) {
-      const v = numOrNull(props[src]);
-      if (numOrNull(props[field]) == null && v != null) props[field] = v / (acres * 43560);
-    }
-  }
-  // LAND_PCT_TOTAL is a client-side metric too (never baked) — same story as the rates above.
-  const popLand = numOrNull(props.REALLANDVA), popImpr = numOrNull(props.REALIMPROV);
-  if (numOrNull(props.LAND_PCT_TOTAL) == null && popLand != null && popImpr != null && popLand + popImpr > 0)
+  const props: Record<string, any> = { ...withDerivedRates(rawProps) };
+  // LAND_PCT_TOTAL is a client-side metric too (never baked), like the per-sqft rates.
+  const popLand = popupNum(props.REALLANDVA), popImpr = popupNum(props.REALIMPROV);
+  if (popupNum(props.LAND_PCT_TOTAL) == null && popLand != null && popImpr != null && popLand + popImpr > 0)
     props.LAND_PCT_TOTAL = (popLand / (popLand + popImpr)) * 100;
   const title = props.name ?? props.NAME ?? props.id ?? props.ID ?? '';
   const metric = computeDisplayedMetricFromProps(props);
   const heightM = metric != null ? computeExtrusionHeightMeters(metric) : null;
   const parcelLink = normalizeParcelLink(typeof props.link === 'string' ? props.link.trim() : '');
   const opportunityType = String(props?.[DEV_CATEGORY_FIELD] ?? '').trim();
-  const landValuePerSqft = preferredLandValuePpsfField ? numOrNull(props?.[preferredLandValuePpsfField]) : null;
+  // Read through the aliases so the summary shows the same rate as the table and Land Size, and
+  // no rate (not $0) when it's missing.
+  const landValuePerSqft = preferredLandValuePpsfField
+    ? numFromKeys(props, withAliases(preferredLandValuePpsfField)) : null;
 
   const unitKey = unitsSelect.value as keyof typeof UNIT_TO_METERS;
   const unitText = (unitsSelect.options[unitsSelect.selectedIndex]?.text || unitKey);
@@ -3516,18 +3760,24 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
   };
   // Generic core keys the city doesn't carry (e.g. land_value_per_sqm outside metric cities) are
   // noise, not data — skip them when empty. City-dictionary fields still show "—" when missing.
-  const fieldsToShow = ALL_FIELDS.filter(k => !(POPUP_ALIAS_OF[k] || []).some(hasLabelledValue)
+  // A core alias is hidden outright when the city dictionary labels another key of its group (Cook
+  // County issue #22: market land value shown a second time as "Land Assessed Value").
+  const fieldsToShow = ALL_FIELDS.filter(k => !(isCoreField(k) && withAliases(k).slice(1).some(hasLabelledValue))
     && !(isCoreField(k) && k !== DEV_CATEGORY_FIELD && (props[k] ?? '') === ''));
   const fieldKeysByLabel = new Map<string, string>();
 
   for (const k of fieldsToShow) {
+    // A field this dataset doesn't carry at all (core fields are listed for every city) is a
+    // column of "—" rows, not information — skip it. Present-but-null still shows "—".
+    if (!(k in props)) continue;
     const label = FIELD_LABELS[k] || k;
+    const identity = POPUP_ALIAS_OF.get(k) ?? label;
     const value = (props as any)[k];
     const hasValue = value !== undefined && value !== null && value !== '';
-    const existing = fieldKeysByLabel.get(label);
+    const existing = fieldKeysByLabel.get(identity);
 
     if (!existing) {
-      fieldKeysByLabel.set(label, k);
+      fieldKeysByLabel.set(identity, k);
       continue;
     }
 
@@ -3535,13 +3785,20 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
     const existingHasValue = existingValue !== undefined && existingValue !== null && existingValue !== '';
     if (existingHasValue && !hasValue) continue;
     if (!existingHasValue && hasValue) {
-      fieldKeysByLabel.set(label, k);
+      fieldKeysByLabel.set(identity, k);
       continue;
     }
 
     if (existingHasValue && hasValue && isCoreField(existing) && !isCoreField(k)) {
-      fieldKeysByLabel.set(label, k);
+      fieldKeysByLabel.set(identity, k);
     }
+  }
+  // Then one row per label, as before: an alias-group key and an unrelated key that a city labels
+  // identically still collapse to the first key chosen above.
+  const keysByLabel = new Map<string, string>();
+  for (const k of fieldKeysByLabel.values()) {
+    const label = FIELD_LABELS[k] || k;
+    if (!keysByLabel.has(label)) keysByLabel.set(label, k);
   }
 
   const rowHtml = (label: string, printable: string) => `
@@ -3560,12 +3817,8 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
   // Building floor area is NOT derivable here: every per-sqft metric divides by LAND area, so
   // improvement_value ÷ its per-sqft would just yield land area again. Shown after the land row.
   const LAND_VALUE_KEYS = ['current_full_land_value', 'REALLANDVA', 'land_value'];
-  const numFromKeys = (keys: string[]): number | null => {
-    for (const k of keys) { const v = numOrNull((props as any)[k]); if (v != null) return v; }
-    return null;
-  };
-  const landVal = numFromKeys(LAND_VALUE_KEYS);
-  const landPpsf = numFromKeys(['land_value_per_sqft', 'REALLANDVA_per_sqft']);
+  const landVal = numFromKeys(props, LAND_VALUE_KEYS);
+  const landPpsf = numFromKeys(props, ['land_value_per_sqft', 'REALLANDVA_per_sqft']);
   const landSize = (landVal != null && landPpsf != null && landPpsf > 0) ? landVal / landPpsf : null;
 
   // Combined-value cities have no land/building split, so the improvement/ratio/share fields are
@@ -3573,7 +3826,7 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
   const HIDE_FOR_COMBINED = new Set(['REALIMPROV', 'REALIMPROV_per_sqft', 'improvement_value_per_sqft',
     'TLLDIMPROV', 'TLLDIMPROV_per_sqft', 'full_market_value_per_sqft',
     'IMPR_LAND_RATIO', 'IMPR_LAND_PCT', 'IMPR_PCT_TOTAL', 'LAND_PCT_TOTAL']);
-  const rows = Array.from(fieldKeysByLabel.entries()).filter(([, k]) =>
+  const rows = Array.from(keysByLabel.entries()).filter(([, k]) =>
     !(COMBINED_VALUE_ONLY && HIDE_FOR_COMBINED.has(k))).map(([label, k]) => {
     const v = (props as any)[k];
     // Jurisdiction group fields ship int-encoded in PMTiles (id, not name) — decode to the
@@ -3582,7 +3835,9 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
     const printable = decoded ?? ((typeof v === 'number') ? fmt(v) : (v ?? '—'));
     let html = rowHtml(label, printable);
     if (LAND_VALUE_KEYS.includes(k) && landSize != null)
-      html += rowHtml('Land Size', `${fmt(Math.round(landSize))} sq ft`);
+      html += rowHtml('Land Size', METRIC_UNITS
+        ? `${fmt(Math.round(landSize / SQFT_PER_SQM))} m²`
+        : `${fmt(Math.round(landSize))} sq ft`);
     return html;
   }).join('');
 
@@ -3620,7 +3875,7 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
         <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.08em; font-weight:700; color:#64748b;">Opportunity parcel</div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           ${opportunityType ? `<span style="display:inline-flex; align-items:center; padding:4px 8px; border-radius:999px; background:#eef2ff; color:#1e3a8a; font-weight:700;">${opportunityType}</span>` : ''}
-          ${landValuePerSqft != null ? `<span style="font-weight:700; color:#0f172a;">${fmtCurrencyPerSqft(landValuePerSqft)}</span>` : ''}
+          ${landValuePerSqft != null ? `<span style="font-weight:700; color:#0f172a;">${fmtPreferredLandValue(landValuePerSqft)}</span>` : ''}
         </div>
       </div>`
     : '';
@@ -3658,8 +3913,8 @@ colorScaleSelect?.addEventListener('change', () => {
   // PMTiles cities have no currentGeoJSON but still render from metadata — don't
   // bail early or the Linear/Quantiles dropdown silently does nothing for them.
   if (!currentGeoJSON && !(cityUsesPmtiles() && pmtilesMetadata)) return;
-  const val = colorScaleSelect.value;
-  if (val === 'linear' || val === 'quantiles' || val === 'log') {
+  const val = colorScaleSelect.value as ColorMode;
+  if (COLOR_MODES.includes(val)) {
     colorMode = val;
     // Switching method reseeds the handles evenly = the new method's natural scaling; the user
     // then adjusts levels within it. (Reset does the same.)
@@ -3684,7 +3939,7 @@ function lockMapRotation(lock: boolean) {
 }
 /** Reflect the current mode on the button label, the Height slider, and the orbit tip. */
 function refresh3DUI() {
-  if (toggle3DBtn) toggle3DBtn.textContent = is3D ? 'Disable 3D' : 'Enable 3D';
+  if (toggle3DBtn) toggle3DBtn.textContent = is3D ? '3D: On' : '3D: Off';
   if (heightScaleMain) {
     heightScaleMain.disabled = !is3D;
     const grp = heightScaleMain.closest('.control-group') as HTMLElement | null;
@@ -3708,6 +3963,10 @@ function setMode3D(threeD: boolean, animate = true) {
   applyExtrusion();   // re-set extrusion heights (flattened to 0 in 2D)
 }
 toggle3DBtn?.addEventListener('click', () => setMode3D(!is3D));
+// Equal-width 3D / quality / detail row: one shared font size that fits the longest labels.
+fitControlRow();
+window.addEventListener('resize', fitControlRow);
+document.fonts?.ready.then(fitControlRow);
 // Apply the persisted mode on load (snap without animation). 3D needs no camera change.
 refresh3DUI();
 if (!is3D) setMode3D(false, false);
@@ -3717,17 +3976,15 @@ const OVERLAY_SRC = 'region-overlays';
 const OVERLAY_FILL = 'region-overlays-fill';
 const OVERLAY_HATCH = 'region-overlays-hatch';
 const OVERLAY_LINE = 'region-overlays-line';
+const OVERLAY_EDGE = 'region-overlays-edge';
 const OVERLAY_LABEL = 'region-overlays-label';
-// Palette lives in jurisdiction.ts so the list swatch and the map overlay use the SAME region→
-// color mapping (by region order, not feature order).
-const OVERLAY_PALETTE = jurisdiction.OVERLAY_PALETTE;
 const overlayCache = new Map<string, any>();
 let overlayGen = 0;
 
 /** Add a thin diagonal crosshatch image (in each palette color) for the overlay fill pattern.
  *  Drawn slightly past the tile edges so the lines tile seamlessly. */
 function removeOverlayLayers() {
-  for (const id of [OVERLAY_LABEL, OVERLAY_LINE, OVERLAY_HATCH, OVERLAY_FILL]) {
+  for (const id of [OVERLAY_LABEL, OVERLAY_LINE, OVERLAY_EDGE, OVERLAY_HATCH, OVERLAY_FILL]) {
     if (map.getLayer(id)) map.removeLayer(id);
   }
   if (map.getSource(OVERLAY_SRC)) map.removeSource(OVERLAY_SRC);
@@ -3736,6 +3993,14 @@ function removeOverlayLayers() {
 /** Draw (or clear) boundary overlays for the active group's overlay-toggled regions: a thick inset
  *  border in the region's categorical color (no fill/tint or hatch — outline only). Driven by the
  *  per-row square toggles via jurisdiction.getOverlayRegions(). */
+/** A page that opens on one place (a primary-only default, a view's focus) starts with that
+ *  place outlined: draw it once the style can take the layers. */
+function drawInitialOutlines() {
+  if (!jurisdiction.getOverlayRegions().size) return;
+  if (map.isStyleLoaded()) void refreshOverlays();
+  else map.once('idle', () => { void refreshOverlays(); });
+}
+
 async function refreshOverlays() {
   const gen = ++overlayGen;
   removeOverlayLayers();
@@ -3750,13 +4015,6 @@ async function refreshOverlays() {
     // Consistent winding so the inset line-offset goes INWARD for every region (the source data
     // has mixed winding) — lets adjoining regions each show their own boundary band.
     normalizeWindingInPlace(gj.features || []);
-    // Color each region by the SAME region→palette index the list uses, so the on-map outline
-    // matches the swatch next to it in the picker.
-    (gj.features || []).forEach((f: any) => {
-      f.properties = f.properties || {};
-      const idx = jurisdiction.regionColorIndex(f.properties.name);
-      f.properties.__ovColor = OVERLAY_PALETTE[idx];
-    });
     overlayCache.set(url, gj);
   }
   // The set / active group may have changed during the fetch — re-read and bail if stale.
@@ -3765,13 +4023,21 @@ async function refreshOverlays() {
   removeOverlayLayers();
   const filter = ['in', ['get', 'name'], ['literal', Array.from(regions)]] as any;
   map.addSource(OVERLAY_SRC, { type: 'geojson', data: gj });
+  // Under the views' clickable place names, so an outline never hides a label.
+  const below = ['view-place-label-slice', 'view-place-label-county'].find(id => map.getLayer(id));
+  // A thin white edge just inside the dark line, so the line reads against dark parcels.
+  map.addLayer({
+    id: OVERLAY_EDGE, type: 'line', source: OVERLAY_SRC, filter,
+    layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#ffffff', 'line-width': 1.5, 'line-offset': 2.75, 'line-opacity': 0.9 },
+  }, below);
   map.addLayer({
     id: OVERLAY_LINE, type: 'line', source: OVERLAY_SRC, filter,
     layout: { 'line-join': 'round' },
     // Inset the stroke by half its width (winding normalized above) so each region's outline hugs
-    // the inside of its own boundary; on a shared edge both colors show side by side.
-    paint: { 'line-color': ['get', '__ovColor'], 'line-width': 4, 'line-offset': 2, 'line-opacity': 1 },
-  });
+    // the inside of its own boundary; on a shared edge both outlines show side by side.
+    paint: { 'line-color': jurisdiction.OUTLINE_COLOR, 'line-width': 2, 'line-offset': 1, 'line-opacity': 1 },
+  }, below);
   // Region-name labels for the same overlaid regions, when "Overlay labels" is on.
   if (jurisdiction.labelsEnabled()) {
     map.addLayer({
@@ -3795,6 +4061,21 @@ rampSelect.addEventListener('change', () => {
 });
 
 // ── Invert colors + Reset levels — the balanced two-button row under the legend ──
+// "Advanced" fold over the styling controls (height, opacity, ramp, scaling, invert / reset):
+// closed by default; remembers whether the user opened it.
+const heroAdvanced = document.getElementById('heroAdvanced') as HTMLDetailsElement | null;
+if (heroAdvanced) {
+  try { heroAdvanced.open = localStorage.getItem('cm.heroAdvanced') === '1'; } catch { /* private mode */ }
+  // The legend's draggable colour-boundary handles are an advanced control too: hidden (and the
+  // strip read-only) while the fold is closed. A class on #legend, so re-renders keep it.
+  const syncLegendLock = () =>
+    document.getElementById('legend')?.classList.toggle('legend-locked', !heroAdvanced.open);
+  syncLegendLock();
+  heroAdvanced.addEventListener('toggle', () => {
+    syncLegendLock();
+    try { localStorage.setItem('cm.heroAdvanced', heroAdvanced.open ? '1' : '0'); } catch { /* ignore */ }
+  });
+}
 const invertColorsBtn = document.getElementById('invertColorsBtn') as HTMLButtonElement | null;
 const resetScaleBtn = document.getElementById('resetScaleBtn') as HTMLButtonElement | null;
 
@@ -3878,8 +4159,10 @@ fieldSelect.addEventListener('change', () => {
 let _fieldFitRaf = 0;
 window.addEventListener('resize', () => {
   if (_fieldFitRaf) cancelAnimationFrame(_fieldFitRaf);
-  _fieldFitRaf = requestAnimationFrame(() => { _fieldFitRaf = 0; fitFieldSelectFont(); });
+  _fieldFitRaf = requestAnimationFrame(() => { _fieldFitRaf = 0; fitFieldSelectFont(); if (colorScaleSelect) fitSelectFont(colorScaleSelect, 10); });
 });
+// The scaling select sits in the collapsed "Advanced" fold (width 0 until opened): refit on open.
+document.getElementById('heroAdvanced')?.addEventListener('toggle', () => { if (colorScaleSelect) fitSelectFont(colorScaleSelect, 10); });
 
 // PMTiles metadata type
 type PmtilesMetadata = {
@@ -3890,6 +4173,14 @@ type PmtilesMetadata = {
   };
   underutilizedTotals?: Record<string, number>;
   quantileBreaks?: Record<string, number[]>;
+  /** 101-point colour curves per field (value at cumulative fraction 0, .01, …, 1; capped at p99.9):
+   *  quantileCurve = parcel-count CDF, shareCurve = dollar-weighted CDF (equal share). Baked by
+   *  parquet_to_pmtiles.py / refresh_metadata_percentiles.py; absent on older metadata. */
+  quantileCurve?: Record<string, number[]>;
+  shareCurve?: Record<string, number[]>;
+  /** Sidecar file with the same curves per region of every region group
+   *  (<stem>-region-curves.json); see loadRegionCurves(). Absent on older metadata. */
+  regionCurvesUrl?: string;
   percentiles?: Record<string, { p1: number; p99: number; p999?: number }>;
   /** Geographic extent of the dataset as [minLon, minLat, maxLon, maxLat] (EPSG:4326). */
   bounds?: [number, number, number, number];
@@ -3937,7 +4228,7 @@ function buildRegionGroupConfigs(cityDef: any, groupsMeta?: Record<string, any>,
     if (gm && Array.isArray(gm.ids)) { ids = gm.ids; counts = gm.counts; }              // int-encoded
     else if (gm) { counts = gm as Record<string, number>; }                             // legacy flat
     else if (g.field === cityDef.jurisdictionField && jurisdictionsFallback) counts = jurisdictionsFallback;
-    return { field: g.field, label: g.label, primary: g.primary, defaultMode: g.defaultMode, overlayUrl: g.overlayUrl, counts, ids };
+    return { field: g.field, label: g.label, primary: g.primary, defaultMode: g.defaultMode, overlayUrl: g.overlayUrl, counts, ids, note: g.note, partial: g.partial };
   });
 }
 
@@ -4044,7 +4335,8 @@ async function loadPmtilesMetadata(): Promise<PmtilesMetadata | null> {
     // doesn't emit it, so synthesize its statistics from IMPR_PCT_TOTAL's — the PMTiles color/scale
     // machinery + the dropdown allowlist both key off metadata.statistics, so this enables the field
     // without a re-bake. (Value/legend are still computed from the raw REALLANDVA/REALIMPROV tiles.)
-    if (metadata.statistics && !metadata.statistics.LAND_PCT_TOTAL) {
+    // Not for a combined-value city (no land/building split: the share would read 100% everywhere).
+    if (metadata.statistics && !metadata.statistics.LAND_PCT_TOTAL && !COMBINED_VALUE_ONLY) {
       const impr = metadata.statistics.IMPR_PCT_TOTAL;
       metadata.statistics.LAND_PCT_TOTAL = impr
         ? { min: Math.max(0, 100 - impr.max), max: Math.min(100, 100 - impr.min) }
@@ -4091,6 +4383,7 @@ async function loadPmtilesDataset() {
       throw new Error('Failed to load PMTiles metadata');
     }
     pmtilesMetadata = metadata;
+    void loadRegionCurves(metadata);   // sidecar; recolours when it arrives
 
     // Construct PMTiles URL (use API proxy URL for the pmtiles:// protocol)
     const pmtilesFileUrl = getPmtilesUrl(config.pmtilesUrl);
@@ -4114,13 +4407,18 @@ async function loadPmtilesDataset() {
       return [[minLon, minLat], [maxLon, maxLat]];
     };
 
+    // 0) County-bake view: open on the focus region (a bake holds whole counties, so its own
+    //    extent is far wider than the place the view is about).
+    bounds = views.focusBounds();
     // 1) Authoritative: the PMTiles header carries the dataset's geographic extent.
-    try {
-      const header = await getSharedPmtiles(pmtilesFileUrl).getHeader();
-      bounds = boundsFromExtent([header.minLon, header.minLat, header.maxLon, header.maxLat]);
-      if (bounds) console.log('[PMTiles] Bounds from header:', bounds);
-    } catch (e) {
-      console.warn('[PMTiles] Could not read header bounds:', e);
+    if (!bounds) {
+      try {
+        const header = await getSharedPmtiles(pmtilesFileUrl).getHeader();
+        bounds = boundsFromExtent([header.minLon, header.minLat, header.maxLon, header.maxLat]);
+        if (bounds) console.log('[PMTiles] Bounds from header:', bounds);
+      } catch (e) {
+        console.warn('[PMTiles] Could not read header bounds:', e);
+      }
     }
     // 2) Fallback: bounds baked into the metadata JSON.
     if (!bounds) bounds = boundsFromExtent(metadata.bounds);
@@ -4153,6 +4451,17 @@ async function loadPmtilesDataset() {
         addPmtilesSource(m);
         if (m === mapUnder) addPmtilesUnderLayer(m, withClick);
         else addPmtilesExtrusionLayer(m, withClick);
+        // County-bake views: grey context for hidden regions, focus outline, jump-to outlines.
+        if (isMainMap) views.initMap(m, { sourceId: SOURCE_ID, hexLayerId: LAYER_ID_LOW, parcelLayerId: LAYER_ID });
+        // PROTOTYPE manual hex size: reads <bake>-hexplus.json next to the tiles (absent -> disabled).
+        if (isMainMap && !hexSizeInit && /-parcels\.pmtiles$/.test(config.pmtilesUrl)) {
+          hexSizeInit = true;
+          initHexSize({
+            map: m, sourceId: SOURCE_ID, layerId: LAYER_ID_LOW,
+            sidecarUrl: getPmtilesUrl(config.pmtilesUrl.replace(/-parcels\.pmtiles$/, '-hexplus.json')),
+            fileUrl: (f) => getPmtilesUrl(f),
+          });
+        }
 
         if (!isMainMap) {
           if (!(m === mapUnder && restoredCameras.umap)) syncMapView(map, m);
@@ -4355,15 +4664,25 @@ async function loadPmtilesDataset() {
       availableFields = availableFields.filter(f => denverFields.includes(f));
       console.log('[PMTiles] Filtered fields for Denver:', availableFields);
     }
+    // Combined-value cities (Oslo) have no land/building split, so no split metrics.
+    if (COMBINED_VALUE_ONLY) {
+      availableFields = availableFields.filter(f =>
+        !['IMPR_LAND_RATIO', 'IMPR_LAND_PCT', 'IMPR_PCT_TOTAL', 'LAND_PCT_TOTAL'].includes(f));
+    }
+    // Metric cities (Oslo's county bake): per-m² metrics only, as on the GeoParquet path.
+    if (METRIC_UNITS) {
+      availableFields = availableFields.filter(f => !/_per_sqft$/.test(f) && f !== 'current_tax_per_sqft');
+    }
     
     // Populate field dropdown first (needed for loadSettings validation)
     populateFieldDropdownFromList(availableFields);
     
     // Always auto-select land price per square foot (override saved settings)
     // Check for both naming conventions: land_value_per_sqft and REALLANDVA_per_sqft
-    const landPricePerSqftField = availableFields.find(f => 
-      f === 'land_value_per_sqft' || f === 'REALLANDVA_per_sqft'
-    ) || availableFields.find(f => f.includes('land') && f.includes('per_sqft'));
+    const landPricePerSqftField =
+      (METRIC_UNITS ? availableFields.find(f => f === 'land_value_per_sqm') : undefined)
+      || availableFields.find(f => f === 'land_value_per_sqft' || f === 'REALLANDVA_per_sqft')
+      || availableFields.find(f => f.includes('land') && f.includes('per_sqft'));
     preferredLandValuePpsfField = landPricePerSqftField || null;
     if (landPricePerSqftField) {
       currentField = landPricePerSqftField;
@@ -4416,6 +4735,9 @@ async function loadPmtilesDataset() {
       onOverlaysChange: refreshOverlays,
     })) {
       jurisdiction.buildPanel(map);
+      // County-bake views: restore a shared ?g=&r= place and derive the title from it.
+      views.applyUrlState();
+      drawInitialOutlines();
     }
     updateLandBlurb();   // initial fill (now that the region widget is configured)
 
@@ -4453,6 +4775,7 @@ async function loadPmtilesDataset() {
   }
 }
 
+let hexSizeInit = false;
 function addPmtilesExtrusionLayer(m: maplibregl.Map, withClick = false) {
   if (m.getLayer(LAYER_ID)) return;
   // When the aggregate layer is an H3 hex pyramid (multi-resolution, gated by
@@ -4495,6 +4818,7 @@ function addPmtilesExtrusionLayer(m: maplibregl.Map, withClick = false) {
     m.on('click', LAYER_ID, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });
@@ -4537,6 +4861,7 @@ function addPmtilesUnderLayer(m: maplibregl.Map, withClick = false) {
     m.on('click', UNDER_FILL_LAYER, (e) => {
       const f = e.features?.[0];
       if (!f) return;
+      if (views.placeHitAt(m, e.point)) return;  // a place name / boundary: navigation, not a parcel
       const props = (f.properties || {}) as Record<string, any>;
       showPopup(m, props, e.lngLat);
     });

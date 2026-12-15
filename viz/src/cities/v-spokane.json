@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the spokanemetro county bake (Spokane County; docs/county-primitive.md). Data fields come from src/bakes/spokanemetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'spokane' city is untouched.",
+    "Source: Spokane County Assessor hosted Parcels layer (assessed_amt, land_value, taxable_amt). Exempt = taxable_amt <= 0, dropped; the published city file kept about 4,250 such parcels (schools, airport, parks). County mode uses geodesic area (the published file used Web Mercator Shape__Area, which made $/sqft about 2.2x too low).",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Spokane",
+  "state": "wa",
+  "kind": "city",
+  "bake": "spokanemetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Spokane"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -117.426,
+    47.6588
+  ]
+}

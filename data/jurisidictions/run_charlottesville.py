@@ -628,6 +628,8 @@ def main() -> None:
     dated_path = OUTPUT_DIR / f"charlottesville-va-parcels_{today}.parquet"
 
     export = build_export()
+    from publish_guard import strip_pii  # public file: never ship owner/mailing names
+    export = strip_pii(export)
     export.to_parquet(output_path, index=False)
     export.to_parquet(dated_path, index=False)
 

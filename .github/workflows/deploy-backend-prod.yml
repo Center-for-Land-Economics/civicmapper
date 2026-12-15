@@ -5,6 +5,13 @@ on:
     paths: [ "api/**", ".github/workflows/deploy-backend-prod.yml" ]
   workflow_dispatch: {}
 permissions: { id-token: write, contents: read }
+# One deploy per workflow at a time: back-to-back merges (e.g. Dependabot PRs merged seconds
+# apart) otherwise collide on the same Container App / Static Web App ("active provisioning
+# operation in progress"). Queued runs wait; only the newest pending one runs, and it deploys the
+# latest commit, so nothing is lost.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   build-push-deploy:
     # CLE-specific deploy/ops job — skips automatically on forks.

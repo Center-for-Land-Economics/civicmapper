@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "View over the dfw county bake (Dallas, Tarrant, Collin, Denton; docs/county-primitive.md). Data fields come from src/bakes/dfw.json via cities.ts normalizeView(). stage 'dev' while the pilot runs (localhost + dev site, never prod); the legacy 'mckinney' city is untouched."
+  ],
+  "displayName": "McKinney",
+  "state": "tx",
+  "kind": "city",
+  "bake": "dfw",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "McKinney"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.6533,
+    33.2157
+  ]
+}

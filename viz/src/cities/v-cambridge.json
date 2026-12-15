@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the bostonmetro county bake (docs/county-primitive.md). Data fields come from src/bakes/bostonmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod).",
+    "Source: MassGIS Level 3 Property Tax Parcels (town assessor roll). Condo lot land is estimated (condo_land_imputed = 1)."
+  ],
+  "displayName": "Cambridge",
+  "state": "ma",
+  "kind": "city",
+  "bake": "bostonmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Cambridge"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -71.1128,
+    42.3781
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the twincities county bake (Hennepin County; docs/county-primitive.md). Data fields come from src/bakes/twincities.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'minneapolis' city is untouched.",
+    "Sources: inside Minneapolis, the City of Minneapolis Assessor 2026 roll (same as the legacy city build). Rest of Hennepin: Hennepin County LAND_PROPERTY layer, which carries the 2025 assessment (one year older); exempt = all values $0, condo/co-op stacks collapsed.",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Minneapolis",
+  "state": "mn",
+  "kind": "city",
+  "bake": "twincities",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Minneapolis"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -93.265,
+    44.9778
+  ]
+}

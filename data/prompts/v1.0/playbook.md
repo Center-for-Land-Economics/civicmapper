@@ -429,8 +429,8 @@ Workflow:
 
 Important build env:
 
-- `VITE_API_BASE=https://api.dev.civicmapper.org`
-- `VITE_TILE_API_URL=https://tiles.dev.civicmapper.org`
+- `VITE_API_BASE` / `VITE_TILE_API_URL`: the dev deploy workflow injects the
+  dev API/tile endpoints (see `.github/workflows/deploy-frontend-dev.yml`)
 - `VITE_PARKING_ENABLED=true`
 
 ### Backend
@@ -452,10 +452,10 @@ Dev blob targets:
 - PMTiles files: `parquets-dev/<file>`
 - parking files: `parquets-dev/parking/<file>`
 
-After upload, validate live dev URLs:
+After upload, validate on the dev deployment:
 
-- `https://dev.civicmapper.org/app.html?city=<city>`
-- `https://dev.civicmapper.org/parking.html?city=<city>` if parking exists
+- `/app.html?city=<city>`
+- `/parking.html?city=<city>` if parking exists
 
 ## 16. Prod Deployment
 

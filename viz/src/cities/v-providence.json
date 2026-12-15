@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the providencemetro county bake (docs/county-primitive.md). Data fields come from src/bakes/providencemetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'providence' city there (cities.ts replacementFor).",
+    "Source: legacy providence build (City of Providence tax roll + PVDGIS parcels). City extent is the Census county subdivision (city)."
+  ],
+  "displayName": "Providence",
+  "state": "ri",
+  "kind": "city",
+  "bake": "providencemetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Providence"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -71.4128,
+    41.824
+  ]
+}

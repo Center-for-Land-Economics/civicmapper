@@ -1,5 +1,5 @@
 import { API_BASE as ENV_API_BASE } from './env';
-import { CITIES, resolveCityKey } from './cities';
+import { CITIES, type CityKey, resolveCityKey, cityAvailable, replacementFor } from './cities';
 
 // Repo migrated to Center-for-Land-Economics/civicmapper (2026-07-07).
 
@@ -139,19 +139,23 @@ export const HEIGHT_CAPS = {
 } as const;
 export const HEIGHT_PCTL = 99;
 
-// Color ramps. Default is Viridis (perceptually uniform, colorblind-safe). The old green→red→
-// purple palette ("default"/"GreenRedPurple") was removed; LEGACY_DEFAULT_RAMP_KEY is kept only so
-// old saved settings that stored it migrate cleanly to the new default (see normalizeRampKey).
-export const DEFAULT_RAMP_KEY = 'Viridis';
-export const LEGACY_DEFAULT_RAMP_KEY = 'GreenRedPurple';
+// Color ramps (the only choices offered). Each is "chunked": 4 named colours x 2 shades.
+// Under Equal share each shade holds 12.5% of total value, each named colour 25%, and the dark
+// bottom half vs the light top half 50% each ("all the yellow is worth as much as all the green").
+// Lightness rises dark half -> light half with a big jump in the middle; within a colour the
+// lighter shade is ~0.12 OKLCH L lighter with a small hue drift. Colorblind-safe swaps in hues
+// that stay apart under red-green colour blindness. Grayscale is even lightness steps with a
+// faint blue tint on the dark half and a faint amber tint on the light half (blue/amber reads the
+// same with any colour vision); its chunks show only through the legend, not by colour.
+// A saved key that is no longer offered (the retired Viridis/Magma/Plasma/Turbo/YlOrRd/Blues/Reds,
+// or the even older "GreenRedPurple") falls back to the default in normalizeRampKey.
+export const DEFAULT_RAMP_KEY = 'Viridis sweep';
 export const COLOR_RAMPS: Record<string, string[]> = {
-  Viridis: ['#440154','#46327E','#365C8D','#277F8E','#1FA187','#4AC16D','#A0DA39','#FDE725'],
-  Magma:   ['#000004','#1B0C41','#4F0A6D','#7A1E6C','#A52C60','#CF4446','#ED6925','#FB9F06','#F7D13D','#FCFDBF'],
-  Plasma:  ['#0D0887','#5B02A3','#9A179B','#CB4679','#ED7953','#FB9F3A','#F0F921'],
-  Turbo:   ['#30123B','#4145AB','#2CC0F0','#6AE4B4','#C6F86D','#F9DD32','#F28C21','#CB3E1F','#8A0D2C'],
-  YlOrRd:  ['#FFFFB2','#FECC5C','#FD8D3C','#F03B20','#BD0026'],
-  Blues:   ['#DEEBF7','#9ECAE1','#6BAED6','#3182BD','#08519C'],
-  Reds:    ['#FEE5D9','#FCBBA1','#FB6A4A','#DE2D26','#A50F15']
+  'Viridis sweep':   ['#2C004C','#4A1C84','#0E4786','#196EA9','#3AA85B','#73CC5F','#E5CE38','#FFF78B'], // purple · blue | green · yellow
+  'Magma sweep':     ['#1D0255','#441B8C','#7A1162','#B22578','#E1642D','#FF9246','#F7C532','#FFF388'], // indigo · magenta | orange · yellow
+  'Ocean to sun':    ['#031254','#003B7F','#00555B','#007C77','#DA6C1E','#F89845','#F5C632','#FFF489'], // navy · teal | orange · yellow
+  'Colorblind-safe': ['#041557','#043C89','#740417','#AF2C1F','#32A6AC','#72D0CD','#DCBC33','#FFF291'], // navy · red | aqua · yellow
+  'Grayscale':       ['#071221','#1D2A3A','#364355','#505F71','#A38F74','#C2AE92','#E3CDB1','#FFEED1']  // slate (cool) | sand (warm), even lightness steps
 };
 
 // Unit conversion (unchanged)
@@ -173,12 +177,25 @@ export const UNDERUTILIZED_DEFAULTS = ['Vacant', 'Parking Lot', 'Underdeveloped'
 function getCityFromUrl() {
   try {
     const u = new URL(window.location.href);
-    const key = resolveCityKey(u.searchParams.get('city'));
-    // Dev-only cities (e.g. 'harris') must not load on a deployed host even via ?city= — fall back
-    // to the default. (Computed locally; the exported `isDeployed` const isn't defined yet here.)
-    const host = u.hostname;
-    const deployed = host !== '' && !host.includes('localhost') && !host.includes('127.0.0.1');
-    if (deployed && (CITIES[key] as any)?.devOnly) return 'southbend' as const;
+    let key = resolveCityKey(u.searchParams.get('city'));
+    // Dev-only cities (e.g. 'harris') load on localhost only; stage-'dev' views (county-bake
+    // previews) also on the dev deployment. Anywhere else even ?city= falls back to the default.
+    if (!cityAvailable(key)) key = 'southbend';
+    // A legacy city with a county-bake view that may load here opens as that view (and the URL
+    // says so). ?legacy=1 keeps the legacy city, for side-by-side checks.
+    // An alias with its own view (?city=cambridge, an alias of the legacy Greater Boston build,
+    // when v-cambridge exists) opens that view rather than the whole legacy city's view.
+    const raw = (u.searchParams.get('city') ?? '').toLowerCase().trim();
+    const own = `v-${raw}` as CityKey;
+    const view = u.searchParams.get('legacy') === '1' ? null
+      : (raw !== key && CITIES[own]?.bake && cityAvailable(own) ? own : replacementFor(key));
+    if (view) {
+      key = view;
+      if (u.searchParams.has('city')) {
+        u.searchParams.set('city', view);
+        history.replaceState(history.state, '', u.toString());
+      }
+    }
     return key;
   } catch {
     return 'southbend' as const;
@@ -253,8 +270,36 @@ export const DEFAULT_DATASET_URL = DATASET_OVERRIDE_APPLIES
 // ---------------------------------------------------------------------------
 
 /** Raw parking filename for the current city, or null if not yet available. */
-export const PARKING_FILENAME: string | null = _city.parkingFilename ?? null;
-export const PARKING_VERSION: string | undefined = _city.parkingVersion;
+// Satellite-detected parking ships on dev only until it is reviewed. One switch decides:
+//   VITE_SATELLITE_PARKING=true   on (set it in deploy-frontend-prod.yml to ship to prod)
+//   VITE_SATELLITE_PARKING=false  off everywhere
+//   unset                         on for the dev deploy (VITE_DEPLOY_ENV=dev) and the local dev
+//                                 server; off for every other build, prod included
+const _viteEnv = (import.meta as any).env ?? {};
+const _satFlag = String(_viteEnv.VITE_SATELLITE_PARKING ?? '').trim().toLowerCase();
+const _deployEnv = String(_viteEnv.VITE_DEPLOY_ENV ?? '').trim().toLowerCase();
+export const SATELLITE_PARKING_ENABLED: boolean =
+  _satFlag === 'true' ? true
+    : _satFlag === 'false' ? false
+    : _deployEnv === 'dev' || (!!_viteEnv.DEV && (_deployEnv === '' || _deployEnv === 'local'));
+export const PARKING_MODEL_AVAILABLE: boolean =
+  !!(_city as any).parkingModelFilename && SATELLITE_PARKING_ENABLED;
+/** Which parking layer the page shows: 'osm' (OpenStreetMap-derived, default) or 'satellite'
+ *  (model-detected), chosen with ?psrc=satellite. Only cities with parkingModelFilename offer it. */
+export const PARKING_SOURCE: 'osm' | 'satellite' = (() => {
+  try {
+    const v = new URLSearchParams(window.location.search).get('psrc');
+    if (v === 'satellite' && PARKING_MODEL_AVAILABLE) return 'satellite';
+    if (v !== 'osm' && PARKING_MODEL_AVAILABLE && !_city.parkingFilename) return 'satellite';
+  } catch { /* non-browser */ }
+  return 'osm';
+})();
+export const PARKING_FILENAME: string | null = PARKING_SOURCE === 'satellite'
+  ? ((_city as any).parkingModelFilename as string)
+  : (_city.parkingFilename ?? null);
+export const PARKING_VERSION: string | undefined = PARKING_SOURCE === 'satellite'
+  ? ((_city as any).parkingModelVersion as string | undefined)
+  : _city.parkingVersion;
 
 /** Full URL to the parking GeoParquet for the current city. */
 export const PARKING_DATASET_URL: string | null = PARKING_FILENAME

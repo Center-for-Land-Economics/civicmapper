@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the lubbockmetro county bake (Lubbock County; docs/county-primitive.md). Data fields come from src/bakes/lubbockmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'lubbock' city is untouched.",
+    "PROVISIONAL: TxGIO StratMap 2026 land parcels for Lubbock County (collected from Lubbock CAD 2026-07-01). No state class or exemption flag: improvement = market - land, classes from the City of Lubbock's zoning (city only; improved parcels outside the city read as Other), exemptions from owner names."
+  ],
+  "displayName": "Lubbock",
+  "state": "tx",
+  "kind": "city",
+  "bake": "lubbockmetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Lubbock"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -101.8552,
+    33.5779
+  ]
+}

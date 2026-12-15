@@ -4,7 +4,32 @@ from io import BytesIO
 from datetime import datetime
 import json
 import time
-from shapely.geometry import Polygon
+from shapely.geometry import MultiPolygon, Polygon
+
+
+def esri_rings_to_geometry(rings):
+    """Esri JSON polygon rings -> Polygon/MultiPolygon, keeping every part and hole.
+
+    Esri writes outer rings clockwise and holes counter-clockwise, all in one flat list. Taking
+    rings[0] alone (the old behaviour) dropped every other part and every hole: a parcel whose
+    first ring was a small piece kept its whole value on that piece and rendered as a spike
+    (Denver condo lots, 2026-12). Holes are attached to the outer ring that contains them.
+    """
+    def signed_area(r):
+        return sum(x0 * y1 - x1 * y0 for (x0, y0, *_), (x1, y1, *_) in zip(r, r[1:])) / 2.0
+
+    rings = [r for r in rings if len(r) >= 4]
+    if not rings:
+        return None
+    shells = [Polygon(r) for r in rings if signed_area(r) < 0]
+    holes = [Polygon(r) for r in rings if signed_area(r) > 0]
+    if not shells:  # orientation not as specified: treat every ring as a part
+        shells, holes = [Polygon(r) for r in rings], []
+    parts = []
+    for sh in shells:
+        mine = [h for h in holes if sh.contains(h.representative_point())]
+        parts.append(Polygon(sh.exterior.coords, [h.exterior.coords for h in mine]))
+    return parts[0] if len(parts) == 1 else MultiPolygon(parts)
 import geopandas as gpd
 from azure.storage.blob import BlobServiceClient
 
@@ -151,11 +176,8 @@ def get_feature_data_with_geometry(
                 attrs = feature["attributes"]
                 geom = feature.get("geometry", None)
 
-                if geom and "rings" in geom:
-                    # NOTE: This assumes the first ring is outer boundary.
-                    # If holes/multi-polygons exist, this is a simplification.
-                    ring = geom["rings"][0]
-                    attrs["geometry"] = Polygon(ring)
+                if geom and geom.get("rings"):  # empty rings: a feature without a shape (Travis taxmaps)
+                    attrs["geometry"] = esri_rings_to_geometry(geom["rings"])
                     all_features.append(attrs)
 
             # Stop logic
@@ -359,10 +381,7 @@ def get_mapserver_data_with_geometry(dataset_name, base_url, layer_id=0):
                         geom_data = feature['geometry']
                         if 'rings' in geom_data and geom_data['rings']:
                             try:
-                                # Take the first ring (exterior ring)
-                                ring = geom_data['rings'][0]
-                                # Create Shapely polygon
-                                geometry = Polygon(ring)
+                                geometry = esri_rings_to_geometry(geom_data['rings'])
                             except Exception as e:
                                 print(f"Warning: Could not process geometry for feature: {e}")
                                 geometry = None
@@ -549,10 +568,7 @@ def get_mapserver_data_with_geometry_filtered(dataset_name, base_url, layer_id=0
                         geom_data = feature['geometry']
                         if 'rings' in geom_data and geom_data['rings']:
                             try:
-                                # Take the first ring (exterior ring)
-                                ring = geom_data['rings'][0]
-                                # Create Shapely polygon
-                                geometry = Polygon(ring)
+                                geometry = esri_rings_to_geometry(geom_data['rings'])
                             except Exception as e:
                                 print(f"Warning: Could not process geometry for feature: {e}")
                                 geometry = None
@@ -747,10 +763,7 @@ def get_mapserver_data_with_resume(dataset_name, base_url, layer_id=0, where_cla
                             geom_data = feature['geometry']
                             if 'rings' in geom_data and geom_data['rings']:
                                 try:
-                                    # Take the first ring (exterior ring)
-                                    ring = geom_data['rings'][0]
-                                    # Create Shapely polygon
-                                    geometry = Polygon(ring)
+                                    geometry = esri_rings_to_geometry(geom_data['rings'])
                                 except Exception as e:
                                     geometry = None
                         

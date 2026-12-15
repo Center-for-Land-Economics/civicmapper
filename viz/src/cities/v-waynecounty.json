@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the detroitmetro county bake (Wayne County; docs/county-primitive.md). Data fields come from src/bakes/detroitmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'detroit' city is untouched.",
+    "Source: City of Detroit Assessor (2026 roll) for the Detroit place; the rest of Wayne County from the Wayne County Equalization 2026 roll (post March Board of Review) joined to the county's 2018 parcel polygons (run_wayne.py). About 21% of taxable records outside Detroit have no 2018 polygon and are not drawn."
+  ],
+  "displayName": "Wayne County",
+  "state": "mi",
+  "kind": "county",
+  "bake": "detroitmetro",
+  "focus": {
+    "field": "county",
+    "value": "Wayne County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -83.2107,
+    42.2471
+  ]
+}

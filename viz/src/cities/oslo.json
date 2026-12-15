@@ -1,0 +1,46 @@
+{
+  "notes": [
+    "Oslo kommune (municipality 0301), built 2026-12-10 by run_oslo.py. 63,717 parcels over 454.8 km²; 53,075 carry a value, 2,561 bn kr in total. Raw GeoParquet path (under 100k parcels), no PMTiles.",
+    "COMBINED VALUE, NOT LAND VALUE. Norway publishes no land valuation. The only public per-property figure is the municipal property-tax base (eiendomsskattegrunnlag), which values land and buildings together. `combinedValueOnly` makes the app say 'total assessed value' and hides the land/improvement split. current_full_land_value therefore holds TOTAL property value.",
+    "SOURCES (public, no login). Values: Oslo kommune's 'Eiendomsskattelisten for utskrevet eiendomsskatt 2026' and 'Eiendommer som er fritatt for eiendomsskatt 2026' (XLSX, oslo.kommune.no, published 26 Feb 2026, state as of 25 Feb 2026, not updated for later corrections or appeals): 197,308 + 1,332 rows keyed gnr.bnr.fnr.snr with address, method, tax base, exemption, deduction and tax. The lists carry no owner names. Geometry: Kartverket 'Matrikkelen - Eiendomskart Teig' for Oslo via Geonorge, CC BY 4.0 (71,845 teig polygons, extract of 6 Dec 2026). Districts: Overture Maps divisions (OpenStreetMap, ODbL).",
+    "VALUE BASIS. Dwellings are taxed on 70% of market value (eiendomsskatteloven § 8 A-2: mandatory 30% reduction), whether the value is Skatteetaten's computed market value from the 2024 tax return (172k units) or a municipal valuation (15.5k). Commercial property, undeveloped plots and power/telecom are taxed on the full municipal valuation. To keep homes comparable with the offices next door the map value is on a market basis: dwelling rows / 0.70 + all other rows. The list's own figure is in the popup as 'Tax base as published'. Municipal valuations are from the current valuation period, extended to the end of 2027.",
+    "UNITS ARE SUMMED ONTO THEIR PARCEL (skill §2a). 154k of the rows are sections (condo and commercial units); each is its own value record, so they add up on the property gnr/bnr/fnr. Housing co-operatives (borettslag) are taxed as one row. A property with several teiger is unioned and valued once (2,510 properties, 10,638 teiger). 34 teiger are shared by 2-3 properties; those merge into 33 features listing every number.",
+    "LEASEHOLDS AND VOLUME PROPERTIES. 489 leaseholds (feste) without their own teig, mostly cabins on the fjord islands and allotment gardens, are valued on the parent parcel they stand on (1.3 bn kr). 61 volume properties (anleggseiendom: underground garages, buildings over tracks) have only a projection polygon; their 4.0 bn kr is split over the ground parcels beneath by overlap area.",
+    "NOT ON THE MAP: 56 listed properties, 9.5 bn kr (0.37% of listed value), have no parcel: the citywide power and telecom network (6.0 bn kr under placeholder gnr 299) and volume or newly formed properties without a polygon. They are written to oslo-oslo-no-tax-unmapped.csv on every run.",
+    "UNVALUED LAND IS SHOWN, WITHOUT A VALUE: 10,642 parcels, 200 km² (44% of the municipality), category 'Not assessed (public or unvalued)': Marka forest, parks, roads, and most state and municipal property, which the municipality does not value. 459 exempt properties that WERE valued (foundations, protected buildings, some public bodies; §5 and §7 exemptions) carry their value as 'Tax-exempt (valued)'. exemption_flag is 0 throughout (non-US product decision: everything visible and filterable).",
+    "KNOWN LIMIT: BUILDING-FOOTPRINT PARCELS. Many apartment blocks stand on a parcel that is little more than the building's footprint, while the lawns and parking around it are separate parcels of the same owner. The municipality values the whole on the main parcel and does not value the common land separately, and the open cadastre carries no owner to tie them together. Those blocks therefore read very high per m² (e.g. 230 units on 1,537 m²) next to unvalued green space. 366 parcels sit at 4x or more their 300 m neighbourhood; they are listed in oslo-oslo-no-singularities.csv on every run and shipped as published.",
+    "CLASSIFICATION from the list's calculation method: Residential 49,064, Commercial 2,389, Mixed use 384 (neither side reaches 80% of value), Undeveloped plot (residential) 604 and (commercial) 174, Tax-exempt (valued) 459, Not assessed 10,642. Refined: the 778 undeveloped plots are 'Vacant' (for them total value IS land value). 'Underdeveloped' cannot be computed without a land/building split.",
+    "SANITY CHECK (total value per m² of valued land): Sentrum 160k kr, Sagene 103k, St. Hanshaugen 102k, Grünerløkka 90k, Frogner 84k, Gamle Oslo 63k, Ullern 29k, Nordre Aker 26k, Vestre Aker 20k, Nordstrand 19k, Stovner 14k, Søndre Nordstrand 11k. Citywide median 20k kr/m². Listed tax 1.75 bn kr; 1.71 bn kr on mapped parcels.",
+    "No parking layer: the parking page prices lots at the parcel's land value per m², and Oslo has only total value, which would overstate every lot beside a building. stage 'dev' keeps the city off production until a maintainer promotes the data; remove it then.",
+    "link opens the parcel on Kartverket's public property viewer (seeiendom.kartverket.no)."
+  ],
+  "displayName": "Oslo",
+  "state": "no",
+  "displayRegion": "Norway",
+  "stage": "dev",
+  "currencySymbol": "kr ",
+  "unitSystem": "metric",
+  "combinedValueOnly": true,
+  "filename": "oslo-oslo-no-parcels.parquet",
+  "hideRemnants": true,
+  "devCategoryField": "property_land_use_refined",
+  "origCategoryField": "property_land_use_category",
+  "aliases": [
+    "norway",
+    "norge",
+    "oslo-no"
+  ],
+  "jurisdictionGroups": [
+    {
+      "field": "district",
+      "label": "City District (bydel)",
+      "defaultMode": "all",
+      "overlayUrl": "oslo-district-overlay.geojson",
+      "note": "15 bydeler plus Sentrum and Marka. Parcels are assigned by an interior point."
+    }
+  ],
+  "coords": [
+    10.7522,
+    59.9139
+  ]
+}

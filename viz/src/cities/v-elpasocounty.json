@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the elpasometro county bake (El Paso County; docs/county-primitive.md). Data fields come from src/bakes/elpasometro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'elpaso' city is untouched.",
+    "Values are El Paso Central Appraisal District's 2026 certified export (as of supplement, exported 2026-10-13), joined to the district's web-map parcels on prop_id (county_registry._pacs_rows)."
+  ],
+  "displayName": "El Paso County",
+  "state": "tx",
+  "kind": "county",
+  "bake": "elpasometro",
+  "focus": {
+    "field": "county",
+    "value": "El Paso County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -106.3,
+    31.77
+  ]
+}

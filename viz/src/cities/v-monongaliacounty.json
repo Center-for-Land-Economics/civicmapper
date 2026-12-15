@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the morgantownmetro county bake (Monongalia County; docs/county-primitive.md). Data fields come from src/bakes/morgantownmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'morgantown' city is untouched.",
+    "Source: Monongalia County appraisal layer (Monongalia_AGOL/6, 2026 roll; appraised = 100% market). Exempt by owner keyword (WVU, governments, schools, churches); the published Morgantown file kept about $2.6B of WVU property. Land use: published Morgantown categories where the parcel id matches, otherwise Vacant (no building value) or Other; the WV IAS land-use API is not used."
+  ],
+  "displayName": "Monongalia County",
+  "state": "wv",
+  "kind": "county",
+  "bake": "morgantownmetro",
+  "focus": {
+    "field": "county",
+    "value": "Monongalia County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -80.0881,
+    39.582
+  ]
+}

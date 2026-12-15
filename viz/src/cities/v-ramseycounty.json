@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the twincities county bake (Ramsey County; docs/county-primitive.md). Data fields come from src/bakes/twincities.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'stpaul' city is untouched.",
+    "Source: Ramsey County OpenData parcels (2026 assessment, same schema and year as the PAULIE layer the legacy St. Paul build uses). Mobile-home pads are folded into their park parcels."
+  ],
+  "displayName": "Ramsey County",
+  "state": "mn",
+  "kind": "county",
+  "bake": "twincities",
+  "focus": {
+    "field": "county",
+    "value": "Ramsey County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -93.106,
+    45.0076
+  ]
+}

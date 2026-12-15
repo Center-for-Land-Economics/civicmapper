@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the stlouismetro county bake (St. Louis County; docs/county-primitive.md). Data fields come from src/bakes/stlouismetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'stlouis' city is untouched.",
+    "Source: legacy St. Louis build (run_stlouis.py) as a finished frame per county: City of St. Louis Assessor (AprLand + CostAprImprove) and St. Louis County Assessor (APPLANDVAL + APPIMPVAL), appraised = market values, tax year 2026; exempt roll dropped. Each county keeps its own part of that frame."
+  ],
+  "displayName": "St. Louis County",
+  "state": "mo",
+  "kind": "county",
+  "bake": "stlouismetro",
+  "focus": {
+    "field": "county",
+    "value": "St. Louis County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -90.4419,
+    38.6374
+  ]
+}

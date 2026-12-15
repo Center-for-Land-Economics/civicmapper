@@ -32,8 +32,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from data.parcel_calculations import add_improvement_ratio_fields, geodesic_area_sqft, is_parking_structure_label
 
 
-QUERY_URL = "https://gis.cuyahogacounty.us/server/rest/services/MyPLACE/Parcels_WMA_GJOIN_WGS84/MapServer/2/query"
-CITY_WHERE = "UPPER(par_city) = 'CLEVELAND'"
+# Cuyahoga moved its GIS to gis.cuyahogacounty.gov (Dec 2026); the old .us MyPLACE service is
+# "not started". This layer is the Fiscal Officer's parcel fabric + CAMA, updated daily
+# (AGOL item ffaaa1651d5540419469375d680f3245; ~521k parcels countywide). It renames a few
+# fields: SOURCE_RENAME maps them back to the names the rest of this script uses.
+QUERY_URL = ("https://gis.cuyahogacounty.gov/server/rest/services/CCFO/"
+             "Parcel_Fabric_Taxparcels/FeatureServer/0/query")
+SOURCE_RENAME = {"ObjectID": "objectid", "parcel_city": "par_city", "parcel_acreage": "total_acreage"}
+CITY_WHERE = "UPPER(parcel_city) = 'CLEVELAND'"
+COUNTY_WHERE = "1=1"  # county mode: all of Cuyahoga (~59 municipalities); county builder clips/tags by Census geography
 PAGE_SIZE = 1000
 OUTPUT_DIR = Path("data/jurisidictions/data/cleveland")
 RAW_FIELDS = [
@@ -64,6 +71,11 @@ RAW_FIELDS = [
     "total_square_ft",
     "total_acreage",
 ]
+# Fields to request: RAW_FIELDS under the source's names. PARCEL_PK and total_square_ft are
+# not on the new layer (they come back as NaN; area is computed from geometry anyway).
+_ABSENT = {"PARCEL_PK", "total_square_ft"}
+_TO_SOURCE = {v: k for k, v in SOURCE_RENAME.items()}
+SOURCE_FIELDS = [_TO_SOURCE.get(f, f) for f in RAW_FIELDS if f not in _ABSENT]
 EXEMPT_CLASS_CODES = {"E", "CE", "RE", "IE"}
 RESIDENTIAL_HINTS = [
     "1-FAMILY",
@@ -81,6 +93,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Build Cleveland canonical parcel parquet.")
     parser.add_argument("--use-cache", action="store_true", help="Reuse the latest cached raw parquet if present.")
     parser.add_argument("--skip-upload", action="store_true", help="Do not upload the canonical parquet.")
+    parser.add_argument("--county", action="store_true", help="Build all of Cuyahoga County (no par_city filter).")
     return parser.parse_args()
 
 
@@ -93,11 +106,11 @@ def request_json(params: dict, *, timeout: int = 240) -> dict:
     return payload
 
 
-def fetch_count() -> int:
+def fetch_count(where: str = CITY_WHERE) -> int:
     payload = request_json(
         {
             "f": "json",
-            "where": CITY_WHERE,
+            "where": where,
             "returnCountOnly": "true",
         },
         timeout=120,
@@ -105,19 +118,21 @@ def fetch_count() -> int:
     return int(payload["count"])
 
 
-def fetch_page(offset: int) -> gpd.GeoDataFrame:
+def fetch_page(offset: int, where: str = CITY_WHERE) -> gpd.GeoDataFrame:
     payload = request_json(
         {
             "f": "geojson",
-            "where": CITY_WHERE,
-            "outFields": ",".join(RAW_FIELDS),
+            "where": where,
+            "outFields": ",".join(SOURCE_FIELDS),
             "returnGeometry": "true",
             "outSR": 4326,
             "resultOffset": offset,
             "resultRecordCount": PAGE_SIZE,
+            "orderByFields": "ObjectID",  # stable paging on the hosted FeatureServer
         }
     )
     gdf = gpd.GeoDataFrame.from_features(payload["features"], crs="EPSG:4326")
+    gdf = gdf.rename(columns=SOURCE_RENAME)
     for field in RAW_FIELDS:
         if field not in gdf.columns:
             gdf[field] = np.nan
@@ -129,13 +144,13 @@ def latest_cached_raw(raw_glob: str) -> Path | None:
     return Path(files[-1]) if files else None
 
 
-def download_raw(raw_path: Path) -> gpd.GeoDataFrame:
-    total = fetch_count()
-    print(f"Found {total:,} Cleveland parcel records")
+def download_raw(raw_path: Path, where: str = CITY_WHERE) -> gpd.GeoDataFrame:
+    total = fetch_count(where)
+    print(f"Found {total:,} {'Cleveland' if where == CITY_WHERE else 'Cuyahoga County'} parcel records")
     frames: list[gpd.GeoDataFrame] = []
     offset = 0
     while offset < total:
-        frame = fetch_page(offset)
+        frame = fetch_page(offset, where)
         if frame.empty:
             break
         frames.append(frame)
@@ -229,9 +244,10 @@ def refined_category(row: pd.Series) -> str | None:
     return None
 
 
-def build_export(raw_gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
+def build_export(raw_gdf: gpd.GeoDataFrame, county: bool = False) -> gpd.GeoDataFrame:
     gdf = raw_gdf.copy()
-    gdf = gdf[gdf["par_city"].fillna("").str.upper() == "CLEVELAND"].copy()
+    if not county:
+        gdf = gdf[gdf["par_city"].fillna("").str.upper() == "CLEVELAND"].copy()
     gdf = collapse_duplicate_parcels(gdf)
 
     for col in [
@@ -333,36 +349,54 @@ def maybe_upload(parquet_path: Path) -> None:
     print(f"Uploaded to {container}/{blob_name}")
 
 
-def main() -> None:
-    args = parse_args()
+def build(
+    county: bool = False,
+    write: bool = True,
+    use_cache: bool = False,
+    upload: bool = False,
+) -> gpd.GeoDataFrame:
+    """Cleveland parcels; county=True pulls all of Cuyahoga County (no par_city filter) for
+    county_registry's 39035 source, cached as cuyahoga_raw_*.parquet. write=False returns the
+    frame without saving (and without upload)."""
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
     today_str = datetime.now().strftime("%Y_%m_%d")
-    raw_path = OUTPUT_DIR / f"cleveland_raw_{today_str}.parquet"
-    canonical_path = OUTPUT_DIR / "cleveland-oh-parcels.parquet"
-    dated_path = OUTPUT_DIR / f"cleveland-oh-parcels_{today_str}.parquet"
+    raw_prefix = "cuyahoga_raw" if county else "cleveland_raw"
+    raw_path = OUTPUT_DIR / f"{raw_prefix}_{today_str}.parquet"
+    canonical_path = OUTPUT_DIR / ("cuyahoga-oh-parcels.parquet" if county else "cleveland-oh-parcels.parquet")
+    dated_path = OUTPUT_DIR / (
+        f"cuyahoga-oh-parcels_{today_str}.parquet" if county else f"cleveland-oh-parcels_{today_str}.parquet"
+    )
 
-    if args.use_cache:
-        cached = latest_cached_raw(str(OUTPUT_DIR / "cleveland_raw_*.parquet"))
+    if use_cache:
+        cached = latest_cached_raw(str(OUTPUT_DIR / f"{raw_prefix}_*.parquet"))
         if not cached:
-            raise FileNotFoundError("No cached Cleveland raw parquet found. Run without --use-cache first.")
+            raise FileNotFoundError(f"No cached {raw_prefix} parquet found. Run without --use-cache first.")
         print(f"Loading cached raw parquet: {cached}")
         raw_gdf = gpd.read_parquet(cached)
     else:
-        raw_gdf = download_raw(raw_path)
+        raw_gdf = download_raw(raw_path, COUNTY_WHERE if county else CITY_WHERE)
 
-    export = build_export(raw_gdf)
-    export.to_parquet(canonical_path, index=False)
-    export.to_parquet(dated_path, index=False)
-
-    print(f"Saved canonical parquet: {canonical_path}")
-    print(f"Saved dated parquet: {dated_path}")
+    export = build_export(raw_gdf, county=county)
+    if write:
+        from publish_guard import strip_pii  # public file: never ship owner/mailing names
+        export = strip_pii(export)
+        export.to_parquet(canonical_path, index=False)
+        export.to_parquet(dated_path, index=False)
+        print(f"Saved canonical parquet: {canonical_path}")
+        print(f"Saved dated parquet: {dated_path}")
     print(f"Exported rows: {len(export):,}")
     print("Refined category counts:")
     print(export["property_land_use_refined"].value_counts(dropna=False).to_string())
 
-    if not args.skip_upload:
+    if write and upload:
         maybe_upload(canonical_path)
+    return export
+
+
+def main() -> None:
+    args = parse_args()
+    build(county=args.county, use_cache=args.use_cache, upload=not args.skip_upload)
 
 
 if __name__ == "__main__":

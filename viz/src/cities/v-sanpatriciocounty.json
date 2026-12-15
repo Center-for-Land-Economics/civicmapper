@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the corpuschristimetro county bake (Nueces and San Patricio Counties; docs/county-primitive.md). Data fields come from src/bakes/corpuschristimetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'corpuschristi' city is untouched.",
+    "San Patricio County's 2026 certified export (as of supplement, 2026-07-27) covers Corpus Christi's north-shore parcels."
+  ],
+  "displayName": "San Patricio County",
+  "state": "tx",
+  "kind": "county",
+  "bake": "corpuschristimetro",
+  "focus": {
+    "field": "county",
+    "value": "San Patricio County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -97.52,
+    28.01
+  ]
+}

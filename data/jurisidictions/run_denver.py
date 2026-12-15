@@ -392,6 +392,8 @@ def main() -> None:
     export_final = build_export(raw_gdf)
     canonical_path = OUTPUT_DIR / "denver-co-parcels.parquet"
     dated_path = OUTPUT_DIR / f"denver-co-parcels_{today_str}.parquet"
+    from publish_guard import strip_pii  # public file: never ship owner/mailing names
+    export_final = strip_pii(export_final)
     export_final.to_parquet(canonical_path, index=False)
     export_final.to_parquet(dated_path, index=False)
 

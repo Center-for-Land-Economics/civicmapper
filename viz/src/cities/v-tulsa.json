@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the tulsametro county bake (Tulsa County; docs/county-primitive.md). Data fields come from src/bakes/tulsametro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'tulsa' city is untouched.",
+    "Source: Tulsa County Assessor parcels via INCOG (Parcels_TulsaCo, county-wide). Exempt = assessor account type; no owner keywords (as in the city build).",
+    "City extent is the Census TIGER 2025 place (the rule for every county bake)."
+  ],
+  "displayName": "Tulsa",
+  "state": "ok",
+  "kind": "city",
+  "bake": "tulsametro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Tulsa"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -95.9928,
+    36.154
+  ]
+}

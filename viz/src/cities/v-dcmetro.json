@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "Whole-bake view over the dcmetro county bake (docs/county-primitive.md): DC, Montgomery + Prince George's MD, Fairfax County, Arlington County, City of Fairfax. Data fields come from src/bakes/dcmetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy local-only 'dmv' city (cities.ts replacementFor).",
+    "Keeps the legacy dmv WMATA Metrorail overlay (dmv-metro-lines / dmv-metro-stations)."
+  ],
+  "displayName": "Washington DC region",
+  "state": "dc",
+  "bake": "dcmetro",
+  "replaces": ["dmv"],
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "transitOverlay": {
+    "lines": "dmv-metro-lines.geojson",
+    "stations": "dmv-metro-stations.geojson",
+    "label": "Metro"
+  },
+  "coords": [
+    -77.0369,
+    38.9072
+  ]
+}

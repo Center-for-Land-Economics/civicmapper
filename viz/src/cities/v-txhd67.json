@@ -1,0 +1,20 @@
+{
+  "notes": [
+    "View over the dfw county bake (Dallas, Tarrant, Collin, Denton; docs/county-primitive.md). Data fields come from src/bakes/dfw.json via cities.ts normalizeView(). stage 'dev' while the pilot runs (localhost + dev site, never prod)."
+  ],
+  "displayName": "Texas House District 67",
+  "state": "tx",
+  "kind": "district",
+  "bake": "dfw",
+  "focus": {
+    "field": "state_house",
+    "value": "State House District 67"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -96.5242,
+    33.2205
+  ]
+}

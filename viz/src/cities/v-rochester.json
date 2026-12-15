@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the rochestermetro county bake (docs/county-primitive.md). Data fields come from src/bakes/rochestermetro.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); replaces the legacy 'rochester' city there (cities.ts replacementFor).",
+    "Source: legacy rochester build (City of Rochester assessment roll, unequalized assessed values). Monroe County's other towns are not loaded (the NYS Tax Parcels layer is not reachable)."
+  ],
+  "displayName": "Rochester",
+  "state": "ny",
+  "kind": "city",
+  "bake": "rochestermetro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Rochester"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -77.6088,
+    43.1566
+  ]
+}

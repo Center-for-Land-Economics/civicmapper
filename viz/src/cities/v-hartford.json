@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the hartfordregion county bake (docs/county-primitive.md). Data fields come from src/bakes/hartfordregion.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod).",
+    "Source: Connecticut CAMA and Parcel Layer (statewide, town assessors), every town of the Capitol Planning Region (run_hartfordmetro.py --county 09110); appraised land + building, each town's revaluation year; exemption by the legacy owner-keyword heuristic (no use codes in the layer). City extent is the Census county subdivision (town)."
+  ],
+  "displayName": "Hartford",
+  "state": "ct",
+  "kind": "city",
+  "bake": "hartfordregion",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Hartford"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -72.6823,
+    41.7656
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the denverregion county bake (Denver + Jefferson County; docs/county-primitive.md). Data fields come from src/bakes/denverregion.json via cities.ts normalizeView(). stage 'dev' while the rollout runs (localhost + dev site, never prod); the legacy 'lakewood' city is untouched.",
+    "Values are the Jefferson County, CO Assessor parcel layer (gisportal.jeffco.us; run_lakewood.build(county=True))."
+  ],
+  "displayName": "Jefferson County",
+  "state": "co",
+  "kind": "county",
+  "bake": "denverregion",
+  "focus": {
+    "field": "county",
+    "value": "Jefferson County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -105.2262,
+    39.5376
+  ]
+}

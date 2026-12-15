@@ -1,4 +1,5 @@
 import { DEV_CATEGORY_FIELD, SELECTED_CITY } from './config';
+import { CITIES } from './cities';
 
 // Core fields required for app functionality
 const CORE_FIELD_LABELS: Record<string, string> = {
@@ -66,7 +67,9 @@ export async function loadDataDictionary() {
   CITY_CONFIG = null;
 
   try {
-    const loadModule = cityDictionaryModules[`./dictionaries/${SELECTED_CITY}.json`];
+    // Views over a county bake share the bake's dictionary (cities.ts normalizeView sets it).
+    const dictKey = CITIES[SELECTED_CITY]?.dictionaryKey ?? SELECTED_CITY;
+    const loadModule = cityDictionaryModules[`./dictionaries/${dictKey}.json`];
     if (!loadModule) return;
     const extra = (await loadModule()).default ?? {};
 

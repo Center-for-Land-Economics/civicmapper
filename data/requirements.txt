@@ -12,6 +12,7 @@ scipy
 ipykernel
 jupyter
 azure-storage-blob>=12.0.0
+azure-identity>=1.15      # raw_sources.py: `az login` / CI OIDC access to the private raw-sources container
 duckdb>=1.0.0          # Overture building-footprint query (surface-vs-structure classifier)
 h3>=4.0.0              # H3 hexagon aggregation for PMTiles low-zoom layer
 pyarrow                # Parquet read/write backend for geopandas
