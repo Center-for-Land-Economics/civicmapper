@@ -288,6 +288,15 @@
     "population"
    ]
   },
+  "v-anchorage": {
+   "name": "Anchorage",
+   "pop": 289600,
+   "why": [
+    "population",
+    "anchor",
+    "seat"
+   ]
+  },
   "v-stlouis": {
    "name": "St. Louis",
    "pop": 279695,
@@ -1070,6 +1079,7 @@
   "v-tallinn": 457572,
   "v-vancouverbc": 662248,
   "nyc": 8478072,
-  "copenhagen": 667099
+  "copenhagen": 667099,
+  "v-anchorage": 289600
  }
 }

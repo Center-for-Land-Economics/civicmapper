@@ -51,7 +51,7 @@ MIN_LOADED = 0.5
 # None: no incorporated seat to show (CT abolished county government; Arlington VA's seat is an
 # unincorporated CDP). County-equivalent cities are their own seat.
 SEATS = {
-    "06037": "Los Angeles", "08031": "Denver", "08059": "Golden", "08069": "Fort Collins",
+    "02020": "Anchorage", "06037": "Los Angeles", "08031": "Denver", "08059": "Golden", "08069": "Fort Collins",
     "08101": "Pueblo", "09110": None, "11001": "Washington", "13135": "Lawrenceville",
     "17031": "Chicago", "18141": "South Bend", "22071": "New Orleans", "24031": "Rockville",
     "24033": "Upper Marlboro", "24510": "Baltimore", "25017": "Cambridge", "25021": "Dedham",

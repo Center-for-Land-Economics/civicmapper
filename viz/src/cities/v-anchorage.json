@@ -1,0 +1,16 @@
+{
+  "displayName": "Anchorage",
+  "state": "ak",
+  "kind": "city",
+  "bake": "anchorage",
+  "focus": { "field": "jurisdiction", "value": "Anchorage" },
+  "coords": [-149.9003, 61.2181],
+  "openingBounds": [[-150.045, 61.065], [-149.695, 61.24]],
+  "aliases": ["anchorage", "anchorage-ak", "anchorage alaska"],
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "notes": [
+    "Municipality of Anchorage, Alaska. The map opens on the Anchorage Bowl. Totals include the entire municipality, including Eagle River and Girdwood.",
+    "2026 appraisals for accounts with positive net taxable value. Shared sites combine accounts and count the land area once. The address, parcel number and link identify a representative account. Most condominium assessments report zero separate land value."
+  ]
+}
