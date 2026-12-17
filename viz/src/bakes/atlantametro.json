@@ -1,0 +1,73 @@
+{
+  "notes": [
+    "Development scaffold for the Fulton County bake registered in data/jurisidictions/county_registry.py. Replace by running bake_cluster.py atlantametro after the county ETL completes; keep pmtilesVersion when no new upload is made.",
+    "Atlanta is partial because the city also extends into DeKalb County, whose open parcel layer currently lacks the land-value split CivicMapper requires."
+  ],
+  "label": "Fulton County / Atlanta",
+  "state": "ga",
+  "filename": "atlantametro-ga-parcels.parquet",
+  "pmtilesFilename": "atlantametro-ga-parcels.pmtiles",
+  "pmtilesVersion": "2026-12-17-dev",
+  "counties": [
+    {
+      "fips": "13121",
+      "name": "Fulton County",
+      "view": "v-fultoncounty"
+    }
+  ],
+  "sources": [
+    {
+      "label": "Fulton County Board of Assessors",
+      "year": 2027,
+      "county": "Fulton County"
+    }
+  ],
+  "groups": [
+    {
+      "field": "county",
+      "label": "County",
+      "overlayUrl": "atlantametro-county-overlay.geojson"
+    },
+    {
+      "field": "jurisdiction",
+      "label": "City / Town",
+      "overlayUrl": "atlantametro-jurisdiction-overlay.geojson"
+    },
+    {
+      "field": "congressional_district",
+      "label": "Congressional District",
+      "overlayUrl": "atlantametro-congressional_district-overlay.geojson"
+    },
+    {
+      "field": "state_senate",
+      "label": "State Senate District",
+      "overlayUrl": "atlantametro-state_senate-overlay.geojson"
+    },
+    {
+      "field": "state_house",
+      "label": "State House District",
+      "overlayUrl": "atlantametro-state_house-overlay.geojson"
+    },
+    {
+      "field": "school_district",
+      "label": "School District",
+      "overlayUrl": "atlantametro-school_district-overlay.geojson"
+    }
+  ],
+  "partial": {
+    "county": [],
+    "jurisdiction": ["Atlanta"],
+    "congressional_district": [],
+    "state_senate": [],
+    "state_house": [],
+    "school_district": []
+  },
+  "bounds": {
+    "county": {
+      "Fulton County": [-84.8561, 33.5014, -84.0978, 34.1863]
+    },
+    "jurisdiction": {
+      "Atlanta": [-84.5511, 33.6478, -84.2896, 33.8868]
+    }
+  }
+}
