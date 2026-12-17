@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 STATE_FIPS = {"tx": "48", "dc": "11", "md": "24", "va": "51", "pa": "42", "co": "08", "mo": "29",
-              "la": "22"}  # extend as counties in new states are added
+              "la": "22", "ga": "13"}  # extend as counties in new states are added
 STATE_ABBR = {v: k for k, v in STATE_FIPS.items()}
 
 
@@ -644,6 +644,13 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("13135", "Gwinnett", "ga",
            (Source("GWINNETT", "Gwinnett County Tax Assessor", 2026, frame=lambda d: __import__("run_duluth").build(county=True, write=False)),),
            view="v-gwinnettcounty"),
+    # Atlanta spans Fulton and DeKalb. Fulton is loaded first; DeKalb's public IASWorld parcel
+    # layer has total value but currently leaves LNDVALUE empty, so deriving a split would be
+    # misleading. The Atlanta view therefore reports partial coverage until a public split lands.
+    County("13121", "Fulton", "ga",
+           (Source("FULTON", "Fulton County Board of Assessors", 2027,
+                   frame=lambda d: __import__("fulton_county").build(write=False)),),
+           view="v-fultoncounty"),
     County("35001", "Bernalillo", "nm",
            (Source("BERNALILLO", "Bernalillo County Assessor", 2026, frame=lambda d: __import__("run_albuquerque").build(county=True, write=False)),),
            view="v-bernalillocounty"),
@@ -851,6 +858,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("omahametro", "ne", ("31055",), "Douglas County"),
     Bake("lincolnmetro", "ne", ("31109",), "Lancaster County"),
     Bake("gwinnettmetro", "ga", ("13135",), "Gwinnett County"),
+    Bake("atlantametro", "ga", ("13121",), "Fulton County / Atlanta", hex_fine_cap=500_000),
     Bake("albuquerquemetro", "nm", ("35001",), "Bernalillo County"),
     Bake("clevelandmetro", "oh", ("39035",), "Cuyahoga County"),
     Bake("cincinnatimetro", "oh", ("39061",), "Hamilton County"),

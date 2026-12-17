@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the atlantametro county bake (Fulton County; docs/county-primitive.md). Data fields come from src/bakes/atlantametro.json via cities.ts normalizeView().",
+    "Source: Fulton County Board of Assessors 2027 tax parcels, using full appraised land and improvement values from the county's official parcel service. Condo records sharing an identical footprint are aggregated so unit values are summed while land is mapped once."
+  ],
+  "displayName": "Fulton County",
+  "state": "ga",
+  "kind": "county",
+  "bake": "atlantametro",
+  "focus": {
+    "field": "county",
+    "value": "Fulton County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -84.45,
+    33.85
+  ]
+}
