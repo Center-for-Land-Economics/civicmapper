@@ -454,7 +454,7 @@ function scheduleRenderingGapCheck() {
   _gapTimer = setTimeout(() => { _gapTimer = undefined; checkRenderingGap(); }, 200);
 }
 map.on('zoom', scheduleRenderingGapCheck);
-map.on('data', (e: any) => { if (e.sourceId === SOURCE_ID || e.sourceId === 'hexplus-src') scheduleRenderingGapCheck(); });
+map.on('data', (e: any) => { if (e.sourceId === SOURCE_ID || String(e.sourceId).startsWith('hexplus-src')) scheduleRenderingGapCheck(); });
 map.on('idle', hideRenderingToast);
 smoothToggle?.addEventListener('click', () => {
   if (!smoothLandField || !assessedLandField) return;

@@ -133,6 +133,9 @@ class Bake:
     # tile zooms where the viewer draws that resolution from the Detail (hexplus) archive instead
     # of the baked parcels_low pyramid. Needs --hex-plus. No re-bake: bake_cluster.py copies it into
     # viz/src/bakes/<key>.json, and the tiles are unchanged (the finer hexes stay one Detail pick away).
+    # Split the Detail archive per resolution first, or the override downloads every resolution
+    # in each tile: tile-join --layer=hex_r<res> -o <stem>-hexplus-r<res>.pmtiles <stem>-hexplus.pmtiles
+    # for each resolution, then list them as "files" in <stem>-hexplus.json (see hexSize.ts).
     auto_hex_bands: dict[int, tuple[int, int]] | None = None
     # Frozen: an earlier bake whose published files (blobs, src/bakes/<key>.json) must stay as
     # they are, superseded by a bigger bake. bake_cluster.py refuses to re-bake it, and it is

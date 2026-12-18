@@ -15,6 +15,10 @@ import type * as maplibregl from 'maplibre-gl';
 
 type Sidecar = {
   file: string;
+  // Optional: one archive per resolution (split from `file` with tile-join --layer). A tile of
+  // `file` carries every resolution that starts by its zoom, so drawing one resolution from it
+  // downloads all of them; a per-resolution file downloads only what is drawn.
+  files?: Record<string, string>;
   layers: Record<string, [number, number]>;     // res -> [minzoom, maxzoom] in the hexplus archive
   autoBands: Record<string, [number, number]>;  // res -> [minzoom, maxzoom] Auto uses
   hexAcres: Record<string, number>;
@@ -77,6 +81,20 @@ export function initHexSize(opts: {
     const o = overrideRes(z);
     return o != null && (!side || available(o, z)) ? o : 'auto';
   };
+  // Which source a resolution draws from: its own archive when the sidecar lists one, else the
+  // combined archive. Before the sidecar arrives an override resolution assumes the split name
+  // (<bake>-hexplus-r<res>.pmtiles); sync() moves it if the sidecar says otherwise.
+  const srcFor = (r: number): { id: string; file: string } => {
+    const own = side ? side.files?.[String(r)] : (overrideRes(tileZ()) === r
+      ? opts.plusFile.replace(/\.pmtiles$/, `-r${r}.pmtiles`) : undefined);
+    return own ? { id: `${PLUS_SOURCE}-r${r}`, file: own } : { id: PLUS_SOURCE, file: side?.file ?? opts.plusFile };
+  };
+  const sourceOf = (target: 'auto' | number): string => {
+    if (target === 'auto') return sourceId;
+    const s = srcFor(target);
+    if (!map.getSource(s.id)) map.addSource(s.id, { type: 'vector', url: `pmtiles://${opts.fileUrl(s.file)}` });
+    return s.id;
+  };
   const plusMinZoom = (r: number): number =>
     side?.layers[String(r)]?.[0] ?? override.find(([res]) => res === r)?.[1] ?? 0;
 
@@ -86,13 +104,11 @@ export function initHexSize(opts: {
     if (idx < 0) return;
     const old = style.layers[idx] as any;
     const beforeId = style.layers[idx + 1]?.id;
-    if (target !== 'auto' && !map.getSource(PLUS_SOURCE)) {
-      map.addSource(PLUS_SOURCE, { type: 'vector', url: `pmtiles://${opts.fileUrl(side?.file ?? opts.plusFile)}` });
-    }
+    const src = sourceOf(target);
     const spec: any = {
       id: layerId,
       type: 'fill-extrusion',
-      source: target === 'auto' ? sourceId : PLUS_SOURCE,
+      source: src,
       'source-layer': target === 'auto' ? 'parcels_low' : `hex_r${target}`,
       maxzoom: pmz(),
       paint: old.paint,
@@ -103,12 +119,12 @@ export function initHexSize(opts: {
     map.removeLayer(layerId);
     map.addLayer(spec, beforeId);
     applied = target;
-    rebuildGhost(target);
+    rebuildGhost(target, src);
   }
 
   // The grey context layer reads the same hexes; keep it on the hex layer's source, or it would
   // keep the other archive's tiles loading at these zooms.
-  function rebuildGhost(target: 'auto' | number) {
+  function rebuildGhost(target: 'auto' | number, src: string) {
     const gid = opts.ghostLayerId;
     if (!gid || !map.getLayer(gid)) return;
     const style = map.getStyle();
@@ -117,7 +133,7 @@ export function initHexSize(opts: {
     const beforeId = style.layers[idx + 1]?.id;
     const spec: any = {
       ...old,
-      source: target === 'auto' ? sourceId : PLUS_SOURCE,
+      source: src,
       'source-layer': target === 'auto' ? 'parcels_low' : `hex_r${target}`,
     };
     delete spec.minzoom;
@@ -130,7 +146,9 @@ export function initHexSize(opts: {
     const z = tileZ();
     // A manual size only draws where the archive has it; zoomed out past that, Auto fills in.
     const want = choice !== 'auto' && available(choice, z) ? choice : autoTarget(z);
-    if (want !== applied) rebuildLayer(want);
+    // Also rebuild when the sidecar moved this resolution to another archive (split vs combined).
+    const onSrc = (map.getLayer(layerId) as any)?.source;
+    if (want !== applied || (want !== 'auto' && onSrc !== srcFor(want).id)) rebuildLayer(want);
     renderButton();
     if (!menu!.hidden) renderMenu();
   }
