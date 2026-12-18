@@ -11,7 +11,6 @@
     "field": "county",
     "value": "El Paso County"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [
