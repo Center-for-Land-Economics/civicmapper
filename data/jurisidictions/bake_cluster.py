@@ -288,6 +288,8 @@ def write_frontend(b: Bake, version: str | None, parking_version: str | None = N
             "parkingVersion": parking_version or prev.get("parkingVersion") or f"{date.today()}-initial"}
            if not b.combined_value_only and ((BAKE_DATA / f"{parking_stem(b)}.parquet").exists()
                                              or prev.get("parkingFilename")) else {}),
+        **({"autoHexBands": {str(r): list(z) for r, z in sorted(b.auto_hex_bands.items())}}
+           if b.auto_hex_bands else {}),
         "counties": [{"fips": f, "name": COUNTIES[f].label, "view": COUNTIES[f].view} for f in b.counties],
         "sources": sources,
         "groups": groups,

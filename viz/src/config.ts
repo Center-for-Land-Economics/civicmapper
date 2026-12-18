@@ -223,6 +223,10 @@ export const HIDE_REMNANTS: boolean = (_city as any).hideRemnants === true;
 export const TRANSIT_OVERLAY: { lines: string; stations: string; label?: string } | null =
   (_city as any).transitOverlay ?? null;
 
+// Display-only override of the default ("Auto") hex size for this city's bake, or null. See
+// CityDef.autoHexBands and hexSize.ts.
+export const AUTO_HEX_BANDS: Record<string, [number, number]> | null = _city.autoHexBands ?? null;
+
 // When true, display value-per-area in €/m² and areas in hectares (non-US cities).
 // Defaults to imperial (per sqft / acres). Set unitSystem: 'metric' in cities.ts.
 export const METRIC_UNITS: boolean = (_city as any).unitSystem === 'metric';

@@ -118,6 +118,10 @@ export interface CityDef {
   /** Dictionary file key (src/dictionaries/<key>.json) when it isn't the city key (views share
    *  their bake's dictionary). */
   dictionaryKey?: string;
+  /** Display-only override of the default ("Auto") hex size, from the bake: H3 resolution ->
+   *  [minzoom, maxzoom] tile zooms where Auto draws that resolution from the Detail (hexplus)
+   *  archive instead of the baked pyramid. See hexSize.ts. */
+  autoHexBands?: Record<string, [number, number]>;
   /** Free-form provenance/engineering notes carried over from the old inline comments.
    *  Not used by the app — documentation that travels with the city config. */
   notes?: string[];
@@ -140,6 +144,8 @@ export interface BakeDef {
   filename: string;
   pmtilesFilename: string;
   pmtilesVersion: string;
+  /** Bake.auto_hex_bands (county_registry.py): see CityDef.autoHexBands. */
+  autoHexBands?: Record<string, [number, number]>;
   /** Merged parking lots of the bake's counties (bake_cluster.py --parking), when baked. */
   parkingFilename?: string;
   parkingVersion?: string;
@@ -187,6 +193,7 @@ function normalizeView(key: string, def: CityDef): CityDef {
     currencySymbol: def.currencySymbol ?? bake.currencySymbol,
     unitSystem: def.unitSystem ?? bake.unitSystem,
     combinedValueOnly: def.combinedValueOnly ?? bake.combinedValueOnly,
+    autoHexBands: def.autoHexBands ?? bake.autoHexBands,
     devCategoryField: def.devCategoryField ?? 'property_land_use_refined',
     origCategoryField: def.origCategoryField ?? 'property_land_use_category',
     jurisdictionGroups: def.jurisdictionGroups ?? groups.map(g => ({

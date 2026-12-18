@@ -9,6 +9,16 @@
  "pmtilesVersion": "2026-12-12-detail-r9",
  "parkingFilename": "greaterhouston-tx-parking-lots.parquet",
  "parkingVersion": "2026-12-08-initial",
+ "autoHexBands": {
+  "9": [
+   9,
+   9
+  ],
+  "10": [
+   10,
+   10
+  ]
+ },
  "counties": [
   {
    "fips": "48201",
