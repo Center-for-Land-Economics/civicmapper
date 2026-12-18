@@ -10,7 +10,6 @@
     "field": "county",
     "value": "Tarrant County"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

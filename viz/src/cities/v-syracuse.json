@@ -11,7 +11,6 @@
     "field": "jurisdiction",
     "value": "Syracuse"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [
