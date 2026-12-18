@@ -13,7 +13,6 @@
     "field": "county",
     "value": "Harris County"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

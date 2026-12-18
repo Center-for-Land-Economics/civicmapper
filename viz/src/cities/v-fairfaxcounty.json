@@ -10,7 +10,6 @@
     "field": "county",
     "value": "Fairfax County"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "transitOverlay": {
