@@ -7,7 +7,6 @@
   "state": "dc",
   "bake": "dcmetro",
   "replaces": ["dmv"],
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "transitOverlay": {

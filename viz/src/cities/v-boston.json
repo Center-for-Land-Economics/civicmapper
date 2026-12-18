@@ -11,7 +11,6 @@
     "field": "jurisdiction",
     "value": "Boston"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

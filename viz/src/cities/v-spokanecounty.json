@@ -11,7 +11,6 @@
     "field": "county",
     "value": "Spokane County"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [
