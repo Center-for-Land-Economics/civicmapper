@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the atlantametro county bake (Fulton County; docs/county-primitive.md). Data fields come from src/bakes/atlantametro.json via cities.ts normalizeView().",
+    "Source: Fulton County Board of Assessors 2027 tax parcels, using full appraised land and improvement values from the county's official parcel service. Accounts sharing a condominium footprint are aggregated so unit values are summed while land is mapped once. Unambiguous common-area parcel geometry and official City of Atlanta cadastral lots are recovered where available; unresolved tiny condo placeholders are flagged as remnants. Substantial discrepancies on independent properties may use assessor-reported acreage. Recovered reference parcels and building-footprint proxies, when available, are distinguished from original GIS geometry; building footprints are approximate ground-area estimates.",
+    "Separately assessed improvement/leasehold accounts are grouped with verified ground parcels; exempt assessed values remain excluded. Rectangular improvement-only stubs without reliable acreage are excluded from density maps."
+  ],
+  "displayName": "Fulton County",
+  "state": "ga",
+  "kind": "county",
+  "bake": "atlantametro",
+  "focus": {
+    "field": "county",
+    "value": "Fulton County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -84.45,
+    33.85
+  ]
+}
