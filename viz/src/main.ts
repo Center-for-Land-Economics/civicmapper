@@ -3858,6 +3858,18 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
 
   const errMsg = currentModeErrorMessage(props);
   const errRow = errMsg ? `<div style="margin-top:4px;color:#b00020;">${errMsg}</div>` : '';
+  // A building outline is not a surveyed parcel. Warn when the mapped area is a proxy.
+  const areaNotes: Record<string, string> = {
+    city_cadastral: 'Ground area recovered from the City of Atlanta cadastral lot layer.',
+    development_union: 'Multiple separately assessed parcels combined into a documented development site.',
+    building_proxy: 'Estimated ground area from building footprint; per-area values may overstate land value density.',
+    reported: 'Rates use assessor-reported land area, which may differ from the mapped polygon.',
+    reference_parcel: 'Mapped geometry recovered from an earlier assessor parcel dataset.',
+    split_interest_ground: 'Separately assessed improvements grouped onto verified county ground parcels; exempt land values are excluded.',
+    gis_parent: 'Condominium accounts grouped onto their existing county parcel footprint.',
+  };
+  const areaNote = areaNotes[props.area_source] ?? '';
+  const areaRow = areaNote ? `<div style="margin-top:4px;color:#64748b;">${areaNote}</div>` : '';
 
   const linkButton = parcelLink
     ? `<div style="display:flex; justify-content:flex-end; margin-bottom:6px;">
@@ -3885,6 +3897,7 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
       ${linkButton}
       ${title ? `<div style="font-weight:600;margin-bottom:4px; overflow-wrap:anywhere;">${title}</div>` : ''}
       ${underSummary}
+      ${areaRow}
       ${errRow}
       <div style="height:1px;background:#eee;margin:6px 0"></div>
       <div style="font-weight:600;margin-bottom:2px">Loaded fields</div>
