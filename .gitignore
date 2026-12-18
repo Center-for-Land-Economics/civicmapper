@@ -60,3 +60,11 @@ data/prn-eval/
 # Bake-off leaderboards and pictures (data/scripts/bakeoff.py)
 data/bakeoff/
 data/parking-model/
+
+# Local development tools and Python environment
+/.tools/
+/.venv/
+
+# Atlanta local preview copies (canonical sidecars are served from blob storage)
+/viz/public/atlantametro-ga-parcels-metadata.json
+/viz/public/atlantametro-ga-parcels-region-curves.json
