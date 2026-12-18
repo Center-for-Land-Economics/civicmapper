@@ -30,7 +30,7 @@ import { BAKES, CITIES, cityAvailable, viewsInBake, type BakeDef, type CityKey }
 import { SELECTED_CITY } from './config';
 import * as jurisdiction from './jurisdiction';
 
-const GHOST_LOW = 'view-ghost-low';
+export const GHOST_LOW = 'view-ghost-low';
 const GHOST = 'view-ghost';
 
 const def = CITIES[SELECTED_CITY];
@@ -239,7 +239,10 @@ function addGhostLayers(map: maplibregl.Map, o: LayerIds) {
   const paint = { 'fill-color': '#8b949e', 'fill-opacity': 0.32, 'fill-outline-color': 'rgba(0,0,0,0)' };
   const nothing = ['boolean', false] as any;  // until the first updateGhost()
   if (low) {
-    map.addLayer({ id: GHOST_LOW, type: 'fill', source: o.sourceId, 'source-layer': 'parcels_low',
+    // Same source as the hex layer, which hexSize.ts may have moved onto the Detail archive.
+    map.addLayer({ id: GHOST_LOW, type: 'fill', source: low.source ?? o.sourceId,
+      'source-layer': low.sourceLayer ?? 'parcels_low',
+      ...(low.minzoom ? { minzoom: low.minzoom } : {}),
       ...(low.maxzoom != null && low.maxzoom < 24 ? { maxzoom: low.maxzoom } : {}), filter: nothing, paint } as any,
       o.hexLayerId);
   }
