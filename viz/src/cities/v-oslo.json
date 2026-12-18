@@ -14,7 +14,6 @@
     "field": "county",
     "value": "Oslo"
   },
-  "stage": "dev",
   "hideRemnants": true,
   "coords": [
     10.7522,

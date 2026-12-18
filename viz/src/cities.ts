@@ -271,7 +271,7 @@ export function viewsInBake(bake: string): CityKey[] {
 export const STATE_NAMES: Record<string, string> = {
   ak: 'Alaska', ca: 'California', co: 'Colorado', ct: 'Connecticut', dc: 'District of Columbia', ga: 'Georgia', il: 'Illinois', in: 'Indiana', la: 'Louisiana',
   ma: 'Massachusetts', md: 'Maryland', mi: 'Michigan',
-  mn: 'Minnesota', mo: 'Missouri', ne: 'Nebraska', nj: 'New Jersey', nm: 'New Mexico', ny: 'New York', oh: 'Ohio', ok: 'Oklahoma',
+  mn: 'Minnesota', mo: 'Missouri', nc: 'North Carolina', ne: 'Nebraska', nj: 'New Jersey', nm: 'New Mexico', ny: 'New York', oh: 'Ohio', ok: 'Oklahoma',
   or: 'Oregon', pa: 'Pennsylvania', ri: 'Rhode Island', tx: 'Texas', ut: 'Utah', va: 'Virginia', wa: 'Washington', wv: 'West Virginia',
   bc: 'British Columbia, Canada', ee: 'Estonia', dk: 'Denmark', no: 'Norway'
 };
