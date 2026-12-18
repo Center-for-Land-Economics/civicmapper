@@ -10,7 +10,6 @@
     "field": "jurisdiction",
     "value": "Takoma Park"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "transitOverlay": {

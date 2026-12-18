@@ -10,7 +10,6 @@
     "field": "county",
     "value": "Arlington County"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "transitOverlay": {

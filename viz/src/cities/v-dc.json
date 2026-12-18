@@ -14,7 +14,6 @@
     "field": "jurisdiction",
     "value": "Washington"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "transitOverlay": {

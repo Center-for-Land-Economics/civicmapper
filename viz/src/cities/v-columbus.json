@@ -12,7 +12,6 @@
     "field": "jurisdiction",
     "value": "Columbus"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

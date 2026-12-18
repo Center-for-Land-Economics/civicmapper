@@ -13,7 +13,6 @@
     "field": "jurisdiction",
     "value": "Austin"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [
