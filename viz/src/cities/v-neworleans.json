@@ -24,7 +24,6 @@
     "field": "jurisdiction",
     "value": "New Orleans"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

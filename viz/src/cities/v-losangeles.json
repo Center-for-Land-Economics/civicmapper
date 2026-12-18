@@ -10,7 +10,6 @@
     "field": "jurisdiction",
     "value": "Los Angeles"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

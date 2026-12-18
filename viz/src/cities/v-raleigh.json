@@ -12,7 +12,6 @@
     "field": "jurisdiction",
     "value": "Raleigh"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [
