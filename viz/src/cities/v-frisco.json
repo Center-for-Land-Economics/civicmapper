@@ -10,7 +10,6 @@
     "field": "jurisdiction",
     "value": "Frisco"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

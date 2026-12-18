@@ -10,7 +10,6 @@
     "field": "jurisdiction",
     "value": "Dallas"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [

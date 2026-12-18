@@ -11,7 +11,6 @@
     "field": "county",
     "value": "Cook County"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [
