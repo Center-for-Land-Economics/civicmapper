@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Fulton County, GA (FIPS 13121) canonical parcels for the ``atlantametro`` bake.
 
-County-first (docs/county-primitive.md): Atlanta is a view over this county bake. Atlanta also
-extends into DeKalb County, but DeKalb's public IASWorld layer currently publishes total value
-while its LNDVALUE field is empty. Until a public land/building split is available, the Atlanta
-view is intentionally partial rather than deriving a fictional split.
+County-first (docs/county-primitive.md): Atlanta is a view over the atlantametro bake, which
+pairs this county with DeKalb (dekalb_county.py), where the rest of the city lies.
 
 SOURCE (public, no token): Fulton County's live basemap parcel layer (layer 105), which carries
 the fields omitted from the lighter OpenData layer: 2027 appraised land and improvement values,
