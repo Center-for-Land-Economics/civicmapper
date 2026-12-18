@@ -6,6 +6,11 @@
 // resolution (`hex_r<res>`), each starting up to two zooms before Auto shows it. Nothing from
 // that archive is fetched until someone picks a size. The layer keeps its id, so every paint /
 // filter update elsewhere in main.ts keeps working; only its source and source-layer change.
+//
+// A bake can also override Auto itself (`autoBands` option, from Bake.auto_hex_bands): in the
+// listed tile zooms Auto draws the listed resolution from the Detail archive. The view's grey
+// context layer follows the hex layer onto the same source, so the main archive is not fetched
+// at those zooms at all (main.ts holds its other low-zoom user, the error outline, until parcels).
 import type * as maplibregl from 'maplibre-gl';
 
 type Sidecar = {
@@ -33,8 +38,14 @@ export function initHexSize(opts: {
   layerId: string;           // the hex layer (LAYER_ID_LOW)
   sidecarUrl: string;        // <bake>-hexplus.json
   fileUrl: (file: string) => string;  // resolves the archive name to a fetchable URL
+  plusFile: string;          // <bake>-hexplus.pmtiles, until the sidecar names it
+  parcelMinZoom?: number;    // hex -> parcel handoff, until the sidecar gives it
+  autoBands?: Record<string, [number, number]> | null;  // display-only Auto override (see top)
+  ghostLayerId?: string;     // grey context layer drawn from the same hexes (views.ts)
 }) {
   const { map, sourceId, layerId } = opts;
+  // Auto override: [res, minzoom, maxzoom] rows. Dropped if the Detail archive turns out missing.
+  let override = Object.entries(opts.autoBands ?? {}).map(([r, [mn, mx]]) => [Number(r), mn, mx] as const);
   const btn = document.getElementById('btn-hex') as HTMLButtonElement | null;
   const menu = document.getElementById('hex-menu') as HTMLDivElement | null;
   const label = document.getElementById('btn-hex-label') as HTMLSpanElement | null;
@@ -45,15 +56,29 @@ export function initHexSize(opts: {
   let applied: 'auto' | number = 'auto';   // what the layer is currently drawing from
 
   const tileZ = () => Math.floor(map.getZoom());
-  const pmz = () => side?.parcelMinZoom ?? 13;
+  const pmz = () => side?.parcelMinZoom ?? opts.parcelMinZoom ?? 13;
+  const overrideRes = (z: number): number | null => {
+    for (const [r, mn, mx] of override) if (z >= mn && z <= mx) return r;
+    return null;
+  };
   const resList = () => Object.keys(side?.layers ?? {}).map(Number).sort((a, b) => a - b);
   const autoRes = (z: number): number | null => {
+    const o = overrideRes(z);
+    if (o != null) return o;
     if (!side) return null;
     const bands = Object.entries(side.autoBands).map(([r, b]) => [Number(r), b] as const);
     for (const [r, [mn, mx]] of bands) if (z >= mn && z <= mx) return r;
     return bands.length ? bands[bands.length - 1][0] : null;
   };
-  const available = (r: number, z: number) => !!side && z >= side.layers[String(r)][0];
+  const available = (r: number, z: number) => !!side && !!side.layers[String(r)] && z >= side.layers[String(r)][0];
+  // What Auto draws at zoom z: an override resolution from the Detail archive, else the pyramid.
+  // Before the sidecar arrives an override is trusted (the bake was made with --hex-plus).
+  const autoTarget = (z: number): 'auto' | number => {
+    const o = overrideRes(z);
+    return o != null && (!side || available(o, z)) ? o : 'auto';
+  };
+  const plusMinZoom = (r: number): number =>
+    side?.layers[String(r)]?.[0] ?? override.find(([res]) => res === r)?.[1] ?? 0;
 
   function rebuildLayer(target: 'auto' | number) {
     const style = map.getStyle();
@@ -62,7 +87,7 @@ export function initHexSize(opts: {
     const old = style.layers[idx] as any;
     const beforeId = style.layers[idx + 1]?.id;
     if (target !== 'auto' && !map.getSource(PLUS_SOURCE)) {
-      map.addSource(PLUS_SOURCE, { type: 'vector', url: `pmtiles://${opts.fileUrl(side!.file)}` });
+      map.addSource(PLUS_SOURCE, { type: 'vector', url: `pmtiles://${opts.fileUrl(side?.file ?? opts.plusFile)}` });
     }
     const spec: any = {
       id: layerId,
@@ -74,16 +99,37 @@ export function initHexSize(opts: {
       ...(old.layout ? { layout: old.layout } : {}),
       ...(old.filter ? { filter: old.filter } : {}),
     };
-    if (target !== 'auto') spec.minzoom = side!.layers[String(target)][0];
+    if (target !== 'auto') spec.minzoom = plusMinZoom(target);
     map.removeLayer(layerId);
     map.addLayer(spec, beforeId);
     applied = target;
+    rebuildGhost(target);
+  }
+
+  // The grey context layer reads the same hexes; keep it on the hex layer's source, or it would
+  // keep the other archive's tiles loading at these zooms.
+  function rebuildGhost(target: 'auto' | number) {
+    const gid = opts.ghostLayerId;
+    if (!gid || !map.getLayer(gid)) return;
+    const style = map.getStyle();
+    const idx = style.layers.findIndex(l => l.id === gid);
+    const old = style.layers[idx] as any;
+    const beforeId = style.layers[idx + 1]?.id;
+    const spec: any = {
+      ...old,
+      source: target === 'auto' ? sourceId : PLUS_SOURCE,
+      'source-layer': target === 'auto' ? 'parcels_low' : `hex_r${target}`,
+    };
+    delete spec.minzoom;
+    if (target !== 'auto') spec.minzoom = plusMinZoom(target);
+    map.removeLayer(gid);
+    map.addLayer(spec, beforeId);
   }
 
   function sync() {
     const z = tileZ();
     // A manual size only draws where the archive has it; zoomed out past that, Auto fills in.
-    const want = choice !== 'auto' && available(choice, z) ? choice : 'auto';
+    const want = choice !== 'auto' && available(choice, z) ? choice : autoTarget(z);
     if (want !== applied) rebuildLayer(want);
     renderButton();
     if (!menu!.hidden) renderMenu();
@@ -96,7 +142,7 @@ export function initHexSize(opts: {
     btn!.classList.remove('hex-pending');
     if (!side) { label!.textContent = 'Detail: Auto'; return; }
     if (map.getZoom() >= pmz()) { label!.textContent = 'Detail: Max'; return; }
-    if (choice !== 'auto' && applied === 'auto') {
+    if (choice !== 'auto' && applied !== choice) {
       label!.textContent = `Detail: ${choice}`;
       btn!.classList.add('hex-pending');
       btn!.title = `Detail ${choice} shows from zoom ${side.layers[String(choice)][0]}; zoom in`;
@@ -158,11 +204,16 @@ export function initHexSize(opts: {
     .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
     .then((s: Sidecar) => { side = s; btn.disabled = false; sync(); })
     .catch(() => {
+      // No Detail archive: drop the override and go back to the pyramid.
+      override = [];
+      if (applied !== 'auto') rebuildLayer('auto');
       btn.disabled = true;
       btn.title = 'Manual hex sizes are not baked for this map yet';
       renderButton();
     });
-  renderButton();
+  // Apply an Auto override now rather than after the sidecar round-trip, so the main archive's
+  // tiles at the override zooms are never requested.
+  if (override.length) sync(); else renderButton();
 }
 
 

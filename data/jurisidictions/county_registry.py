@@ -129,6 +129,11 @@ class Bake:
     # "city", hex_fine_cap raises H3_FINE_CAP_PARCELS so a bake over 1M parcels keeps r11.
     hex_ladder: str = "county"
     hex_fine_cap: int | None = None
+    # Display-only override of the default ("Auto") hex size: H3 resolution -> [minzoom, maxzoom]
+    # tile zooms where the viewer draws that resolution from the Detail (hexplus) archive instead
+    # of the baked parcels_low pyramid. Needs --hex-plus. No re-bake: bake_cluster.py copies it into
+    # viz/src/bakes/<key>.json, and the tiles are unchanged (the finer hexes stay one Detail pick away).
+    auto_hex_bands: dict[int, tuple[int, int]] | None = None
     # Frozen: an earlier bake whose published files (blobs, src/bakes/<key>.json) must stay as
     # they are, superseded by a bigger bake. bake_cluster.py refuses to re-bake it, and it is
     # skipped by bake_for_county() and the county index, so its counties can join the new bake.
@@ -791,7 +796,10 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     # r7 z0-6, r8 z7-8, r10 z9, r11 z10-12, the same hexes as the legacy `houston` city.
     Bake("greaterhouston", "tx", ("48201",), "Harris County",
          local_fields=("council_district", "super_neighborhood", "civic_club"),
-         hex_ladder="city", hex_fine_cap=2_000_000),
+         hex_ladder="city", hex_fine_cap=2_000_000,
+         # Auto draws r9 at z9 and r10 at z10 (Detail archive) instead of the city ladder's
+         # r10 / r11 there: the county-wide default view reads too fine (2026-12-18).
+         auto_hex_bands={9: (9, 9), 10: (10, 10)}),
     # DC + its inner Maryland and Virginia counties. Not "dmv": that stem is the legacy city's blob.
     Bake("dcmetro", "dc", ("11001", "24031", "24033", "51059", "51013", "51600"), "Washington DC region"),
     # Allegheny alone for now. Not "pittsburgh"/"allegheny": those stems were #35's city blobs.

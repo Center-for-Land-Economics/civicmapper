@@ -15,7 +15,7 @@ import { PerRangeUrlSource } from './pmtiles-source';
 import { formatCityLabel, CITY_COORDS } from './cities';
 
 // Local imports
-import { BASEMAP_STYLES, SOURCE_ID, LAYER_ID, LAYER_ID_LOW, ERROR_LAYER_ID, HEIGHT_CAP_METERS, HEIGHT_PCTL, COLOR_RAMPS, DEFAULT_RAMP_KEY, UNIT_TO_METERS, DEV_CATEGORY_FIELD, UNDERUTILIZED_DEFAULTS, ORIG_CATEGORY_FIELD, DEFAULT_DATASET_URL, LOCAL_DATASET_PATH, resolveLocalFirst, HEIGHT_CAPS, getPmtilesUrl, SELECTED_CITY, PARKING_ENABLED, REPORT_ENABLED, PARKING_BASEMAP_STYLE, UNDERUTILIZED_ENABLED, HIDE_REMNANTS, TRANSIT_OVERLAY, METRIC_UNITS } from './config';
+import { BASEMAP_STYLES, SOURCE_ID, LAYER_ID, LAYER_ID_LOW, ERROR_LAYER_ID, HEIGHT_CAP_METERS, HEIGHT_PCTL, COLOR_RAMPS, DEFAULT_RAMP_KEY, UNIT_TO_METERS, DEV_CATEGORY_FIELD, UNDERUTILIZED_DEFAULTS, ORIG_CATEGORY_FIELD, DEFAULT_DATASET_URL, LOCAL_DATASET_PATH, resolveLocalFirst, HEIGHT_CAPS, getPmtilesUrl, SELECTED_CITY, PARKING_ENABLED, REPORT_ENABLED, PARKING_BASEMAP_STYLE, UNDERUTILIZED_ENABLED, HIDE_REMNANTS, TRANSIT_OVERLAY, METRIC_UNITS, AUTO_HEX_BANDS } from './config';
 import { setupTransitOverlay } from './transit';
 import { enableFirefoxCtrlDrag } from './ctrl-drag-firefox';
 import { FIELD_LABELS, FIELD_TOOLTIPS, ALL_FIELDS, DROPDOWN_FIELDS, loadDataDictionary, getCityConfig, cityUsesPmtiles, isCoreField } from './utils.dictionary';
@@ -454,7 +454,7 @@ function scheduleRenderingGapCheck() {
   _gapTimer = setTimeout(() => { _gapTimer = undefined; checkRenderingGap(); }, 200);
 }
 map.on('zoom', scheduleRenderingGapCheck);
-map.on('data', (e: any) => { if (e.sourceId === SOURCE_ID) scheduleRenderingGapCheck(); });
+map.on('data', (e: any) => { if (e.sourceId === SOURCE_ID || e.sourceId === 'hexplus-src') scheduleRenderingGapCheck(); });
 map.on('idle', hideRenderingToast);
 smoothToggle?.addEventListener('click', () => {
   if (!smoothLandField || !assessedLandField) return;
@@ -1654,6 +1654,11 @@ function ensureErrorLayerFor(m: maplibregl.Map) {
     id: ERROR_LAYER_ID,
     type: 'line',
     source: SOURCE_ID,
+    // With an Auto hex override (AUTO_HEX_BANDS) the hexes come from the Detail archive at some
+    // zooms; this outline is the last low-zoom user of the main archive there, and it only ever
+    // matches parcels, so it waits for the parcel handoff.
+    ...(AUTO_HEX_BANDS && Number.isFinite(Number(getCityConfig()?.parcelMinZoom))
+      ? { minzoom: Number(getCityConfig()?.parcelMinZoom) } : {}),
     paint: {
       'line-color': '#ff3b30',          // red outline
       'line-width': 1.5,
@@ -4456,10 +4461,15 @@ async function loadPmtilesDataset() {
         // PROTOTYPE manual hex size: reads <bake>-hexplus.json next to the tiles (absent -> disabled).
         if (isMainMap && !hexSizeInit && /-parcels\.pmtiles$/.test(config.pmtilesUrl)) {
           hexSizeInit = true;
+          const pmz = Number(getCityConfig()?.parcelMinZoom);
           initHexSize({
             map: m, sourceId: SOURCE_ID, layerId: LAYER_ID_LOW,
             sidecarUrl: getPmtilesUrl(config.pmtilesUrl.replace(/-parcels\.pmtiles$/, '-hexplus.json')),
             fileUrl: (f) => getPmtilesUrl(f),
+            plusFile: config.pmtilesUrl.replace(/-parcels\.pmtiles$/, '-hexplus.pmtiles'),
+            ...(Number.isFinite(pmz) ? { parcelMinZoom: pmz } : {}),
+            autoBands: AUTO_HEX_BANDS,
+            ghostLayerId: views.GHOST_LOW,
           });
         }
 
