@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 STATE_FIPS = {"tx": "48", "dc": "11", "md": "24", "va": "51", "pa": "42", "co": "08", "mo": "29",
-              "la": "22"}  # extend as counties in new states are added
+              "la": "22", "ga": "13"}  # extend as counties in new states are added
 STATE_ABBR = {v: k for k, v in STATE_FIPS.items()}
 
 
@@ -652,6 +652,20 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     County("13135", "Gwinnett", "ga",
            (Source("GWINNETT", "Gwinnett County Tax Assessor", 2026, frame=lambda d: __import__("run_duluth").build(county=True, write=False)),),
            view="v-gwinnettcounty"),
+    # Atlanta spans Fulton and DeKalb, so both are in the atlantametro bake (no city split
+    # across bakes). Gwinnett stays in its own gwinnettmetro bake: the only city crossing in is
+    # Doraville (2% of its area in Gwinnett). College Park is 25% in Clayton (not loaded).
+    County("13121", "Fulton", "ga",
+           (Source("FULTON", "Fulton County Board of Assessors", 2027,
+                   frame=lambda d: __import__("fulton_county").build(write=False)),),
+           view="v-fultoncounty"),
+    # DeKalb's 2025 roll snapshot (Tax Parcels 2025): its "current" layer has 2026 totals but no
+    # land/building split, so DeKalb ships one tax year behind until DeKalb publishes 2026
+    # (dekalb_county.py; user decision 2026-12-18).
+    County("13089", "DeKalb", "ga",
+           (Source("DEKALB", "DeKalb County Board of Assessors", 2025,
+                   frame=lambda d: __import__("dekalb_county").build(write=False)),),
+           view="v-dekalbcounty"),
     County("35001", "Bernalillo", "nm",
            (Source("BERNALILLO", "Bernalillo County Assessor", 2026, frame=lambda d: __import__("run_albuquerque").build(county=True, write=False)),),
            view="v-bernalillocounty"),
@@ -862,6 +876,7 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
     Bake("omahametro", "ne", ("31055",), "Douglas County"),
     Bake("lincolnmetro", "ne", ("31109",), "Lancaster County"),
     Bake("gwinnettmetro", "ga", ("13135",), "Gwinnett County"),
+    Bake("atlantametro", "ga", ("13121", "13089"), "Atlanta (Fulton + DeKalb)", hex_fine_cap=500_000),
     Bake("albuquerquemetro", "nm", ("35001",), "Bernalillo County"),
     Bake("clevelandmetro", "oh", ("39035",), "Cuyahoga County"),
     Bake("cincinnatimetro", "oh", ("39061",), "Hamilton County"),
