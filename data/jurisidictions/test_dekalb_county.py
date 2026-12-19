@@ -30,7 +30,9 @@ def _parcels():
 
 
 def test_merge_condos_onto_common_area_fills_holes():
-    out = dk.merge_condos(_parcels())
+    g = _parcels()
+    g["condo_units"] = float("nan")
+    out = dk.merge_condos(g, g["LANDUSECODE"].eq("106"), g["ParcelID"].str.rsplit(" ", n=1).str[0])
     dev = out[out["condo_units"].gt(0)]
     assert len(dev) == 1 and len(out) == 2
     d = dev.iloc[0]
