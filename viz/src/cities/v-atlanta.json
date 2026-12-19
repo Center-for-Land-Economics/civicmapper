@@ -13,7 +13,6 @@
     "field": "jurisdiction",
     "value": "Atlanta"
   },
-  "stage": "dev",
   "hideUnderutilized": true,
   "hideRemnants": true,
   "coords": [
