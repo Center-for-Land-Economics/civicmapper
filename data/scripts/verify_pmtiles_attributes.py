@@ -66,6 +66,9 @@ def main() -> int:
     ap.add_argument("--hex-zoom", type=int, default=11,
                     help="zoom whose parcels_low hexes are r11: 11 on the city ladder, 12 on the "
                          "county ladder (county bakes; the bake log prints 'parcels_low r11: ... (z12-12)')")
+    ap.add_argument("--hex-res", type=int, default=11,
+                    help="H3 resolution of the hexes at --hex-zoom: 11 unless the bake's hex_fine_cap "
+                         "stopped the ladder earlier (the bake log prints 'parcels_low rN: ... (zA-B)')")
     a = ap.parse_args()
     pq = resolve_local_path(a.city, a.file)
     pm = pq.with_suffix(".pmtiles")
@@ -99,12 +102,12 @@ def main() -> int:
             c = g.centroid
             rows.append({**f["properties"], "k": (round(c.x, 4), round(c.y, 4))})
         got = pd.DataFrame(rows).drop_duplicates("k").set_index("k")
-        h = build_h3_aggregate(gdf, resolution=11)
+        h = build_h3_aggregate(gdf, resolution=a.hex_res)
         cen = h.geometry.centroid
         h["k"] = list(zip(cen.x.round(4), cen.y.round(4)))
         want = pd.DataFrame(h.drop(columns="geometry")).drop_duplicates("k").set_index("k")
         got = got[got.index.isin(want.index)]
-        print(f"hexes z{hexz} (r11): {len(got):,} of {len(want):,} matched by centroid (unclipped hexes)")
+        print(f"hexes z{hexz} (r{a.hex_res}): {len(got):,} of {len(want):,} matched by centroid (unclipped hexes)")
         bad += compare("hexes", got, want.loc[got.index])
 
     print("OK: every checked value matches its source" if not bad else f"FAIL: {bad} mismatched values")
