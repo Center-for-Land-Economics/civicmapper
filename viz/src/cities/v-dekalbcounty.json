@@ -1,0 +1,21 @@
+{
+  "notes": [
+    "View over the atlantametro county bake (Fulton + DeKalb; docs/county-primitive.md). Data fields come from src/bakes/atlantametro.json via cities.ts normalizeView().",
+    "Source: DeKalb County Board of Assessors 2025 tax parcels (DeKalb GIS 'Tax Parcels 2025'), appraised land and building values. The 2026 layer has no land/building split yet. Condo units are summed onto their development's common-area land (data/jurisidictions/dekalb_county.py)."
+  ],
+  "displayName": "DeKalb County",
+  "state": "ga",
+  "kind": "county",
+  "bake": "atlantametro",
+  "focus": {
+    "field": "county",
+    "value": "DeKalb County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -84.23,
+    33.77
+  ]
+}

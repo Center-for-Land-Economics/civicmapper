@@ -1,0 +1,23 @@
+{
+  "notes": [
+    "View over the atlantametro county bake (Fulton County; docs/county-primitive.md). Data fields come from src/bakes/atlantametro.json via cities.ts normalizeView().",
+    "Source: Fulton County Board of Assessors 2027 tax parcels, using full appraised land and improvement values from the county's official parcel service. Condo records sharing an identical footprint are aggregated so unit values are summed while land is mapped once.",
+    "Atlanta also extends into DeKalb County, which is in the same bake (dekalb_county.py) on DeKalb's 2025 roll: its 2026 layer has no land/building split yet.",
+    "City extent is the Census TIGER place boundary used by every county bake."
+  ],
+  "displayName": "Atlanta",
+  "state": "ga",
+  "kind": "city",
+  "bake": "atlantametro",
+  "focus": {
+    "field": "jurisdiction",
+    "value": "Atlanta"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -84.388,
+    33.749
+  ]
+}

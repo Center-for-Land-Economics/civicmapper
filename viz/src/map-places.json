@@ -166,6 +166,15 @@
     "seat"
    ]
   },
+  "v-atlanta": {
+   "name": "Atlanta",
+   "pop": 520070,
+   "why": [
+    "population",
+    "anchor",
+    "capital"
+   ]
+  },
   "v-raleigh": {
    "name": "Raleigh",
    "pop": 499825,
@@ -664,6 +673,13 @@
     "population"
    ]
   },
+  "v-southfulton": {
+   "name": "South Fulton",
+   "pop": 112003,
+   "why": [
+    "population"
+   ]
+  },
   "v-gresham": {
    "name": "Gresham",
    "pop": 111507,
@@ -711,6 +727,13 @@
   "v-renton": {
    "name": "Renton",
    "pop": 105543,
+   "why": [
+    "population"
+   ]
+  },
+  "v-sandysprings": {
+   "name": "Sandy Springs",
+   "pop": 105505,
    "why": [
     "population"
    ]
@@ -950,6 +973,7 @@
  "countyDots": [
   "v-arlingtoncounty",
   "v-bloomingtonnormal",
+  "v-dekalbcounty",
   "v-fairfaxcounty",
   "v-oslo",
   "v-tallinn",
@@ -1059,6 +1083,10 @@
   "v-santaclarita": 229159,
   "v-torrance": 139576,
   "v-westcovina": 106920,
+  "v-atlanta": 520070,
+  "v-sandysprings": 105505,
+  "v-southfulton": 112003,
+  "v-anchorage": 289600,
   "v-providence": 194706,
   "v-gresham": 111507,
   "v-portland": 635749,
@@ -1074,12 +1102,12 @@
   "v-westvalleycity": 138144,
   "v-arlingtoncounty": 239807,
   "v-bloomingtonnormal": 132536,
+  "v-dekalbcounty": 770307,
   "v-fairfaxcounty": 1160925,
   "v-oslo": 717710,
   "v-tallinn": 457572,
   "v-vancouverbc": 662248,
   "nyc": 8478072,
-  "copenhagen": 667099,
-  "v-anchorage": 289600
+  "copenhagen": 667099
  }
 }
