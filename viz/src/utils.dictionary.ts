@@ -1,5 +1,6 @@
 import { DEV_CATEGORY_FIELD, SELECTED_CITY } from './config';
 import { CITIES } from './cities';
+import { assessedLabel, noticeForCity } from './notices';
 
 // Core fields required for app functionality
 const CORE_FIELD_LABELS: Record<string, string> = {
@@ -85,6 +86,10 @@ export async function loadDataDictionary() {
     }
 
     FIELD_LABELS = { ...CORE_FIELD_LABELS, ...filtered };
+    // Where a law keeps values off market (notices.ts), every value label says "assessed".
+    if (noticeForCity(SELECTED_CITY)) {
+      for (const k of Object.keys(FIELD_LABELS)) FIELD_LABELS[k] = assessedLabel(FIELD_LABELS[k]);
+    }
     ALL_FIELDS = Object.keys(FIELD_LABELS);
   } catch {
     // ignore

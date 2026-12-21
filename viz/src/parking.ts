@@ -33,6 +33,7 @@ import {
   PARKING_METADATA_URL,
 } from './config';
 import { formatCityLabel, CITIES } from './cities';
+import { mountNoticeBanner, noticeForCity, popupNoticeHtml } from './notices';
 import { createJurisdiction, OUTLINE_COLOR } from './jurisdiction';
 import { loadDataDictionary, getCityConfig } from './utils.dictionary';
 import { urlToAsyncBuffer, sanitizeFeaturesInPlace } from './utils.sanitize';
@@ -225,6 +226,18 @@ if (METRIC_UNITS) {
   if (ppsfLabel && /land ft²|sqft/i.test(ppsfLabel.textContent || '')) ppsfLabel.textContent = 'Avg. land value / m²';
 }
 
+// Values held off market by law (notices.ts): banner over the map, and "assessed" in the static copy.
+const VALUE_NOTICE = noticeForCity(SELECTED_CITY);
+if (VALUE_NOTICE) {
+  mountNoticeBanner(parkingMapStage, SELECTED_CITY);
+  const relabel = (el: Element | null | undefined, text: string) => { if (el) el.textContent = text; };
+  relabel(colorBySelect?.querySelector('option[value="land_value_per_sqft"]'), `Assessed land value / ${METRIC_UNITS ? 'm²' : 'sqft'}`);
+  relabel(colorBySelect?.querySelector('option[value="estimated_parking_land_value"]'), 'Estimated assessed land value');
+  relabel(document.getElementById('pt-ppsf')?.previousElementSibling, `Avg. assessed land value / ${METRIC_UNITS ? 'm²' : 'ft²'}`);
+  relabel(document.getElementById('pt-value-exempt')?.previousElementSibling, 'Exempt assessed land value');
+}
+const WORTH = VALUE_NOTICE ? 'assessed at' : 'worth';
+
 let parkingMap: maplibregl.Map | null = null;
 let parkingInitPromise: Promise<void> | null = null;
 let parkingResizeObserver: ResizeObserver | null = null;
@@ -398,7 +411,7 @@ function updateHeadlineStat(s: CategoryStats, cat: ParkingCategory) {
     // to the corrected citywide estimate in the methodology card.
     el.innerHTML =
       `Satellite imagery shows <span class="highlight">at least ${fmtParkingArea(s.acres)}</span> of land ` +
-      `worth <span class="highlight">${fmtCurrency(s.value)}</span> ` +
+      `${WORTH} <span class="highlight">${fmtCurrency(s.value)}</span> ` +
       `${CATEGORY_COPY[cat].phrase}${regionScopeSuffix()}.` +
       (satelliteEstimateAcres && cat === 'surface' && !regionScopeSuffix()
         ? `<div style="font-size:0.8em;font-weight:400;opacity:0.85;margin-top:6px;">Estimated total, including lots the model misses: ${satelliteEstimateRange
@@ -409,7 +422,7 @@ function updateHeadlineStat(s: CategoryStats, cat: ParkingCategory) {
   }
   el.innerHTML =
     `<span class="highlight">${fmtParkingArea(s.acres)}</span> of land ` +
-    `worth <span class="highlight">${fmtCurrency(s.value)}</span> ` +
+    `${WORTH} <span class="highlight">${fmtCurrency(s.value)}</span> ` +
     `${CATEGORY_COPY[cat].phrase}${regionScopeSuffix()}.`;
 }
 let satelliteEstimateAcres: number | null = null;
@@ -1064,7 +1077,7 @@ async function runParkingWorkspace() {
       const valueRow = (ptype === 'structure' || ptype === 'excluded')
         ? `<tr><td style="color:#666; padding: 2px 8px 2px 0;">Surface land value</td>
              <td style="text-align:right; font-weight:600; color:#888;">none (developed)</td></tr>`
-        : `<tr><td style="color:#666; padding: 2px 8px 2px 0;">${hasEff ? 'Surface land value' : 'Est. land value'}</td>
+        : `<tr><td style="color:#666; padding: 2px 8px 2px 0;">${VALUE_NOTICE ? (hasEff ? 'Assessed surface land value' : 'Est. assessed land value') : (hasEff ? 'Surface land value' : 'Est. land value')}</td>
              <td style="text-align:right; font-weight:600; color:${isExempt ? '#888' : '#BD0026'};">${estValue}</td></tr>`;
 
       new maplibregl.Popup({ maxWidth: '320px', closeButton: true })
@@ -1076,6 +1089,7 @@ async function runParkingWorkspace() {
             </div>
             ${caption}
             ${exemptBadge}
+            ${popupNoticeHtml(SELECTED_CITY)}
             <table style="border-collapse: collapse; width: 100%;">
               <tr>
                 <td style="color:#666; padding: 2px 8px 2px 0;">Parcel category</td>
@@ -1086,7 +1100,7 @@ async function runParkingWorkspace() {
                 <td style="text-align:right; font-weight:500;">${sqft} ${AREA_UNIT} (${areaBig} ${areaBigUnit})</td>
               </tr>
               <tr>
-                <td style="color:#666; padding: 2px 8px 2px 0;">Land value / ${AREA_UNIT}</td>
+                <td style="color:#666; padding: 2px 8px 2px 0;">${VALUE_NOTICE ? 'Assessed land value' : 'Land value'} / ${AREA_UNIT}</td>
                 <td style="text-align:right; font-weight:500;">${fmtPpsf(ppsf)}</td>
               </tr>
               ${valueRow}

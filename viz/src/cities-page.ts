@@ -10,6 +10,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import * as maplibregl from 'maplibre-gl';
 import './maplibre-worker';
+import { noticeForState } from './notices';
 import mapPlaces from './map-places.json';
 import { CITIES, CITY_KEYS, CITY_COORDS, STATE_NAMES, cityAvailable, replacementFor, type CityKey } from './cities';
 
@@ -279,6 +280,13 @@ function buildList(): void {
     const head = document.createElement('div');
     head.className = 'state-head';
     head.textContent = STATE_NAMES[st] ?? st.toUpperCase();
+    const notice = noticeForState(st);
+    if (notice) {
+      const tag = document.createElement('span');
+      tag.className = 'value-notice-tag';
+      tag.textContent = notice.tag;
+      head.appendChild(tag);
+    }
     wrap.appendChild(head);
     for (const c of cities) {
       const row = document.createElement('button');
