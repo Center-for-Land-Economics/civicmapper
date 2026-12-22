@@ -533,7 +533,14 @@ function setupParkingRegionWidget() {
     // The legend/controls card was merged into the hero box, so anchor below the hero.
     insertAfterSelector: '.headline-stat',
   });
-  applyParkingFilters();
+}
+
+/** The loaded lots inside the region widget's visible regions (all of them when it is inactive). */
+function visibleRegionFeatures(): GeoJSON.Feature[] {
+  if (!parkingJur.isActive()) return loadedFeatures;
+  const field = parkingJur.getActiveField();
+  const visible = parkingJur.getSelected();
+  return loadedFeatures.filter(f => visible.has(f.properties?.[field]));
 }
 
 // Recompute every on-screen number + the map filter for the active category.
@@ -975,15 +982,7 @@ async function runParkingWorkspace() {
       },
     });
 
-    // ── Fit map to data (unless a shared link or the previous tab set the camera) ──
-    const bounds = bbox(geojson);
-    addBasemapToggle(map, bounds as [number, number, number, number]);
-    if (bounds && !restoredParkingCamera && !startCamera) {
-      map.fitBounds(
-        [[bounds[0], bounds[1]], [bounds[2], bounds[3]]],
-        { padding: 40 }
-      );
-    }
+    addBasemapToggle(map, bbox(geojson) as [number, number, number, number]);
 
     // ── Hover state ────────────────────────────────────────────────────
     let hoveredId: number | null = null;
@@ -1150,8 +1149,16 @@ async function runParkingWorkspace() {
           };
         }
       }
-      refreshCategoryUI();
+      // Regions first: the totals, the filter and the opening camera all follow the visible regions.
       setupParkingRegionWidget();
+      refreshCategoryUI();
+
+      // ── Fit map to the visible lots (unless a shared link or the previous tab set the camera) ──
+      if (!restoredParkingCamera && !startCamera) {
+        const visible = visibleRegionFeatures();
+        const box = bbox({ type: 'FeatureCollection', features: visible.length ? visible : loadedFeatures });
+        if (box) map.fitBounds([[box[0], box[1]], [box[2], box[3]]], { padding: 40 });
+      }
 
       // Keep the integrated map stable after the surrounding summary/table layout resolves.
       map.resize();
