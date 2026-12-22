@@ -22,6 +22,7 @@ import { FIELD_LABELS, FIELD_TOOLTIPS, ALL_FIELDS, DROPDOWN_FIELDS, loadDataDict
 import { CITIES } from './cities';
 import { initPerf } from './perf';
 import * as jurisdiction from './jurisdiction';
+import { mountNoticeBanner, noticeForCity, parseBaseYear, popupNoticeHtml, setNoticeMetric } from './notices';
 import * as views from './views';
 import { init3DPrint, type Print3DContext } from './print3d';
 import { sanitizeFeaturesInPlace, urlToFullAsyncBuffer } from './utils.sanitize';
@@ -536,6 +537,10 @@ function initMapControls(opts: {
   }
 }
 
+// Banner over each map whose values a law keeps off market (notices.ts). It sits in the map frame,
+// so it follows the frame into full screen.
+document.querySelectorAll<HTMLElement>('.map-box').forEach((box) => mountNoticeBanner(box, SELECTED_CITY));
+
 // Initialize map control components for each map
 initMapControls({ settingsBtn, panelEl: controlsEl, closeBtn: closeControls, expandBtn, mapBoxEl: mapBox, map, getParent: () => mainHolder });
 initMapControls({ settingsBtn: underSettingsBtn, panelEl: underControlsEl, closeBtn: underCloseControls, expandBtn: underExpandBtn, mapBoxEl: underHolder.querySelector('.map-box') as HTMLDivElement, map: mapUnder, getParent: () => underHolder });
@@ -687,6 +692,7 @@ function initPdfReportButton() {
           setTab: (t: string) => setTab(t === 'main' ? 'main' : t === 'under' ? 'under' : 'parking'),
           getTab: () => currentTab,
           cityLabel: () => (document.getElementById('cityName')?.textContent || formatCityLabel(SELECTED_CITY)).trim(),
+          notice: noticeForCity(SELECTED_CITY),
           tabsAvailable: () => ({
             under: UNDERUTILIZED_ENABLED && tabUnderBtn?.style.display !== 'none',
             parking: PARKING_ENABLED && tabParkingBtn?.style.display !== 'none',
@@ -2469,6 +2475,10 @@ function landScopeLabel(): string {
 // The value lives in REALLANDVA but is TOTAL value, so the blurb/labels must not say "land".
 const COMBINED_VALUE_ONLY = !!(CITIES[SELECTED_CITY] as any)?.combinedValueOnly;
 
+// Values held off market by law (notices.ts): say "assessed" wherever a value is named.
+const VALUE_NOTICE = noticeForCity(SELECTED_CITY);
+const ASSESSED = VALUE_NOTICE ? 'assessed ' : '';
+
 function landBlurbHtml(): string {
   const t = computeScopeTotals();
   if (!t) return '';
@@ -2483,12 +2493,12 @@ function landBlurbHtml(): string {
   if (COMBINED_VALUE_ONLY)
     return `${dollars(t.land)} of total assessed value over ${acres} ${where}`;
   if (/^(land_value_per_sqm|land_value_per_sqft|REALLANDVA_per_sqft|smooth_land_value_per_sqft|REALLANDVA)$/.test(f))
-    return `${dollars(t.land)} of land value over ${acres} ${where}`;
+    return `${dollars(t.land)} of ${ASSESSED}land value over ${acres} ${where}`;
   if (/^(improvement_value_per_sqft|REALIMPROV_per_sqft|REALIMPROV)$/.test(f))
-    return `${dollars(t.impr)} of improvement value over ${acres} ${where}`;
+    return `${dollars(t.impr)} of ${ASSESSED}improvement value over ${acres} ${where}`;
   if (/^(full_market_value_per_sqft|TLLDIMPROV_per_sqft|TLLDIMPROV)$/.test(f))
-    return `${dollars(t.total)} of total value over ${acres} ${where}`;
-  return `${acres} of land worth ${dollars(t.total)} ${where}`;
+    return `${dollars(t.total)} of total ${ASSESSED}value over ${acres} ${where}`;
+  return `${acres} of land ${VALUE_NOTICE ? 'assessed at' : 'worth'} ${dollars(t.total)} ${where}`;
 }
 
 function updateLandBlurb() {
@@ -2496,6 +2506,10 @@ function updateLandBlurb() {
   fieldSelect.title = COMBINED_VALUE_ONLY
     ? 'The total assessed value of each parcel (land and buildings together) divided by the land area of the parcel'
     : (currentField && FIELD_TOOLTIPS[currentField]) || '';
+  if (VALUE_NOTICE) {
+    fieldSelect.title = fieldSelect.title.replace(/^The (land )?value of/, 'The assessed $1value of');
+    setNoticeMetric(mapBox, currentField || null);
+  }
   const el = document.getElementById('land-value-blurb');
   if (!el) return;
   const html = landBlurbHtml();
@@ -2538,7 +2552,7 @@ function renderUnderSummary(rows: UnderSummaryRow[], totalNonExempt: number, par
 
   underTotals.innerHTML = `
     <div class="totals-card">
-      <div class="totals-title">Opportunity Land Value</div>
+      <div class="totals-title">Opportunity ${VALUE_NOTICE ? 'Assessed ' : ''}Land Value</div>
       <p class="sidebar-section-copy">${parkingNote}</p>
       <div class="under-stats-grid">
         ${rows.map((row) => `
@@ -3832,7 +3846,9 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
     'TLLDIMPROV', 'TLLDIMPROV_per_sqft', 'full_market_value_per_sqft',
     'IMPR_LAND_RATIO', 'IMPR_LAND_PCT', 'IMPR_PCT_TOTAL', 'LAND_PCT_TOTAL']);
   const rows = Array.from(keysByLabel.entries()).filter(([, k]) =>
-    !(COMBINED_VALUE_ONLY && HIDE_FOR_COMBINED.has(k))).map(([label, k]) => {
+    !(COMBINED_VALUE_ONLY && HIDE_FOR_COMBINED.has(k))
+    && !(VALUE_NOTICE && k === 'land_base_year')).map(  // shown first, below
+    ([label, k]) => {
     const v = (props as any)[k];
     // Jurisdiction group fields ship int-encoded in PMTiles (id, not name) — decode to the
     // region name so the popup shows "West Hartford", not "0". No-op for non-group fields.
@@ -3845,6 +3861,12 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
         : `${fmt(Math.round(landSize))} sq ft`);
     return html;
   }).join('');
+
+  // The base year explains the values, so it leads the table.
+  const baseYear = VALUE_NOTICE ? parseBaseYear(props.land_base_year) : null;
+  const baseYearRow = baseYear
+    ? `<tr class="value-notice-row"><td>${FIELD_LABELS.land_base_year ?? 'Land Base Year'}</td><td>${baseYear.years}${baseYear.units ? ` (${baseYear.units} units)` : ''}</td></tr>`
+    : '';
 
   const modeLabel =
     normalizationMode === 'perLand' ? `per ${landSizeField || 'land size'}` :
@@ -3890,16 +3912,17 @@ function buildPopupHTML(rawProps: Record<string, any>): string {
       ${linkButton}
       ${title ? `<div style="font-weight:600;margin-bottom:4px; overflow-wrap:anywhere;">${title}</div>` : ''}
       ${underSummary}
+      ${popupNoticeHtml(SELECTED_CITY, props.land_base_year)}
       ${errRow}
       <div style="height:1px;background:#eee;margin:6px 0"></div>
       <div style="font-weight:600;margin-bottom:2px">Loaded fields</div>
-      <div style="overflow:auto;">
+      <div style="overflow:auto;${VALUE_NOTICE ? ' max-height:260px;' : ''}">
         <table style="width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed;">
           <colgroup>
             <col span="1" style="width:65%">
             <col span="1" style="width:35%">
           </colgroup>
-          ${rows}
+          ${baseYearRow}${rows}
         </table>
       </div>
     </div>`;

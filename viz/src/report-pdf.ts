@@ -10,6 +10,7 @@
  */
 
 import type * as maplibregl from 'maplibre-gl';
+import { noticeTitle, type ValueNotice } from './notices';
 
 export type ReportContext = {
   map: maplibregl.Map;
@@ -18,6 +19,8 @@ export type ReportContext = {
   setTab: (tab: 'main' | 'under' | 'parking') => void;
   getTab: () => string;
   cityLabel: () => string;
+  /** Set where a law keeps these values off market (notices.ts); printed on every page of figures. */
+  notice: ValueNotice | null;
   tabsAvailable: () => { under: boolean; parking: boolean };
 };
 
@@ -240,6 +243,23 @@ export async function generateCityReport(ctx: ReportContext, onStatus: (msg: str
     return y + lines.length * (size * 0.45) + 3;
   };
 
+  /** The map banner isn't part of the captured canvas, so print the notice beside the figures. */
+  const addNotice = (y: number): number => {
+    if (!ctx.notice) return y;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    const lines = doc.splitTextToSize(ctx.notice.why, CONTENT_W - 10);
+    const h = 10 + lines.length * 4.1;
+    doc.setFillColor(251, 191, 36);
+    doc.roundedRect(MARGIN, y, CONTENT_W, h, 2, 2, 'F');
+    doc.setTextColor(...DARK);
+    doc.text(lines, MARGIN + 5, y + 11);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text(noticeTitle(), MARGIN + 5, y + 6);
+    return y + h + 8;
+  };
+
   // ── Page 1: cover / 3D land value ───────────────────────────────────────
   let y = addPageChrome('City Report');
   doc.setTextColor(...DARK);
@@ -247,6 +267,7 @@ export async function generateCityReport(ctx: ReportContext, onStatus: (msg: str
   doc.setFontSize(26);
   doc.text(city, MARGIN, y + 6);
   y += 13;
+  if (ctx.notice) y = addNotice(y) - 4;
   if (landBlurb) {
     doc.setFillColor(...LIGHT_BG);
     doc.roundedRect(MARGIN, y, CONTENT_W, 13, 2, 2, 'F');
@@ -257,12 +278,14 @@ export async function generateCityReport(ctx: ReportContext, onStatus: (msg: str
     y += 19;
   }
   y = addSectionTitle('Land Value in 3D', y + 2);
-  y = addBody('Parcel heights and colors show assessed land value per square foot from local assessor records. Tall, dark parcels are the most valuable land in the city.', y);
+  y = addBody('Parcel heights and colors show assessed land value per square foot from local assessor records. ' + (ctx.notice
+    ? 'The tallest parcels have the highest assessed land values.'
+    : 'Tall, dark parcels are the most valuable land in the city.'), y);
   y = addMapImage(mainShot, y);
 
   // ── Page 2: Underused ───────────────────────────────────────────────────
   if (underShot || underStats.length) {
-    y = addPageChrome('Underused Land');
+    y = addNotice(addPageChrome('Underused Land'));
     y = addSectionTitle('Vacant, Parking & Underdeveloped Parcels', y);
     y = addBody('Parcels whose improvements are small relative to their land value: vacant lots, whole-parcel surface parking, and underdeveloped sites (improvements worth less than half the parcel’s total value).', y);
     y = addMapImage(underShot, y);
@@ -299,9 +322,11 @@ export async function generateCityReport(ctx: ReportContext, onStatus: (msg: str
 
   // ── Page 3: Parking ─────────────────────────────────────────────────────
   if (parkingShot || parkingStats.length) {
-    y = addPageChrome('Surface Parking');
+    y = addNotice(addPageChrome('Surface Parking'));
     y = addSectionTitle('Land Locked in Surface Parking', y);
-    y = addBody('Surface parking lot footprints from OpenStreetMap joined with assessor land values — an estimate of how much valuable land sits under parked cars.', y);
+    y = addBody('Surface parking lot footprints from OpenStreetMap joined with assessor land values — ' + (ctx.notice
+      ? 'an estimate of how much assessed land value sits under parked cars.'
+      : 'an estimate of how much valuable land sits under parked cars.'), y);
     y = addMapImage(parkingShot, y);
     for (const row of parkingStats) {
       if (y > PAGE_H - 30) { y = addPageChrome('Surface Parking (cont.)'); }

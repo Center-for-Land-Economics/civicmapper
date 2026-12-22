@@ -311,6 +311,12 @@ untouched; flip it later like any other. Baked with `bake_cluster.py oslometro -
 so the Detail control (manual hex size, `oslometro-no-hexplus.pmtiles` + `.json`) works as on
 `columbusmetro`.
 
+**California (Prop 13).** Every place with `"state": "ca"` automatically gets the "not market land
+values" notice and "assessed" wording from `viz/src/notices.ts`; no per-city setup. Keep
+`land_base_year` in the parcel data and the bake's dictionary so popups can show it. After adding or
+rebuilding a California bake, run `python data/scripts/build_prop13_examples.py` to refresh the local
+figures in the "Why?" panel. A view without figures still gets the notice.
+
 **Vancouver, BC (2026-12-15).** The Canadian boundary provider currently covers only
 [the City of Vancouver](https://opendata.vancouver.ca/explore/assets/city-boundary/),
 census subdivision `ca-5915022`. The city view is `v-vancouverbc`. The existing

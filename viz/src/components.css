@@ -526,3 +526,104 @@
 .hex-item.dis, .hex-item.dis small { color: #b6bdc8; cursor: default; }
 .hex-item.dis small { font-style: italic; }
 .hex-sep { height: 1px; background: var(--color-gray-200); margin: 3px 6px; }
+
+/* ---- Value notices (src/notices.ts): values held off market by law ---- */
+/* The frame becomes a column: banner on top, map in the space left below it. */
+.has-value-notice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+}
+.map-box.has-value-notice > div[id^="map"],
+.has-value-notice > #parking-map { flex: 1; height: auto; min-height: 0; }
+.map-box.has-value-notice > .map-overlay-top { top: 74px; }
+
+.value-notice {
+  position: relative;
+  z-index: 10;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 58px;
+  padding: 7px 12px 7px 24px;
+  background: #fbbf24;
+  color: #0f172a;
+}
+.value-notice-icon { flex: none; width: 24px; height: 24px; }
+.value-notice-text { flex: 1; min-width: 0; margin: 0; font-size: 1rem; line-height: 1.35; }
+.value-notice-text strong { font-weight: 800; }
+.value-notice-why {
+  flex: none;
+  height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fff;
+  font: 700 0.94rem/1 var(--font-sans);
+  cursor: pointer;
+}
+.value-notice-why:hover { background: #334155; }
+.value-notice-why:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.value-notice-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 12px;
+  width: min(448px, calc(100% - 24px));
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 24px;
+  display: grid;
+  gap: 14px;
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.28);
+}
+.value-notice-panel[hidden] { display: none; }
+.value-notice-panel h2 { margin: 0; font-size: 1.25rem; font-weight: 800; line-height: 1.25; }
+.value-notice-panel p { margin: 0; font-size: 0.94rem; line-height: 1.5; color: #334155; }
+.value-notice-panel .value-notice-source { font-size: 0.81rem; line-height: 1.4; color: #475569; }
+.value-notice-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.value-notice-stats > div { padding: 14px 16px; border-radius: 14px; background: #f1f5f9; }
+.value-notice-stats strong { display: block; font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.value-notice-stats span { display: block; margin-top: 4px; font-size: 0.875rem; line-height: 1.4; color: #475569; }
+
+.value-notice-popup {
+  display: flex;
+  gap: 10px;
+  margin: 6px 0 10px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: #fbbf24;
+  color: #0f172a;
+}
+.value-notice-popup .value-notice-icon { width: 20px; height: 20px; }
+.value-notice-popup div > strong { font-size: 0.94rem; font-weight: 800; }
+.value-notice-popup p { margin: 2px 0 0; font-size: 0.85rem; line-height: 1.4; }
+.value-notice-row td { padding: 4px 6px; background: #fef3c7; font-weight: 700; }
+.value-notice-row td:last-child { text-align: right; }
+
+.value-notice-tag {
+  float: right;
+  margin: -3px 0;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #fbbf24;
+  color: #0f172a;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Phones: title and button only; the sentence is repeated in the "Why?" panel. */
+@container (max-width: 560px) {
+  .value-notice { gap: 10px; padding: 6px 8px 6px 14px; }
+  .value-notice-text span { display: none; }
+  .value-notice-panel { padding: 18px; }
+}

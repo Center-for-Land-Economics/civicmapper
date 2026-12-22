@@ -1,0 +1,130 @@
+{
+  "v-burbank": {
+    "old": 7.0,
+    "new": 134.54,
+    "oldLots": 2414,
+    "newLots": 3712,
+    "place": "Burbank",
+    "rollYear": 2026
+  },
+  "v-culvercity": {
+    "old": 11.91,
+    "new": 238.18,
+    "oldLots": 936,
+    "newLots": 1098,
+    "place": "Culver City",
+    "rollYear": 2026
+  },
+  "v-downey": {
+    "old": 6.35,
+    "new": 89.14,
+    "oldLots": 1779,
+    "newLots": 3258,
+    "place": "Downey",
+    "rollYear": 2026
+  },
+  "v-elmonte": {
+    "old": 3.41,
+    "new": 72.05,
+    "oldLots": 1161,
+    "newLots": 1316,
+    "place": "El Monte",
+    "rollYear": 2026
+  },
+  "v-glendale": {
+    "old": 5.94,
+    "new": 126.6,
+    "oldLots": 2372,
+    "newLots": 4540,
+    "place": "Glendale",
+    "rollYear": 2026
+  },
+  "v-inglewood": {
+    "old": 5.14,
+    "new": 99.39,
+    "oldLots": 1606,
+    "newLots": 1613,
+    "place": "Inglewood",
+    "rollYear": 2026
+  },
+  "v-lacounty": {
+    "old": 5.16,
+    "new": 89.97,
+    "oldLots": 162051,
+    "newLots": 307166,
+    "place": "Los Angeles County",
+    "rollYear": 2026
+  },
+  "v-lancaster": {
+    "old": 1.75,
+    "new": 18.18,
+    "oldLots": 834,
+    "newLots": 13381,
+    "place": "Lancaster",
+    "rollYear": 2026
+  },
+  "v-longbeach": {
+    "old": 7.49,
+    "new": 119.14,
+    "oldLots": 6817,
+    "newLots": 12071,
+    "place": "Long Beach",
+    "rollYear": 2026
+  },
+  "v-losangeles": {
+    "old": 5.56,
+    "new": 107.76,
+    "oldLots": 52719,
+    "newLots": 105544,
+    "place": "Los Angeles",
+    "rollYear": 2026
+  },
+  "v-palmdale": {
+    "old": 1.38,
+    "new": 19.88,
+    "oldLots": 369,
+    "newLots": 10851,
+    "place": "Palmdale",
+    "rollYear": 2026
+  },
+  "v-pasadenaca": {
+    "old": 3.97,
+    "new": 118.32,
+    "oldLots": 2550,
+    "newLots": 4429,
+    "place": "Pasadena",
+    "rollYear": 2026
+  },
+  "v-pomona": {
+    "old": 1.96,
+    "new": 60.8,
+    "oldLots": 1578,
+    "newLots": 4186,
+    "place": "Pomona",
+    "rollYear": 2026
+  },
+  "v-santaclarita": {
+    "old": 3.23,
+    "new": 61.2,
+    "oldLots": 1768,
+    "newLots": 10348,
+    "place": "Santa Clarita",
+    "rollYear": 2026
+  },
+  "v-torrance": {
+    "old": 11.82,
+    "new": 152.34,
+    "oldLots": 4785,
+    "newLots": 5203,
+    "place": "Torrance",
+    "rollYear": 2026
+  },
+  "v-westcovina": {
+    "old": 3.15,
+    "new": 65.77,
+    "oldLots": 2350,
+    "newLots": 3530,
+    "place": "West Covina",
+    "rollYear": 2026
+  }
+}

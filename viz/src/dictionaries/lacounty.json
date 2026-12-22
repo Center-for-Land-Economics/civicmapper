@@ -14,6 +14,7 @@
   "state_house": "State House District",
   "school_district": "School District",
   "exemption_flag": "Exemption Flag",
+  "land_base_year": "Land Base Year (Prop 13)",
   "property_land_use_category": "Property Category (Original)",
   "property_land_use_refined": "Property Category (Refined)",
   "full_market_value": "Total Assessed Value",
