@@ -430,6 +430,15 @@
     "seat"
    ]
   },
+  "v-grandrapids": {
+   "name": "Grand Rapids",
+   "pop": 200117,
+   "why": [
+    "population",
+    "anchor",
+    "seat"
+   ]
+  },
   "v-vancouver": {
    "name": "Vancouver",
    "pop": 198992,
@@ -988,6 +997,7 @@
   "v-bellingham": 95860,
   "v-syracuse": 146097,
   "v-pueblo": 111166,
+  "v-grandrapids": 200117,
   "v-charlottesville": 44767,
   "v-lincoln": 300619,
   "v-harrisonburg": 51164,
@@ -1014,7 +1024,6 @@
   "v-minneapolis": 428579,
   "v-stpaul": 307465,
   "v-provo": 115479,
-  "v-flint": 79735,
   "v-lynchburg": 80301,
   "v-baltimore": 568271,
   "v-allen": 113746,
@@ -1100,6 +1109,7 @@
   "v-saltlakecity": 217783,
   "v-westjordan": 116688,
   "v-westvalleycity": 138144,
+  "v-flint": 79735,
   "v-arlingtoncounty": 239807,
   "v-bloomingtonnormal": 132536,
   "v-dekalbcounty": 770307,

@@ -702,10 +702,7 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
     # Michigan assesses by city/township. Wayne: the City of Detroit's own build (current city
     # geometry + 2026 roll) covers the Detroit place; Wayne County Equalization's 2026 roll
     # (BS&A export) joined on parcel number to the county's live Parcels_AssessmentData polygons
-    # (edited 2026-10) covers the other 42 units (run_wayne.py; 96% of records matched). Genesee's county layer
-    # (GC_Parcels) has SEV but no land value; run_flint county mode can use it, but 77% of
-    # parcels would have no land value, so the bake uses Flint's city source only.
-    # Genesee has no county view yet: the county index points at the Flint city view.
+    # (edited 2026-10) covers the other 42 units (run_wayne.py; 96% of records matched).
     County("26163", "Wayne", "mi",
            (Source("DETROIT", "City of Detroit Assessor", 2026, covers="2622000",
                    frame=lambda d: __import__("run_detroit").build(county=True, write=False)),
@@ -715,9 +712,16 @@ COUNTIES: dict[str, County] = {c.fips: c for c in [
                    raw_files={"2026-wayne-county-assessments-names-addresses-legal.zip":
                               "2026-wayne-county-assessments-names-addresses-legal.zip"})),
            view="v-waynecounty"),
+    # Genesee and Kent: county-wide TOTAL value (2 x SEV); neither county publishes land values
+    # (michigan_sev.py). Both bakes are combined_value_only until a land roll is obtained.
     County("26049", "Genesee", "mi",
-           (Source("FLINT", "City of Flint Assessor", 2025, frame=lambda d: __import__("run_flint").build(county=False, write=False)),),
-           view="v-flint"),
+           (Source("GENESEE", "Genesee County parcels (local assessors' SEV) and City of Flint Assessor", 2025,
+                   frame=lambda d: __import__("michigan_sev").build_genesee(d)),),
+           view="v-geneseecounty"),
+    County("26081", "Kent", "mi",
+           (Source("KENT", "Kent County Bureau of Equalization (local assessors' SEV)", 2026,
+                   frame=lambda d: __import__("michigan_sev").build_kent(d)),),
+           view="v-kentcounty"),
     County("39049", "Franklin", "oh",
            (Source("FRANKLIN", "Franklin County Auditor (via City of Columbus GIS)", 2026, frame=lambda d: __import__("run_columbus").build(county=True, write=False)),),
            view="v-franklincounty"),
@@ -890,7 +894,11 @@ BAKES: dict[str, Bake] = {b.key: b for b in [
                         "state_house", "school_district", "school_district_secondary")),
     Bake("twincities", "mn", ("27053", "27123"), "Twin Cities", hex_fine_cap=500_000),
     Bake("detroitmetro", "mi", ("26163",), "Wayne County"),
-    Bake("flintmetro", "mi", ("26049",), "Flint"),
+    # Frozen: the City of Flint's own roll, the only part of Genesee with published LAND values.
+    # v-flint keeps using it; the county-wide geneseemetro has total value only.
+    Bake("flintmetro", "mi", ("26049",), "Flint", frozen=True),
+    Bake("geneseemetro", "mi", ("26049",), "Genesee County", combined_value_only=True),
+    Bake("grandrapidsmetro", "mi", ("26081",), "Kent County", combined_value_only=True),
     Bake("columbusmetro", "oh", ("39049",), "Franklin County"),
     Bake("tulsametro", "ok", ("40143",), "Tulsa County"),
     Bake("southbendmetro", "in", ("18141",), "St. Joseph County"),

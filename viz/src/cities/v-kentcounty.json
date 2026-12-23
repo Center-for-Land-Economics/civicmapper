@@ -1,0 +1,22 @@
+{
+  "notes": [
+    "View over the grandrapidsmetro county bake (docs/county-primitive.md); stage 'dev'. Not v-kent: that is Kent, WA.",
+    "TOTAL VALUE, NOT LAND VALUE: no public source has per-parcel land values county-wide, so the bake sets combinedValueOnly and every value is 2 x State Equalized Value (SEV is 50% of market by law). See data/jurisidictions/michigan_sev.py for the rules and what to change once a land roll is obtained.",
+    "Source: Kent County ParcelsPublicView (2026 roll). Parcels with SEV 0 are dropped as exempt; condo units sharing a polygon are summed."
+  ],
+  "displayName": "Kent County",
+  "state": "mi",
+  "kind": "county",
+  "bake": "grandrapidsmetro",
+  "focus": {
+    "field": "county",
+    "value": "Kent County"
+  },
+  "stage": "dev",
+  "hideUnderutilized": true,
+  "hideRemnants": true,
+  "coords": [
+    -85.5493,
+    43.0322
+  ]
+}

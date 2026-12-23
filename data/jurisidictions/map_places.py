@@ -55,7 +55,7 @@ SEATS = {
     "08101": "Pueblo", "09110": None, "11001": "Washington", "13135": "Lawrenceville",
     "17031": "Chicago", "18141": "South Bend", "22071": "New Orleans", "24031": "Rockville",
     "24033": "Upper Marlboro", "24510": "Baltimore", "25017": "Cambridge", "25021": "Dedham",
-    "25025": "Boston", "26049": "Flint", "26163": "Detroit", "27053": "Minneapolis",
+    "25025": "Boston", "26049": "Flint", "26081": "Grand Rapids", "26163": "Detroit", "27053": "Minneapolis",
     "27123": "St. Paul", "29189": "Clayton", "29510": "St. Louis", "31055": "Omaha",
     "31109": "Lincoln", "34021": "Trenton", "34035": "Somerville", "35001": "Albuquerque",
     "36055": "Rochester", "36067": "Syracuse", "39035": "Cleveland", "39049": "Columbus",
@@ -96,10 +96,14 @@ LEGACY_POP = {"nyc": 8_478_072, "copenhagen": 667_099}
 
 # Manual decisions: (bake, jurisdiction) always IN.
 OVERRIDES = {
-    ("flintmetro", "Flint"), ("brazosvalley", "Bryan"), ("olympiametro", "Olympia"),
+    ("geneseemetro", "Flint"), ("brazosvalley", "Bryan"), ("olympiametro", "Olympia"),
     ("lacounty", "Culver City"), ("centralnj", "Princeton"), ("gwinnettmetro", "Duluth"),
     ("dcmetro", "Rockville"), ("bostonmetro", "Somerville"), ("bostonmetro", "Brookline"),
 }
+
+# A city whose dot keeps opening a view on a frozen bake: (live bake, name) -> view. Flint's own
+# roll (flintmetro) has land values; the county-wide geneseemetro has total value only.
+FROZEN_VIEWS = {("geneseemetro", "Flint"): "v-flint"}
 
 # Twin cities shown as one place: combined view -> (bake, its member jurisdictions). The members
 # get no dot or row of their own (they stay searchable and selectable inside the combined view),
@@ -178,6 +182,7 @@ def main():
 
     city_view = {(v["bake"], v["focus"]["value"]): k for k, v in views.items()
                  if v.get("bake") and v.get("kind") == "city" and v.get("focus", {}).get("field") == "jurisdiction"}
+    city_view.update(FROZEN_VIEWS)
 
     # Every jurisdiction of every live bake, with a point (view coords, else the overlay
     # polygon's representative point), population, and the county it sits in.
